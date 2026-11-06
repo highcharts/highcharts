@@ -210,6 +210,11 @@ class ColumnFiltering {
      */
     public valueEditorElements?: HTMLElement[];
 
+    /**
+     * The element holding the value control of the active operator.
+     */
+    private valueContainer?: HTMLElement;
+
 
     /* *
     *
@@ -317,7 +322,6 @@ class ColumnFiltering {
      */
     public renderFilteringContent(container: HTMLElement): void {
         const column = this.column;
-        const columnType = column.dataType;
         if (
             !column.viewport.grid.columnPolicy.isColumnFilteringEnabled(
                 column.id
@@ -345,21 +349,42 @@ class ColumnFiltering {
         ) {
             this.renderOperatorSelectSpacer(inputWrapper);
         }
+        // Its own element, so that changing the operator can replace the
+        // value control without touching the rest of the filter UI.
+        this.valueContainer = makeHTMLElement('div', {
+            className: Globals.getClassName('columnFilterValue')
+        }, inputWrapper);
+        this.renderValueControl();
+
+        this.renderClearButton(inputWrapper);
+    }
+
+    /**
+     * Renders the value control of the active operator: the editor of a
+     * feature that provides one, otherwise the built-in input.
+     */
+    private renderValueControl(): void {
+        const container = this.valueContainer;
+        const columnType = this.column.dataType;
+
+        if (!container) {
+            return;
+        }
+
+        container.replaceChildren();
+        delete this.filterInput;
+
         const e: RenderFilterValueEditorEvent = {
             condition: this.getActiveCondition(),
-            container: inputWrapper
+            container
         };
 
         fireEvent(this, 'renderValueEditor', e);
         this.valueEditorElements = e.elements;
 
-        if (e.elements) {
-            delete this.filterInput;
-        } else if (columnType !== 'boolean') {
-            this.renderFilteringInput(inputWrapper, columnType);
+        if (!e.elements && columnType !== 'boolean') {
+            this.renderFilteringInput(container, columnType);
         }
-
-        this.renderClearButton(inputWrapper);
     }
 
     /**
@@ -647,6 +672,7 @@ class ColumnFiltering {
 
         // Attach event listener.
         this.filterSelect.addEventListener('change', (): void => {
+            this.renderValueControl();
             this.applyFilterFromForm();
         });
     }
@@ -828,18 +854,15 @@ class ColumnFiltering {
             )
         );
 
-        // A registered operator brings its own value editor, so it takes over
-        // the filter UI of the column.
-        const optIn = [...allowedSet].filter(
-            (c): boolean => !!conditionMappers[c]
-        );
-        if (optIn.length) {
-            return optIn;
-        }
-
-        const allowed = defaultTypeConditions.filter((c): boolean =>
-            allowedSet.has(c)
-        );
+        // Registered operators are not among the defaults of a data type, so
+        // they come from the requested list itself.
+        const allowed = defaultTypeConditions
+            .filter((c): boolean => allowedSet.has(c))
+            .concat(
+                [...allowedSet].filter(
+                    (c): boolean => !!conditionMappers[c]
+                )
+            );
 
         return allowed.length ? allowed : defaultTypeConditions;
     }

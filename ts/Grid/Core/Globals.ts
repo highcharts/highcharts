@@ -100,6 +100,7 @@ export const rawClassNames = {
     columnFilterWrapper: 'column-filter-wrapper',
     columnFilterOperatorSpacer: 'column-filter-operator-spacer',
     contextMenuCell: 'context-menu-cell',
+    columnFilterValue: 'column-filter-value',
     menuContainer: 'menu-container',
     menuKeyboard: 'menu-keyboard',
     menuItem: 'menu-item',

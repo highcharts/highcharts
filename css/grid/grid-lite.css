@@ -605,6 +605,11 @@
     min-width: 50px;
 }
 
+/* Groups the value control without taking part in the layout itself. */
+.hcg-column-filter-value {
+    display: contents;
+}
+
 .hcg-column-filter-operator-spacer {
     visibility: hidden;
     pointer-events: none;
