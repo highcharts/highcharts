@@ -197,10 +197,10 @@ class DotPlotSeries extends ColumnSeries {
                 }
             }
 
-            let i = -1;
-
-            for (const graphic of graphics) {
-                ++i;
+            // Iterate backwards, so that removing a stale graphic doesn't
+            // shift the ones that are still to be visited.
+            for (let i = graphics.length - 1; i >= 0; i--) {
+                const graphic = graphics[i];
                 if (graphic) {
                     if (!graphic.isActive) {
                         graphic.destroy();
