@@ -30,7 +30,7 @@
 
 import type DotPlotPoint from './DotPlotPoint';
 import type DotPlotSeriesOptions from './DotPlotSeriesOptions';
-import type SVGAttributes from '../../Core/Renderer/SVG/SVGAttributes';
+import type Legend from '../../Core/Legend/Legend';
 import type SVGElement from '../../Core/Renderer/SVG/SVGElement';
 
 import DotPlotSeriesDefaults from './DotPlotSeriesDefaults.js';
@@ -82,6 +82,43 @@ class DotPlotSeries extends ColumnSeries {
      *
      * */
 
+    /**
+     * Fade the series in. The column animation, which scales the series
+     * group vertically, would squash the round symbols while it runs.
+     * @internal
+     */
+    public animate(init?: boolean): void {
+        const group = this.group;
+
+        if (group) {
+            if (init) {
+                group.attr({ opacity: 0 });
+            } else {
+                group.animate({ opacity: 1 }, this.options.animation);
+            }
+        }
+    }
+
+    /**
+     * Show the same symbol in the legend as the one the points are drawn
+     * with, unless the user picked a legend symbol explicitly. In the
+     * legend the `rect` symbol goes by the name `rectangle`.
+     * @internal
+     */
+    public drawLegendSymbol(legend: Legend, item: Legend.Item): void {
+        const options = this.options,
+            userSymbol = options.legendSymbol,
+            markerSymbol = options.marker?.symbol;
+
+        options.legendSymbol = userSymbol ?? (
+            markerSymbol === 'rect' ? 'rectangle' : markerSymbol
+        );
+
+        super.drawLegendSymbol(legend, item);
+
+        options.legendSymbol = userSymbol;
+    }
+
     /** @internal */
     public drawPoints(): void {
         const series = this,
@@ -128,8 +165,9 @@ class DotPlotSeries extends ColumnSeries {
                 radius =
                     pointMarkerOptions.radius ??
                     (seriesMarkerOptions as any).radius,
-                isSquare = symbol !== 'rect',
-                width = isSquare ? height : slotWidth,
+                // The `rect` symbol fills the slot width, other symbols
+                // sit in a square cell
+                width = symbol === 'rect' ? slotWidth : height,
                 shapeArgs = point.shapeArgs || {},
                 startX = (shapeArgs.x || 0) + (
                     (shapeArgs.width || 0) -
@@ -145,26 +183,30 @@ class DotPlotSeries extends ColumnSeries {
                 slotColumn = 0;
 
             point.graphics = graphics = point.graphics || [];
-            const pointAttr = point.pointAttr ?
-                (
-                    (point.pointAttr as any)[
-                        point.selected ? 'selected' : ''
-                    ] ||
-                    (series.pointAttr as any)['']
-                ) :
-                series.pointAttribs(point, (point.selected as any) && 'select');
-            delete pointAttr.r;
 
-            if (series.chart.styledMode) {
-                delete pointAttr.stroke;
-                delete pointAttr['stroke-width'];
-            }
+            // In styled mode the colors come from CSS on the point group
+            const pointAttr = series.chart.styledMode ?
+                void 0 :
+                series.pointAttribs(
+                    point,
+                    point.selected ? 'select' : void 0
+                );
 
             if (typeof point.y === 'number') {
+
+                const verb = point.graphic ? 'animate' : 'attr';
 
                 if (!point.graphic) {
                     point.graphic = renderer.g('point').add(series.group);
                 }
+
+                // Fill and stroke are inherited by the symbols from the
+                // point group, so that the hover and select states, which
+                // are applied to the group, reach them as well
+                if (pointAttr) {
+                    point.graphic[verb](pointAttr);
+                }
+                point.graphic.addClass(point.getClassName(), true);
 
                 for (let val = 0; val < positiveYValue; val++) {
                     const attr = {
@@ -181,8 +223,14 @@ class DotPlotSeries extends ColumnSeries {
                     } else {
                         graphic = renderer
                             .symbol(symbol)
-                            .attr(extend(attr, pointAttr))
+                            .attr(attr)
                             .add(point.graphic);
+
+                        // Outside styled mode the renderer gives symbol
+                        // paths their own `fill: none`. Dropping it lets
+                        // them inherit the colors from the point group,
+                        // the way they already do in styled mode.
+                        graphic.element.removeAttribute('fill');
                     }
                     graphic.isActive = true;
                     graphics[val] = graphic;
@@ -222,8 +270,6 @@ class DotPlotSeries extends ColumnSeries {
  * */
 
 interface DotPlotSeries {
-    /** @internal */
-    pointAttr?: SVGAttributes;
     /** @internal */
     pointClass: typeof DotPlotPoint;
 }

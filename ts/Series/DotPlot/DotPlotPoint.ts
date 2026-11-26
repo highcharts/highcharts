@@ -19,7 +19,6 @@
 import type ColumnPoint from '../Column/ColumnPoint';
 import type DotPlotPointOptions from './DotPlotPointOptions';
 import type DotPlotSeries from './DotPlotSeries';
-import type SVGAttributes from '../../Core/Renderer/SVG/SVGAttributes';
 
 /* *
  *
@@ -29,8 +28,6 @@ import type SVGAttributes from '../../Core/Renderer/SVG/SVGAttributes';
 
 declare class DotPlotPoint extends ColumnPoint {
     public options: DotPlotPointOptions;
-    /** @internal */
-    public pointAttr?: SVGAttributes;
     /** @internal */
     public series: DotPlotSeries;
 }
