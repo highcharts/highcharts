@@ -101,4 +101,76 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
         'The legend should follow marker.symbol, so an equalizer chart ' +
         'gets a rectangle'
     );
+
+    // Twenty-two items in rows of four fill five rows and a half, so the
+    // bar of the lower series is much taller than the dots it holds
+    chart.update({
+        plotOptions: {
+            dotplot: {
+                itemPadding: 0,
+                marker: { symbol: 'circle' },
+                slotsPerBar: 4
+            },
+            series: {
+                stacking: 'normal'
+            }
+        }
+    });
+    series.setData([3]);
+    chart.addSeries({ data: [22] });
+
+    // The stacks are reversed by default, so the first series is on top
+    const upper = chart.series[0].points[0],
+        lower = chart.series[1].points[0],
+        rowHeight = upper.graphics[0].attr('height');
+
+    assert.strictEqual(
+        Math.round((
+            Math.min(...lower.graphics.map(graphic => graphic.attr('y'))) -
+            Math.max(...upper.graphics.map(graphic => graphic.attr('y')))
+        ) / rowHeight),
+        1,
+        'A stacked series should start in the row above the dots of the ' +
+        'series below it, not above its bar'
+    );
+
+    assert.ok(
+        4 * upper.graphics[0].attr('width') <=
+            upper.shapeArgs.width + 0.5,
+        'A full row of dots should fit the width of the column'
+    );
+});
+
+QUnit.test('Dot plot grid', assert => {
+    const chart = Highcharts.chart('container', {
+        chart: {
+            animation: false,
+            height: 400,
+            type: 'dotplot',
+            width: 600
+        },
+        plotOptions: {
+            series: {
+                animation: false,
+                stacking: 'normal'
+            }
+        },
+        // The totals of the two series are far apart, so a slot count
+        // based on one series alone doesn't fit the other
+        series: [{
+            data: [120, 90, 140, 110]
+        }, {
+            data: [2, 1, 3, 2]
+        }]
+    });
+
+    const upper = chart.series[0].points[0],
+        lower = chart.series[1].points[0];
+
+    assert.strictEqual(
+        Math.round(lower.graphics[0].attr('height') * 100),
+        Math.round(upper.graphics[0].attr('height') * 100),
+        'Stacked series should share one grid of dots, also when the ' +
+        'number of slots per bar is found automatically'
+    );
 });

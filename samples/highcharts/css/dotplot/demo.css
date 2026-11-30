@@ -1,0 +1,21 @@
+@import url("https://code.highcharts.com/css/highcharts.css");
+
+/* In styled mode the series colors come from these variables, so overriding
+   them reaches the dots, the legend and the tooltip alike */
+:root {
+    --highcharts-color-0: #2caffe;
+    --highcharts-color-1: #fe6a35;
+}
+
+#container {
+    height: 400px;
+    min-width: 300px;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+/* The dots inherit fill and stroke from the point group */
+.highcharts-dotplot-series .highcharts-point {
+    stroke: var(--highcharts-background-color);
+    stroke-width: 2px;
+}

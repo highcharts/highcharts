@@ -1,0 +1,26 @@
+.highcharts-figure,
+.highcharts-data-table table {
+    min-width: 320px;
+    max-width: 900px;
+    margin: 1em auto;
+}
+
+#container {
+    height: 500px;
+}
+
+.highcharts-description {
+    background: light-dark(#f2f6f2, #323232);
+    border-radius: 0 4px 4px 0;
+    border-left: 2px solid light-dark(#1d6aff, #fff);
+    font-size: 0.8rem;
+    font-style: italic;
+    padding: 8px 16px;
+    margin: 2em 10px 1em;
+}
+
+/* The dots carry their own fill, so the hover state is shown with
+   fill-opacity instead of a color change */
+.highcharts-dotplot-series .highcharts-point-hover > * {
+    fill-opacity: 0.55;
+}

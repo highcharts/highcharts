@@ -1,0 +1,15 @@
+---
+name: Dot plot
+authors:
+  - Anna Wiśniowska
+js_wrap: b
+alt_text: >-
+  Highcharts dot plot JavaScript example graph showing monthly hires and
+  departures over two years, where every dot represents one person, hires
+  pointing up from zero and departures pointing down.
+tags:
+  - Highcharts demo
+categories:
+  - Column and bar charts:
+      priority: 1
+...

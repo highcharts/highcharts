@@ -119,42 +119,86 @@ class DotPlotSeries extends ColumnSeries {
         options.legendSymbol = userSymbol;
     }
 
+    /**
+     * The number of dot rows that the stacked series below a point fill
+     * in the same column. The dots of a point continue above those rows
+     * instead of above the point's own bar, so that the column holds one
+     * grid of dots rather than one grid per series.
+     *
+     * The rows are counted from the stacks of the axis, which hold the
+     * span of every series at this x. The points of the other series
+     * can't be used, because a series is translated and rendered before
+     * the next one is translated.
+     * @internal
+     */
+    private rowsBelow(point: DotPlotPoint, slotsPerBar: number): number {
+        const series = this;
+
+        if (!series.options.stacking) {
+            return 0;
+        }
+
+        const key = (point.negative ? '-' : '') + (series.stackKey || ''),
+            stack = series.yAxis.stacking?.stacks[key]?.[point.x],
+            span = stack?.points[series.index];
+
+        let rows = 0;
+
+        if (stack && span) {
+            for (const index of Object.keys(stack.points)) {
+                const other = stack.points[index];
+
+                // The stack is also keyed by point, and only the series
+                // closer to the threshold are below this one
+                if (
+                    (/^\d+$/).test(index) &&
+                    other.length > 1 &&
+                    Math.abs(other[0]) < Math.abs(span[0])
+                ) {
+                    rows += Math.ceil(
+                        Math.abs(other[1] - other[0]) / slotsPerBar
+                    );
+                }
+            }
+        }
+
+        return rows;
+    }
+
     /** @internal */
     public drawPoints(): void {
         const series = this,
             options = series.options,
             renderer = series.chart.renderer,
             seriesMarkerOptions = options.marker,
-            total = this.points.reduce(
-                (acc, point): number => acc + Math.abs(point.y || 0),
-                0
-            ),
-            totalHeight = this.points.reduce(
-                (acc, point): number => acc + (point.shapeArgs?.height || 0),
-                0
-            ),
             itemPadding = options.itemPadding || 0,
-            columnWidth = this.points[0]?.shapeArgs?.width || 0;
-
-        let slotsPerBar = options.slotsPerBar,
-            slotWidth = columnWidth;
-
-        // Find the suitable number of slots per column
-        if (!isNumber(slotsPerBar)) {
-            slotsPerBar = 1;
-            while (slotsPerBar < total) {
-                if (
-                    total / slotsPerBar <
-                    (totalHeight / slotWidth) * 1.2
-                ) {
-                    break;
-                }
-                slotsPerBar++;
-                slotWidth = columnWidth / slotsPerBar;
-            }
-        }
-
-        const height = (totalHeight * slotsPerBar) / total;
+            columnWidth = this.points[0]?.shapeArgs?.width || 0,
+            threshold = series.translatedThreshold,
+            // The pixel height of one value on the axis. A dot stands for
+            // one value, so a row of `slotsPerBar` dots is that many
+            // units tall.
+            unitHeight = series.yAxis.transA,
+            // A square dot is `slotsPerBar` units tall and holds a
+            // `slotsPerBar` part of the column width. The two are equal,
+            // and the dots as large as they can get, when the number of
+            // slots is the square root of the ratio between them. More
+            // slots than that and the dots no longer fit the column.
+            maxSlots = unitHeight > 0 ?
+                Math.max(1, Math.floor(Math.sqrt(columnWidth / unitHeight))) :
+                1,
+            optionSlots = options.slotsPerBar,
+            // The option is an upper bound. Keeping more slots than fit
+            // would make the dots narrower than their own height, so that
+            // a row no longer covers the values it stands for.
+            slotsPerBar = isNumber(optionSlots) ?
+                Math.max(1, Math.min(optionSlots, maxSlots)) :
+                maxSlots,
+            slotWidth = columnWidth / slotsPerBar,
+            // Rows are as tall as the values they hold, so the dots of a
+            // point end where the axis says the point ends. A single dot
+            // can still be taller than the column is wide, and then the
+            // width is what the dots have to fit.
+            size = Math.min(slotWidth, slotsPerBar * unitHeight);
 
         for (const point of series.points) {
             const pointMarkerOptions = point.marker || {},
@@ -165,21 +209,29 @@ class DotPlotSeries extends ColumnSeries {
                 radius =
                     pointMarkerOptions.radius ??
                     (seriesMarkerOptions as any).radius,
-                // The `rect` symbol fills the slot width, other symbols
-                // sit in a square cell
-                width = symbol === 'rect' ? slotWidth : height,
                 shapeArgs = point.shapeArgs || {},
                 startX = (shapeArgs.x || 0) + (
                     (shapeArgs.width || 0) -
-                    slotsPerBar * width
+                    slotsPerBar * slotWidth
                 ) / 2,
                 positiveYValue = Math.abs(point.y ?? 0),
                 shapeY = (shapeArgs.y || 0),
-                shapeHeight = (shapeArgs.height || 0);
+                shapeHeight = (shapeArgs.height || 0),
+                // The `rect` symbol fills the slot width, other symbols
+                // keep their shape in a square centered in it
+                symbolWidth = symbol === 'rect' ? slotWidth : size,
+                base = isNumber(threshold) ?
+                    threshold :
+                    (point.negative ? shapeY : shapeY + shapeHeight),
+                offset = series.rowsBelow(point, slotsPerBar) * size;
 
             let graphics: Array<SVGElement|undefined>,
                 x = startX,
-                y = point.negative ? shapeY : shapeY + shapeHeight - height,
+                // The rows are stacked tightly from the threshold,
+                // continuing above the dots of the series below
+                y = point.negative ?
+                    base + offset :
+                    base - offset - size,
                 slotColumn = 0;
 
             point.graphics = graphics = point.graphics || [];
@@ -210,10 +262,11 @@ class DotPlotSeries extends ColumnSeries {
 
                 for (let val = 0; val < positiveYValue; val++) {
                     const attr = {
-                        x: x + width * itemPadding,
-                        y: y + height * itemPadding,
-                        width: width * (1 - 2 * itemPadding),
-                        height: height * (1 - 2 * itemPadding),
+                        x: x + (slotWidth - symbolWidth) / 2 +
+                            symbolWidth * itemPadding,
+                        y: y + size * itemPadding,
+                        width: symbolWidth * (1 - 2 * itemPadding),
+                        height: size * (1 - 2 * itemPadding),
                         r: radius
                     };
 
@@ -235,12 +288,12 @@ class DotPlotSeries extends ColumnSeries {
                     graphic.isActive = true;
                     graphics[val] = graphic;
 
-                    x += width;
+                    x += slotWidth;
                     slotColumn++;
                     if (slotColumn >= slotsPerBar) {
                         slotColumn = 0;
                         x = startX;
-                        y = point.negative ? y + height : y - height;
+                        y = point.negative ? y + size : y - size;
                     }
                 }
             }
