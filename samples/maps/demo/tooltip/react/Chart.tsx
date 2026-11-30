@@ -4,10 +4,10 @@ import { Title, Legend, Tooltip } from '@highcharts/react';
 import { MapSeries } from '@highcharts/react/series/Map';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
-import type { Topology, DensityPoint } from './types';
+import type { DensityPoint } from './types';
 
 export default function TooltipChart() {
-    const [topology, setTopology] = useState<Topology | null>(null);
+    const [topology, setTopology] = useState<Highcharts.TopoJSON | null>(null);
     const [data, setData] = useState<DensityPoint[] | null>(null);
 
     useEffect(() => {
@@ -21,7 +21,7 @@ export default function TooltipChart() {
                 'https://cdn.jsdelivr.net/gh/highcharts/highcharts@v7.0.0/samples/data/world-population-density.json'
             ).then((response) => response.json())
         ])
-            .then(([topo, json]: [Topology, DensityPoint[]]) => {
+            .then(([topo, json]: [Highcharts.TopoJSON, DensityPoint[]]) => {
                 if (cancelled) return;
 
                 // Prevent logarithmic errors in color calulcation
