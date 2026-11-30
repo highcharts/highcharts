@@ -172,13 +172,25 @@ export default class Palette {
         options: PaletteOptions
     ): void {
         const { cssVars, renderer } = this,
+            ownerDocument = renderer.box.ownerDocument,
             hasSpecificPalette = Object.keys(
                 diffObjects(options, this.defaultOptions)
             ).length > 0,
+            parent = hasSpecificPalette ?
+                renderer.defs.element :
+                ownerDocument.head,
             colorCount = Math.max(
                 options.colors?.length || 0,
                 defaultColors.length
             );
+
+        // The global palette is already applied to the document head
+        if (
+            !hasSpecificPalette &&
+            parent.querySelector('style.highcharts-palette')
+        ) {
+            return;
+        }
 
         let colorScheme: 'light' | 'dark' = 'light';
 
@@ -244,22 +256,25 @@ export default class Palette {
             }
         }
 
-        // Add a style tag to the chart renderer box
-        const defs = renderer.defs.element,
-            specifier = hasSpecificPalette ?
-                `*[data-highcharts-chart="${renderer.chartIndex}"]` :
-                '',
-            style: HTMLStyleElement = defs
-                .querySelector('style.highcharts-palette') ||
-                renderer.box.ownerDocument.createElement('style');
+        // Add a style tag to the chart renderer box if a chart-specific palette
+        // is given. Otherwise, the global palette is applied once to the
+        // document head.
+        const styleElement: HTMLStyleElement = parent
+            .querySelector('style.highcharts-palette') ||
+            ownerDocument.createElement('style');
 
-        if (!style.parentNode) {
-            style.nonce = 'highcharts';
-            style.className = 'highcharts-palette';
-            defs.appendChild(style);
+        if (!styleElement.parentNode) {
+            styleElement.nonce = 'highcharts';
+            styleElement.className = 'highcharts-palette';
+            parent.appendChild(styleElement);
         }
 
-        style.textContent = getStyles(specifier, cssVars);
+        styleElement.textContent = getStyles(
+            hasSpecificPalette ?
+                `*[data-highcharts-chart="${renderer.chartIndex}"]` :
+                '',
+            cssVars
+        );
     }
 
     /**

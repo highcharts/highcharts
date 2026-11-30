@@ -18,6 +18,14 @@ test.describe('global and specific palette', () => {
             }
         );
 
+        // Assert that the chart SVG does not have an own style tag
+        expect(
+            await page
+                .locator('.global-palette-chart')
+                .locator('style.highcharts-palette')
+                .count()
+        ).toBe(0);
+
         // Add a new container div to the page. Add the chart with specific
         // palette to this container.
         await page.evaluate((): void => {
