@@ -184,14 +184,6 @@ export default class Palette {
                 defaultColors.length
             );
 
-        // The global palette is already applied to the document head
-        if (
-            !hasSpecificPalette &&
-            parent.querySelector('style.highcharts-palette')
-        ) {
-            return;
-        }
-
         let colorScheme: 'light' | 'dark' = 'light';
 
         const addKebab = (color: unknown, key: string): void => {
@@ -256,25 +248,30 @@ export default class Palette {
             }
         }
 
-        // Add a style tag to the chart renderer box if a chart-specific palette
-        // is given. Otherwise, the global palette is applied once to the
-        // document head.
-        const styleElement: HTMLStyleElement = parent
-            .querySelector('style.highcharts-palette') ||
-            ownerDocument.createElement('style');
+        if (
+            hasSpecificPalette ||
+            // Check if the global palette is already applied
+            !parent.querySelector('style.highcharts-palette')
+        ) {
+            // Add a style tag to the chart renderer box if a chart-specific
+            // palette is given.
+            const styleElement: HTMLStyleElement = parent
+                .querySelector('style.highcharts-palette') ||
+                ownerDocument.createElement('style');
 
-        if (!styleElement.parentNode) {
-            styleElement.nonce = 'highcharts';
-            styleElement.className = 'highcharts-palette';
-            parent.appendChild(styleElement);
+            if (!styleElement.parentNode) {
+                styleElement.nonce = 'highcharts';
+                styleElement.className = 'highcharts-palette';
+                parent.appendChild(styleElement);
+            }
+
+            styleElement.textContent = getStyles(
+                hasSpecificPalette ?
+                    `*[data-highcharts-chart="${renderer.chartIndex}"]` :
+                    '',
+                cssVars
+            );
         }
-
-        styleElement.textContent = getStyles(
-            hasSpecificPalette ?
-                `*[data-highcharts-chart="${renderer.chartIndex}"]` :
-                '',
-            cssVars
-        );
     }
 
     /**
