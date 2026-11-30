@@ -173,11 +173,12 @@ export default class Palette {
     ): void {
         const { cssVars, renderer } = this,
             ownerDocument = renderer.box.ownerDocument,
+            defsElement = renderer.defs.element,
             hasSpecificPalette = Object.keys(
                 diffObjects(options, this.defaultOptions)
             ).length > 0,
             parent = hasSpecificPalette ?
-                renderer.defs.element :
+                defsElement :
                 ownerDocument.head,
             colorCount = Math.max(
                 options.colors?.length || 0,
@@ -246,6 +247,12 @@ export default class Palette {
             if (cScheme === 'light') {
                 extend(cssVars.dark, cssVars.light);
             }
+        }
+
+        // Remove the chart-specific palette if switching from a chart-specific
+        // palette to global
+        if (!hasSpecificPalette) {
+            defsElement.querySelector('style.highcharts-palette')?.remove();
         }
 
         if (
