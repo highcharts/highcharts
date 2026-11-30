@@ -1,18 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Highcharts
-/**
- * @license Highcharts JS v@product.version@ (@product.date@)
- * @module highcharts/themes/adaptive
- * @requires highcharts
- *
- * (c) 2009-2026 Highsoft AS
- * Author: Torstein Hønsi
- *
- * A commercial license may be required depending on use,
- * see www.highcharts.com/license
- */
 'use strict';
-import H from '../../Core/Globals.js';
-import Adaptive from '../../Extensions/Themes/Adaptive.js';
-H.theme = Adaptive.options;
-Adaptive.apply();
-export default H;
+/* eslint-disable no-console */
+console.warn(
+    'Highcharts warning: The Adaptive theme is built into Highcharts as of v13'
+);
