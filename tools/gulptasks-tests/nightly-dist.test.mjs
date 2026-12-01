@@ -190,7 +190,7 @@ describe('nightly distribution credential boundary', () => {
 });
 
 describe('nightly advisory package validation', () => {
-    it('keeps the Core SBOM advisory when collection or consumer checks fail', () => {
+    it('keeps chart SBOMs advisory when collection or consumer checks fail', () => {
         const sbom = workflow.jobs.nightly_core_sbom;
         const capture = build.steps.find(item => item.id === 'capture_core_zip');
         const zip = build.steps.find(item => item.id === 'core_zip');
@@ -225,6 +225,17 @@ describe('nightly advisory package validation', () => {
         }
         strictEqual(sbom.env.CANDIDATE_ATTEMPT,
             '${{ needs.nightly_package_validation.outputs.candidate_attempt }}');
+        for (const product of ['core', 'stock', 'maps', 'gantt']) {
+            const upload = sbom.steps.find(item => item.id === `${product}_reports`);
+            strictEqual(upload['continue-on-error'], true);
+            strictEqual(upload.with.name, `nightly-${product}-sbom-\${{ github.run_attempt }}`);
+            const enabled = outcome => runInNewContext(upload.if.slice(3, -2), {
+                cancelled: () => false,
+                steps: { analysis: { outputs: { [product]: outcome } } }
+            });
+            strictEqual(enabled('true'), true);
+            strictEqual(enabled(undefined), false);
+        }
     });
 
     for (const [label, key, job] of [

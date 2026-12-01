@@ -47,16 +47,16 @@ For a same-source rebuild, confirm the new run's head SHA matches the original.
 Use the new run's summary, run ID, and attempt for artifact replay. The recovery
 artifacts are evidence for the new run.
 
-## Advisory Core SBOM analysis
+## Advisory chart SBOM analysis
 
 A manual Core validation dispatch skips Visual Review publication.
-The Core validation opt-in also captures the download ZIP produced by the
-Nightly build. The ZIP handoff records the build attempt, the ZIP filename
+The same opt-in captures the Core, Stock, Maps and Gantt download ZIPs from the
+Nightly build. Each product uses the shared `highcharts` npm candidate. The ZIP handoff records the build attempt, the ZIP filename
 version, the staged npm version and the SHA-256 digests of the ZIP and build
 manifest. Partial retries can reuse a ZIP from an earlier build attempt.
 
-Open **Analyze nightly Core SBOM evidence** for the reports or the reason
-analysis was blocked. The job reads the ZIP and the exact packed npm candidate
+Open **Analyze nightly chart SBOM evidence** for each product’s result. A missing
+product ZIP leaves reports for the other products available. The job reads the ZIP and the exact packed npm candidate
 by artifact ID. It can use the packed candidate after a browser check fails.
 The ZIP capture and analysis are advisory, and ZIP evidence and SBOM reports
 are retained for 30 days. The npm validation evidence is retained for 14 days.
@@ -75,6 +75,12 @@ node tools/sbom/core.mjs \
   --run-id "$RUN_ID" --attempt "$CANDIDATE_ATTEMPT" \
   --candidate-sha256 "$CANDIDATE_SHA256" --output "$NEW_REPORT_DIR"
 ```
+
+For Stock, Maps or Gantt, add `--product stock|maps|gantt` (choose one).
+In the downloaded `nightly-core-zip-ATTEMPT` artifact, use the corresponding
+subdirectory, for example `stock/stock.zip` and `stock/handoff.json`.
+The job uploads a separate `nightly-PRODUCT-sbom-ATTEMPT` report for each
+successful pair. The product entry must match byte for byte across channels.
 
 `npm.cdx.json` and `zip.cdx.json` describe the two artifacts.
 `index.json` records their digests, BOM digests, npm file hashes,
@@ -101,6 +107,39 @@ The current evidence uses [jsPDF 4.2.1](https://registry.npmjs.org/jspdf/4.2.1)
 and its [release lock](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/package-lock.json),
 and [svg2pdf.js 2.7.0](https://registry.npmjs.org/svg2pdf.js/2.7.0)
 and its [release lock](https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de05db4e92d2afc264e51b1d6a16/package-lock.json).
+
+## Published product SBOMs
+
+Run **Published product SBOMs** to inventory releases already available to
+customers. Pull requests changing the reader or its workflow also run the full
+portfolio check. The workflow reads the npm registry and official download
+ZIPs. It needs only read access and uploads its reports for 30 days. Locally,
+install the repository dependencies and choose a fresh output directory.
+
+```sh
+node tools/sbom/published.mjs --output reports
+node tools/sbom/published.mjs --product dashboards --version 4.2.3 --output dashboards-report
+gh workflow run published-sbom.yml --ref "$REF" -f product=all
+```
+
+The default covers Core, Stock, Maps, Gantt, Dashboards, Grid Lite, Grid Pro,
+React and both Grid React wrappers. Select `react-legacy` explicitly for
+`highcharts-react-official`. Each npm package resolves once to an exact version.
+The report verifies its registry SHA-512 and inventories every packed file.
+Chart products share one npm report and have four distinct ZIP reports.
+Dashboards and Grid compare shipped ZIP code against npm by path and digest.
+The three current React wrappers have npm reports. Declared peer ranges and
+their optionality appear alongside manifest dependency and optional dependency
+ranges. These ranges describe what npm may install.
+
+Open `index.json` for source URLs, measured hashes, file inventories, coverage
+notes and links to each CycloneDX 1.6 report. Each npm tarball and each Grid
+or Dashboards ZIP has a full member index. Chart ZIPs identify the matched
+entry and known vendor files. If a product fails verification,
+the command exits unsuccessfully and records the error alongside the evidence
+it could verify. Component inventories are partial. These reports describe
+published bytes. Same-build candidate evidence currently covers the four chart
+products through Nightly.
 
 ## Grid Lite pilot
 

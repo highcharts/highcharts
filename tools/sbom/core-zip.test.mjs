@@ -77,3 +77,29 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.match(partial.notes.join('\n'),
         /code\/lib\/jspdf\.js SHA-256 differs.*Expected [a-f0-9]{64}, observed [a-f0-9]{64}/u);
 });
+
+test('recognizes historical Stock and Maps banners only for the matching product', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'sbom-zip-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, 'code'));
+
+    const fixtures = [
+        ['stock', 'highstock.js', 'Highstock JS', '11.4.8'],
+        ['maps', 'highmaps.js', 'Highmaps JS', '11.4.8'],
+        ['stock', 'highstock.js', 'Highchart Stock', '12.4.0']
+    ];
+    for (const [product, entry, label, version] of fixtures) {
+        const path = join(root, 'code', entry);
+        const build = async banner => {
+            await writeFile(path, `!/**\n * ${banner} v${version} (2025-09-04)\n */`);
+            await pipeline(
+                gulp.src(`code/${entry}`, { cwd: root, base: root }),
+                zip(`${product}.zip`),
+                gulp.dest(root)
+            );
+            return readZip(join(root, `${product}.zip`), product);
+        };
+        assert.equal((await build(label)).version, version);
+        await assert.rejects(build(product === 'stock' ? 'Highmaps JS' : 'Highstock JS'), /Cannot determine/u);
+    }
+});

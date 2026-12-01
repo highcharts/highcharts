@@ -24,10 +24,12 @@ const zipVersion = `${version}-modified`;
 const core = `!/**\n * Highcharts JS v${zipVersion} (2026-09-20)\n */\n`;
 const reports = ['index.json', 'npm.cdx.json', 'zip.cdx.json'];
 
-async function writeZip(root, name, entry) {
-    await writeFile(join(root, 'code', 'highcharts.js'), entry);
+async function writeZip(root, name, entries) {
+    for (const [path, bytes] of Object.entries(entries)) {
+        await writeFile(join(root, 'code', path), bytes);
+    }
     await pipeline(
-        gulp.src('code/highcharts.js', { base: root, cwd: root }),
+        gulp.src(Object.keys(entries).map(path => `code/${path}`), { base: root, cwd: root }),
         zip(name),
         gulp.dest(root)
     );
@@ -43,8 +45,17 @@ async function fixture(t) {
         [candidate, staged, join(root, 'code')].map(directory => mkdir(directory))
     );
 
+    const variants = {
+        stock: ['highstock.js', 'Highcharts Stock'],
+        maps: ['highmaps.js', 'Highcharts Maps'],
+        gantt: ['highcharts-gantt.js', 'Highcharts Gantt JS']
+    };
+    const variantEntries = Object.fromEntries(Object.values(variants).map(([path, banner]) => [
+        path, core.replace('Highcharts JS', banner)
+    ]));
     await Promise.all([
         writeFile(join(staged, 'highcharts.js'), core),
+        ...Object.entries(variantEntries).map(([path, bytes]) => writeFile(join(staged, path), bytes)),
         writeFile(join(staged, 'package.json'), JSON.stringify({
             name: 'highcharts',
             version,
@@ -82,11 +93,12 @@ async function fixture(t) {
     ]);
     const digest = recordCandidateEvidence(root, 'highcharts', identity);
 
-    async function handoff(path, name = 'handoff.json') {
+    async function handoff(path, name = 'handoff.json', product) {
         const result = join(root, name);
         await writeFile(result, JSON.stringify({
             sourceSha: identity.sourceSha,
             runId: identity.runId,
+            product,
             buildAttempt,
             version,
             zipVersion,
@@ -96,7 +108,7 @@ async function fixture(t) {
         return result;
     }
 
-    const zipFile = await writeZip(root, 'core.zip', core);
+    const zipFile = await writeZip(root, 'core.zip', { 'highcharts.js': core });
     const handoffFile = await handoff(zipFile);
 
     function run(output, options = {}) {
@@ -109,14 +121,15 @@ async function fixture(t) {
             '--source-sha', identity.sourceSha,
             '--run-id', identity.runId,
             '--attempt', options.attempt ?? identity.attempt,
-            '--candidate-sha256', options.digest ?? digest
+            '--candidate-sha256', options.digest ?? digest,
+            ...(options.product ? ['--product', options.product] : [])
         ], { encoding: 'utf8' });
         assert.ifError(result.error);
         return result;
     }
 
     const zipDigest = sha256(await readFile(zipFile));
-    return { root, digest, zipDigest, handoff, run };
+    return { root, digest, zipDigest, handoff, run, variants, variantEntries };
 }
 
 test('Core SBOM CLI binds npm and ZIP evidence and preserves a previous report', async t => {
@@ -155,7 +168,7 @@ test('Core SBOM CLI binds npm and ZIP evidence and preserves a previous report',
     assert.notEqual(second.status, 0, second.stdout);
     assert.deepEqual(await readReports(), originals);
 
-    const changedZip = await writeZip(root, 'changed.zip', core + 'changed');
+    const changedZip = await writeZip(root, 'changed.zip', { 'highcharts.js': core + 'changed' });
     const failures = [
         ['zip-digest', { zip: changedZip }, /zip.*digest|zip.*SHA-256/iu],
         ['candidate-digest', { digest: '0'.repeat(64) }, /Candidate tarball digest mismatch/u],
@@ -172,4 +185,51 @@ test('Core SBOM CLI binds npm and ZIP evidence and preserves a previous report',
         assert.match(result.stderr, expected);
         await assert.rejects(readdir(rejected), { code: 'ENOENT' });
     }
+});
+
+test('chart variants share a verified npm inventory and pair with their own ZIP entry', async t => {
+    const { root, handoff, run, variants, variantEntries } = await fixture(t);
+    const coreOutput = join(root, 'core-report');
+    const coreResult = run(coreOutput);
+    assert.equal(coreResult.status, 0, coreResult.stderr);
+    const sharedNpm = await readFile(join(coreOutput, 'npm.cdx.json'), 'utf8');
+
+    for (const [product, [entry, banner]] of Object.entries(variants)) {
+        // The release filters retain Core in the Maps and Gantt archives.
+        const entries = { [entry]: variantEntries[entry] };
+        if (product !== 'stock') {
+            entries['highcharts.js'] = core;
+        }
+        const zip = await writeZip(root, `${product}.zip`, entries);
+        const record = await handoff(zip, `${product}.json`, product);
+        const report = join(root, product);
+        const result = run(report, { product, zip, handoff: record });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(await readFile(join(report, 'npm.cdx.json'), 'utf8'), sharedNpm);
+        const zipBom = JSON.parse(await readFile(join(report, 'zip.cdx.json'), 'utf8'));
+        assert.equal(zipBom.metadata.component.name, banner.replace(/ JS$/u, ''));
+        const index = JSON.parse(await readFile(join(report, 'index.json'), 'utf8'));
+        assert.equal(index.product, product);
+        assert.equal(index.packageEntry, entry);
+
+        entries[entry] += 'changed';
+        const changed = await writeZip(root, `${product}-changed.zip`, entries);
+        const rejected = run(join(root, `${product}-rejected`), {
+            product,
+            zip: changed,
+            handoff: await handoff(changed, `${product}-changed.json`, product)
+        });
+        assert.notEqual(rejected.status, 0);
+        assert.match(rejected.stderr, /entry differs between ZIP and npm/u);
+    }
+
+    const stockZip = join(root, 'stock.zip');
+    const stockHandoff = join(root, 'stock.json');
+    assert.match(run(join(root, 'wrong-handoff'), {
+        product: 'maps', zip: stockZip, handoff: stockHandoff
+    }).stderr, /handoff mismatch: product/u);
+    assert.match(run(join(root, 'wrong-zip'), {
+        product: 'maps', zip: stockZip,
+        handoff: await handoff(stockZip, 'relabeled-stock.json', 'maps')
+    }).stderr, /Found another product entry point/u);
 });

@@ -387,7 +387,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Capture Core download ZIP
+      - name: Capture chart download ZIPs
         id: capture_core_zip
         if: ${{ steps.build_evidence.outcome == 'success' }}
         continue-on-error: true
@@ -395,26 +395,40 @@ jobs:
         run: |
           zip_version=$(jq -er '.version | strings | select(test("^[0-9][0-9A-Za-z.+-]*$"))' build-properties.json)
           version=$(jq -er '.version | strings' "$RUNNER_TEMP/staged-core/package.json")
-          zip="build/dist/Highcharts-$zip_version.zip"
-          if [[ ! -f "$zip" || -L "$zip" || ! -s "$zip" ]]; then
-            printf '::warning::Expected Core download ZIP at %s\n' "$zip"
-            exit 1
-          fi
+          manifest_sha256=$(sha256sum "$RUNNER_TEMP/build-manifest.json" | cut -d ' ' -f 1)
           input="$RUNNER_TEMP/core-zip-evidence"
           mkdir "$input"
-          cp -- "$zip" "$input/core.zip"
-          zip_sha256=$(sha256sum "$input/core.zip" | cut -d ' ' -f 1)
-          manifest_sha256=$(sha256sum "$RUNNER_TEMP/build-manifest.json" | cut -d ' ' -f 1)
-          jq -n \
-            --arg sourceSha "$GITHUB_SHA" --arg runId "$GITHUB_RUN_ID" \
-            --arg buildAttempt "$GITHUB_RUN_ATTEMPT" --arg version "$version" \
-            --arg zipVersion "$zip_version" \
-            --arg buildManifestSha256 "$manifest_sha256" --arg zipSha256 "$zip_sha256" \
-            '{sourceSha: $sourceSha, runId: $runId, buildAttempt: $buildAttempt, version: $version,
-              zipVersion: $zipVersion, buildManifestSha256: $buildManifestSha256, zipSha256: $zipSha256}' \
-            > "$input/handoff.json"
+          captured=0
+          for spec in core:Highcharts stock:Highcharts-Stock maps:Highcharts-Maps gantt:Highcharts-Gantt; do
+            product=${spec%%:*}
+            name=${spec#*:}
+            zip="build/dist/$name-$zip_version.zip"
+            if [[ ! -f "$zip" || -L "$zip" || ! -s "$zip" ]]; then
+              printf '::warning::Expected %s download ZIP at %s\n' "$product" "$zip"
+              continue
+            fi
+            directory="$input"
+            if [[ "$product" != core ]]; then
+              directory="$input/$product"
+              mkdir "$directory"
+            fi
+            cp -- "$zip" "$directory/$product.zip"
+            zip_sha256=$(sha256sum "$directory/$product.zip" | cut -d ' ' -f 1)
+            jq -n \
+              --arg product "$product" \
+              --arg sourceSha "$GITHUB_SHA" --arg runId "$GITHUB_RUN_ID" \
+              --arg buildAttempt "$GITHUB_RUN_ATTEMPT" --arg version "$version" \
+              --arg zipVersion "$zip_version" \
+              --arg buildManifestSha256 "$manifest_sha256" --arg zipSha256 "$zip_sha256" \
+              '{product: $product, sourceSha: $sourceSha, runId: $runId, buildAttempt: $buildAttempt,
+                version: $version, zipVersion: $zipVersion, buildManifestSha256: $buildManifestSha256,
+                zipSha256: $zipSha256}' \
+              > "$directory/handoff.json"
+            captured=1
+          done
+          [[ "$captured" == 1 ]]
 
-      - name: Upload Core ZIP evidence
+      - name: Upload chart ZIP evidence
         id: core_zip
         if: ${{ steps.capture_core_zip.outcome == 'success' }}
         continue-on-error: true
@@ -510,7 +524,7 @@ jobs:
           retention-days: 14
 
   nightly_core_sbom:
-    name: Analyze nightly Core SBOM evidence
+    name: Analyze nightly chart SBOM evidence
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [nightly_dist, nightly_package_validation]
@@ -530,7 +544,7 @@ jobs:
         run: |
           missing=()
           if [[ ! "$ZIP_EVIDENCE" =~ ^[1-9][0-9]*$ ]]; then
-            missing+=('Core download ZIP and handoff.json from nightly_dist')
+            missing+=('chart download ZIPs and their handoff records from nightly_dist')
           fi
           if [[ ! "$VALIDATION_EVIDENCE" =~ ^[1-9][0-9]*$ || -z "$CANDIDATE_DIRECTORY" ||
                 ! "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ || ! "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
@@ -539,14 +553,14 @@ jobs:
           if (( ${#missing[@]} )); then
             printf '::warning::Missing %s\n' "${missing[@]}"
             {
-              printf '### Core SBOM analysis blocked\n\n'
+              printf '### Chart SBOM analysis blocked\n\n'
               printf 'Source %s, run %s, current attempt %s.\n\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
               printf -- '- Missing %s.\n' "${missing[@]}"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
-      - name: Download Core ZIP evidence
+      - name: Download chart ZIP evidence
         uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.nightly_dist.outputs.core_zip }}
@@ -573,18 +587,38 @@ jobs:
       - name: Install SBOM reader dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Analyze Core package and ZIP
+      - name: Analyze ZIPs and shared npm candidate
+        id: analysis
         run: |
-          node tools/sbom/core.mjs \
-            --candidate "$RUNNER_TEMP/core-candidate-evidence/$CANDIDATE_DIRECTORY" \
-            --zip "$RUNNER_TEMP/core-zip-evidence/core.zip" \
-            --handoff "$RUNNER_TEMP/core-zip-evidence/handoff.json" \
-            --output "$RUNNER_TEMP/core-sbom" \
-            --source-sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
-            --attempt "$CANDIDATE_ATTEMPT" --candidate-sha256 "$CANDIDATE_SHA256"
+          reports=0
+          for product in core stock maps gantt; do
+            input="$RUNNER_TEMP/core-zip-evidence"
+            if [[ "$product" != core ]]; then
+              input="$input/$product"
+            fi
+            if [[ ! -s "$input/$product.zip" || ! -s "$input/handoff.json" ]]; then
+              printf '::warning::Missing %s ZIP or handoff from nightly_dist.\n' "$product"
+              continue
+            fi
+            if node tools/sbom/core.mjs \
+              --product "$product" \
+              --candidate "$RUNNER_TEMP/core-candidate-evidence/$CANDIDATE_DIRECTORY" \
+              --zip "$input/$product.zip" --handoff "$input/handoff.json" \
+              --output "$RUNNER_TEMP/$product-sbom" \
+              --source-sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+              --attempt "$CANDIDATE_ATTEMPT" --candidate-sha256 "$CANDIDATE_SHA256"; then
+              printf '%s=true\n' "$product" >> "$GITHUB_OUTPUT"
+              reports=$((reports + 1))
+            else
+              printf '::warning::%s SBOM analysis failed. See the processing error above.\n' "$product"
+            fi
+          done
+          [[ "$reports" == 4 ]]
 
       - name: Upload advisory Core SBOM reports
-        id: reports
+        id: core_reports
+        if: ${{ !cancelled() && steps.analysis.outputs.core == 'true' }}
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: nightly-core-sbom-${{ github.run_attempt }}
@@ -592,18 +626,60 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Summarize Core SBOM analysis
+      - name: Upload advisory Stock SBOM reports
+        id: stock_reports
+        if: ${{ !cancelled() && steps.analysis.outputs.stock == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-stock-sbom-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stock-sbom/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload advisory Maps SBOM reports
+        id: maps_reports
+        if: ${{ !cancelled() && steps.analysis.outputs.maps == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-maps-sbom-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/maps-sbom/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload advisory Gantt SBOM reports
+        id: gantt_reports
+        if: ${{ !cancelled() && steps.analysis.outputs.gantt == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-gantt-sbom-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gantt-sbom/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summarize chart SBOM analysis
         if: ${{ !cancelled() && steps.references.outcome == 'success' }}
         env:
-          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
+          CORE_REPORT_URL: ${{ steps.core_reports.outputs.artifact-url }}
+          STOCK_REPORT_URL: ${{ steps.stock_reports.outputs.artifact-url }}
+          MAPS_REPORT_URL: ${{ steps.maps_reports.outputs.artifact-url }}
+          GANTT_REPORT_URL: ${{ steps.gantt_reports.outputs.artifact-url }}
         run: |
-          if [[ -n "$REPORT_URL" ]]; then
-            printf '### Core SBOM analysis\n\n[Download the advisory reports](%s).\n\n' "$REPORT_URL"
-          else
-            printf '### Core SBOM analysis blocked\n\nCheck the failed step for the input or processing error.\n\n'
-          fi >> "$GITHUB_STEP_SUMMARY"
-          printf 'Source %s, run %s, candidate attempt %s.\n' \
-            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$CANDIDATE_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf '### Chart SBOM analysis\n\n'
+            printf 'Source %s, run %s, candidate attempt %s.\n\n' \
+              "$GITHUB_SHA" "$GITHUB_RUN_ID" "$CANDIDATE_ATTEMPT"
+            for product in Core Stock Maps Gantt; do
+              variable="${product^^}_REPORT_URL"
+              if [[ -n "${!variable}" ]]; then
+                printf -- '- [%s advisory reports](%s).\n' "$product" "${!variable}"
+              else
+                printf -- '- %s analysis blocked. Check the job steps for the missing evidence or processing error.\n' "$product"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
   nightly_package_summary:
     name: Summarize nightly package validation

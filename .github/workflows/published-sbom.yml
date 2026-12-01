@@ -1,0 +1,65 @@
+name: Published product SBOMs
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/published-sbom.yml'
+      - 'tools/sbom/*.mjs'
+      - 'tools/sbom/core-zip-vendor.json'
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'Product to inventory (all includes the ten current products)'
+        type: choice
+        default: all
+        options:
+          - all
+          - core
+          - stock
+          - maps
+          - gantt
+          - dashboards
+          - grid-lite
+          - grid-pro
+          - react
+          - grid-lite-react
+          - grid-pro-react
+          - react-legacy
+      version:
+        description: 'Exact release version for one product (defaults to the npm latest tag)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.13.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Inventory published releases
+        id: inventory
+        env:
+          PRODUCT: ${{ inputs.product || 'all' }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          args=(--output "$RUNNER_TEMP/product-sboms")
+          if [[ "$PRODUCT" != all ]]; then args+=(--product "$PRODUCT"); fi
+          if [[ -n "$VERSION" ]]; then args+=(--version "$VERSION"); fi
+          node tools/sbom/published.mjs "${args[@]}"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.inventory.outcome != 'skipped' }}
+        with:
+          name: published-product-sboms-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/product-sboms/
+          retention-days: 30
+          if-no-files-found: warn

@@ -7,39 +7,23 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readCandidate } from './core-candidate.mjs';
-import { readZip } from './core-zip.mjs';
+import { productDefinitions, readZip } from './core-zip.mjs';
+import { inventory } from './report.mjs';
 
 const usage = `Usage: node tools/sbom/core.mjs --candidate DIR --zip FILE --handoff FILE
     --source-sha SHA --run-id ID --attempt N --candidate-sha256 HASH --output NEW_DIR
+    [--product core|stock|maps|gantt]
 
-Read evidence from one Nightly Core build. The attempt identifies the candidate
-producer. Write partial npm and ZIP CycloneDX inventories and their index.`;
+Read evidence from one Nightly chart build. The attempt identifies the shared
+highcharts candidate producer. Write partial npm and ZIP CycloneDX inventories
+and their index for the chosen product (Core by default).`;
 const keys = ['candidate', 'zip', 'handoff', 'source-sha', 'run-id', 'attempt', 'candidate-sha256', 'output'];
-
-function inventory(name, artifact, components, dependencies) {
-    return {
-        bomFormat: 'CycloneDX',
-        specVersion: '1.6',
-        version: 1,
-        metadata: {
-            component: {
-                type: 'library',
-                'bom-ref': 'product',
-                name,
-                version: artifact.version,
-                supplier: { name: 'Highsoft AS' },
-                hashes: [{ alg: 'SHA-256', content: artifact.sha256 }]
-            }
-        },
-        components,
-        dependencies,
-        compositions: [{ aggregate: 'incomplete', assemblies: ['product'], dependencies: ['product'] }]
-    };
-}
 
 async function run() {
     const options = Object.fromEntries(keys.map(key => [key, { type: 'string' }]));
-    const { values } = parseArgs({ options: { ...options, help: { type: 'boolean' } } });
+    const { values } = parseArgs({
+        options: { ...options, product: { type: 'string', default: 'core' }, help: { type: 'boolean' } }
+    });
     if (values.help) {
         console.log(usage);
         return;
@@ -47,6 +31,10 @@ async function run() {
     for (const key of keys) {
         assert(values[key], `Missing --${key}\n${usage}`);
     }
+    const productId = values.product;
+    assert(Object.hasOwn(productDefinitions, productId), `Unknown chart product ${productId}.\n${usage}`);
+    const product = productDefinitions[productId];
+    const label = productId === 'core' ? 'Core' : product.name;
     const identity = { sourceSha: values['source-sha'], runId: values['run-id'], attempt: values.attempt };
     const handoff = JSON.parse(await readFile(values.handoff, 'utf8'));
     const npm = await readCandidate(values.candidate, identity, values['candidate-sha256']);
@@ -54,12 +42,15 @@ async function run() {
         sourceSha: identity.sourceSha, runId: identity.runId, buildAttempt: npm.build.buildAttempt,
         buildManifestSha256: npm.buildManifestSha256, version: npm.version
     })) {
-        assert.equal(handoff[key], expected, `Core ZIP handoff mismatch: ${key}`);
+        assert.equal(handoff[key], expected, `${label} ZIP handoff mismatch: ${key}`);
     }
-    const zip = await readZip(values.zip);
-    assert.equal(zip.sha256, handoff.zipSha256, 'Core ZIP SHA-256 mismatch');
-    assert.equal(zip.version, handoff.zipVersion, 'Core ZIP banner version mismatch');
-    assert.equal(zip.entrySha256, new Map(npm.files).get('highcharts.js'), 'Core entry differs between ZIP and npm');
+    if (productId !== 'core' || handoff.product !== undefined) {
+        assert.equal(handoff.product, productId, `${label} ZIP handoff mismatch: product`);
+    }
+    const zip = await readZip(values.zip, productId);
+    assert.equal(zip.sha256, handoff.zipSha256, `${label} ZIP SHA-256 mismatch`);
+    assert.equal(zip.version, handoff.zipVersion, `${label} ZIP banner version mismatch`);
+    assert.equal(zip.entrySha256, new Map(npm.files).get(product.entry), `${label} entry differs between ZIP and npm`);
 
     const peers = Object.entries(npm.manifest.peerDependencies ?? {}).map(([name, range]) => ({
         name, range, optional: npm.manifest.peerDependenciesMeta?.[name]?.optional === true,
@@ -72,7 +63,7 @@ async function run() {
             files: npm.files, externalPeers: peers,
             notes: ['Packed files and declared peer ranges verified. Bundle composition requires additional evidence.']
         }],
-        ['zip', zip, inventory('Highcharts Core', zip, zip.components, zip.dependencies), { notes: zip.notes }]
+        ['zip', zip, inventory(product.name, zip, zip.components, zip.dependencies), { notes: zip.notes }]
     ]) {
         const file = channel + '.cdx.json';
         const bytes = JSON.stringify(bom, null, 2) + '\n';
@@ -83,7 +74,8 @@ async function run() {
         });
     }
     reports.set('index.json', JSON.stringify({
-        ...identity, buildAttempt: handoff.buildAttempt, buildManifestSha256: npm.buildManifestSha256, artifacts
+        ...identity, product: productId, packageEntry: product.entry,
+        buildAttempt: handoff.buildAttempt, buildManifestSha256: npm.buildManifestSha256, artifacts
     }, null, 2) + '\n');
     // Reserve a fresh directory. Existing evidence is never overwritten on retry.
     await mkdir(values.output);
@@ -95,7 +87,7 @@ async function run() {
         await rm(values.output, { recursive: true, force: true });
         throw error;
     }
-    console.log(`Verified ${npm.files.length} npm files and ${zip.components.length} ZIP components. Both inventories are partial.`);
+    console.log(`Verified ${npm.files.length} npm files and ${zip.components.length} ${label} ZIP components. Both inventories are partial.`);
 }
 
 run().catch(error => {
