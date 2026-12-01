@@ -176,10 +176,10 @@ export default class Palette {
             defsElement = renderer.defs.element,
             hasSpecificPalette = Object.keys(
                 diffObjects(options, this.defaultOptions)
-            ).length > 0,
-            parent = hasSpecificPalette ?
-                defsElement :
-                ownerDocument.head,
+            ).length > 0 ||
+                // Shadow root requires the palette to be attached to the defs
+                defsElement.getRootNode() !== ownerDocument,
+            parent = hasSpecificPalette ? defsElement : ownerDocument.head,
             colorCount = Math.max(
                 options.colors?.length || 0,
                 defaultColors.length
@@ -255,13 +255,15 @@ export default class Palette {
             defsElement.querySelector('style.highcharts-palette')?.remove();
         }
 
+
+        // Add a style tag to the chart renderer box if a chart-specific palette
+        // is given, or to the page document for the first chart call for
+        // unspecified global palette
         if (
             hasSpecificPalette ||
             // Check if the global palette is already applied
             !parent.querySelector('style.highcharts-palette')
         ) {
-            // Add a style tag to the chart renderer box if a chart-specific
-            // palette is given.
             const styleElement: HTMLStyleElement = parent
                 .querySelector('style.highcharts-palette') ||
                 ownerDocument.createElement('style');
@@ -269,7 +271,9 @@ export default class Palette {
             if (!styleElement.parentNode) {
                 styleElement.nonce = 'highcharts';
                 styleElement.className = 'highcharts-palette';
-                parent.appendChild(styleElement);
+                // Add it as the first element of the parent so that users can
+                // override it with their own styles if needed.
+                parent.insertBefore(styleElement, parent.firstChild);
             }
 
             styleElement.textContent = getStyles(
