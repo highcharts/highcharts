@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title } from '@highcharts/react';
-import { SplineSeries } from '@highcharts/react/series/Spline';
-import type { SplineSeriesProps } from '@highcharts/react/series/Spline';
+import {
+    SplineSeries,
+    type SplineSeriesProps
+} from '@highcharts/react/series/Spline';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 

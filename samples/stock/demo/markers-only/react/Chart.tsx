@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title, Tooltip } from '@highcharts/react';
-import { LineSeries } from '@highcharts/react/series/Line';
-import type { LineSeriesProps } from '@highcharts/react/series/Line';
+import {
+    LineSeries,
+    type LineSeriesProps
+} from '@highcharts/react/series/Line';
 import { TrendLineSeries } from '@highcharts/react/indicators/TrendLine';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';

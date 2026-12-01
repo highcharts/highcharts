@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title } from '@highcharts/react';
-import { LineSeries } from '@highcharts/react/series/Line';
-import type { LineSeriesProps } from '@highcharts/react/series/Line';
+import {
+    LineSeries,
+    type LineSeriesProps
+} from '@highcharts/react/series/Line';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 
 export default function MaskinsideFalseChart() {
