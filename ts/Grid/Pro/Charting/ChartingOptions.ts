@@ -192,6 +192,15 @@ declare module '../../Core/Options' {
             chartColumn?: string;
 
             /**
+             * The label of the context menu item that charts the selected
+             * cells, shown instead of `chartColumn` or `createChart` when the
+             * menu is opened inside the selection.
+             *
+             * @default 'Chart selection'
+             */
+            chartSelection?: string;
+
+            /**
              * The labels of the chart types in the context menus.
              */
             chartTypes?: Partial<Record<ChartingChartType, string>>;

@@ -1,3 +1,15 @@
+/**
+ * Shows the selected cells of a grid under the intro.
+ */
+function showSelection(e) {
+    const selection = e.selection;
+
+    document.getElementById('selection-status').textContent = selection ?
+        'Selection: ' + selection.columns.join(', ') + ' × ' +
+            (selection.rows ? selection.rows.length + ' rows' : 'all rows') :
+        'Selection: none';
+}
+
 const months = Array.from({ length: 12 }, (_, i) => Date.UTC(2025, i, 1));
 
 const monthlyGridPromise = Grid.grid('monthly', {
@@ -34,10 +46,14 @@ const monthlyGridPromise = Grid.grid('monthly', {
     charting: {
         enabled: true
     },
+    cellSelection: {
+        enabled: true
+    },
     events: {
         afterChartCreate: function (e) {
             console.log('Chart created', e.chartType, e.columns);
-        }
+        },
+        afterCellSelectionChange: showSelection
     }
 }, true);
 
@@ -66,13 +82,21 @@ const regionGridPromise = Grid.grid('regions', {
     rowSelection: {
         enabled: true,
         mode: 'multiple',
+        // Leaves clicks on cells to the cell selection
+        trigger: 'checkbox',
         checkbox: { enabled: true }
+    },
+    cellSelection: {
+        enabled: true
     },
     charting: {
         enabled: true,
         chartOptions: {
             credits: { enabled: false }
         }
+    },
+    events: {
+        afterCellSelectionChange: showSelection
     },
     rendering: {
         rows: {

@@ -52,6 +52,7 @@ import ResponsiveComposition from '../Grid/Core/Responsive/ResponsiveComposition
 
 import GridEvents from '../Grid/Pro/GridEvents.js';
 import CellEditingComposition from '../Grid/Pro/CellEditing/CellEditingComposition.js';
+import CellSelectionComposition from '../Grid/Pro/CellSelection/CellSelectionComposition.js';
 import CreditsProComposition from '../Grid/Pro/Credits/CreditsProComposition.js';
 import Charting from '../Grid/Pro/Charting/Charting.js';
 import ChartingComposition from '../Grid/Pro/Charting/ChartingComposition.js';
@@ -98,6 +99,7 @@ import '../Grid/Pro/RowPinning/RowPinningComposition.js';
 import '../Grid/Pro/RowSelection/RowSelectionComposition.js';
 import '../Grid/Pro/GridEvents.js';
 import '../Grid/Pro/CellEditing/CellEditingComposition.js';
+import '../Grid/Pro/CellSelection/CellSelectionComposition.js';
 import '../Grid/Pro/ColumnTypes/ValidatorComposition.js';
 import '../Grid/Pro/Credits/CreditsProComposition.js';
 import '../Grid/Pro/Export/ExportingComposition.js';
@@ -185,6 +187,9 @@ RowPinningComposition.compose(
     G.TableRow, G.TableCell
 );
 RowSelectionComposition.compose(G.Grid, G.Table, G.TableCell);
+CellSelectionComposition.compose(
+    G.Grid, G.Table, G.TableCell, G.HeaderCell
+);
 TableEditingComposition.compose(G.Grid);
 TreeViewComposition.compose(G.Grid, G.Table, G.TableCell, G.HeaderCell);
 SummaryRowsComposition.compose(G.Grid, G.Table, G.TableCell);

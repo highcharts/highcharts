@@ -30,6 +30,7 @@ import type {
     MenuTarget
 } from '../../Core/ContextMenu/ContextMenuTarget';
 import type { MenuItemOptions } from '../../Core/ContextMenu/ContextMenuOptions';
+import type { RowId } from '../../Core/Data/DataProvider';
 import type {
     AfterChartCreateEvent,
     BeforeChartCreateEvent,
@@ -68,6 +69,7 @@ export function compose(
         lang: {
             charting: {
                 chartColumn: 'Chart this column',
+                chartSelection: 'Chart selection',
                 chartTypes: {
                     area: 'Area chart',
                     bar: 'Bar chart',
@@ -101,9 +103,21 @@ export function compose(
         defaultIn: ['cell'],
         icon: 'chart',
         items: (context): Array<MenuItemOptions<CellMenuTarget>> =>
-            getChartTypeItems(context.grid, context.target.column.id),
-        label: (context): string =>
-            context.grid.options?.lang?.charting?.createChart || '',
+            getChartTypeItems(
+                context.grid,
+                context.target.column.id,
+                context.target.cell.row.id
+            ),
+        label: (context): string => {
+            const { grid, target } = context;
+            const lang = grid.options?.lang?.charting;
+
+            return (
+                isInSelection(grid, target.column.id, target.cell.row.id) ?
+                    lang?.chartSelection :
+                    lang?.createChart
+            ) || '';
+        },
         targets: ['cell'],
         visible: (context): boolean => isMenuEnabled(context.grid)
     });
@@ -130,10 +144,8 @@ function isMenuEnabled(grid: Grid): boolean {
 }
 
 /**
- * Returns what a context menu opened on a column charts: the column with the
- * first non-numeric column as its dimension, or, for a non-numeric column,
- * the column with every numeric column. The selected rows are charted if
- * any, otherwise all rows.
+ * Returns whether a context menu opened on a cell or column header charts the
+ * selected cells: when the cell, or the column, is part of them.
  *
  * @param grid
  * The Grid.
@@ -141,29 +153,78 @@ function isMenuEnabled(grid: Grid): boolean {
  * @param columnId
  * The id of the column the menu was opened on.
  *
+ * @param rowId
+ * The id of the row the menu was opened on. Not set for column headers.
+ *
+ * @return
+ * Whether the menu charts the selection.
+ */
+function isInSelection(
+    grid: Grid,
+    columnId: string,
+    rowId?: RowId
+): boolean {
+    const cellSelection = grid.cellSelection;
+    const selection = cellSelection?.getSelection();
+
+    return !!selection && (
+        rowId === void 0 ?
+            selection.columns.includes(columnId) :
+            !!cellSelection?.isCellSelected(rowId, columnId)
+    );
+}
+
+/**
+ * Returns what a context menu opened on a cell or column header charts.
+ *
+ * When the cell or column is part of the selected cells, the selection is
+ * charted, otherwise the column. Columns holding only numbers get the first
+ * non-numeric column as their dimension, and columns holding no numbers get
+ * every numeric column. Unless a cell range is selected, the selected rows
+ * are charted if any, otherwise all rows.
+ *
+ * @param grid
+ * The Grid.
+ *
+ * @param columnId
+ * The id of the column the menu was opened on.
+ *
+ * @param rowId
+ * The id of the row the menu was opened on. Not set for column headers.
+ *
  * @return
  * The columns and rows to chart.
  */
 function getMenuChartData(
     grid: Grid,
-    columnId: string
+    columnId: string,
+    rowId?: RowId
 ): CreateChartOptions {
     const columnIds = grid.enabledColumns || [];
     const isNumeric = (id: string): boolean =>
         grid.viewport?.getColumn(id)?.dataType === 'number';
-    const selected = grid.rowSelection?.getSelectedRowIds();
-    let columns: Array<string>;
+    const selection = isInSelection(grid, columnId, rowId) ?
+        grid.cellSelection?.getSelection() :
+        void 0;
+    const selectedRows = grid.rowSelection?.getSelectedRowIds();
+    let columns = selection ? selection.columns : [columnId];
 
-    if (isNumeric(columnId)) {
-        const dimension = columnIds.find((id): boolean => !isNumeric(id));
-        columns = dimension ? [dimension, columnId] : [columnId];
-    } else {
-        columns = [columnId, ...columnIds.filter(isNumeric)];
+    if (columns.every(isNumeric)) {
+        const dimension = columnIds.find(
+            (id): boolean => !isNumeric(id)
+        );
+
+        if (dimension) {
+            columns = [dimension, ...columns];
+        }
+    } else if (!columns.some(isNumeric)) {
+        columns = [...columns, ...columnIds.filter(isNumeric)];
     }
 
     return {
         columns,
-        rows: selected?.length ? selected : void 0
+        rows: selection?.rows ||
+            (selectedRows?.length ? selectedRows : void 0)
     };
 }
 
@@ -177,15 +238,19 @@ function getMenuChartData(
  * @param columnId
  * The id of the column the menu was opened on.
  *
+ * @param rowId
+ * The id of the row the menu was opened on. Not set for column headers.
+ *
  * @return
  * The menu items, empty when no chart type fits.
  */
 function getChartTypeItems<T extends MenuTarget>(
     grid: Grid,
-    columnId: string
+    columnId: string,
+    rowId?: RowId
 ): Array<MenuItemOptions<T>> {
     const { charting } = grid;
-    const data = getMenuChartData(grid, columnId);
+    const data = getMenuChartData(grid, columnId, rowId);
     const labels = grid.options?.lang?.charting?.chartTypes;
 
     return (charting?.getRecommendations(data.columns, data.rows) || []).map(
@@ -218,8 +283,15 @@ function attachHeaderMenu(this: HeaderCell): void {
     charting.headerMenus.set(this, grid.contextMenu.attach(this.htmlElement, {
         items: [{
             icon: 'chart',
-            label: (): string =>
-                grid.options?.lang?.charting?.chartColumn || '',
+            label: (): string => {
+                const lang = grid.options?.lang?.charting;
+
+                return (
+                    this.column && isInSelection(grid, this.column.id) ?
+                        lang?.chartSelection :
+                        lang?.chartColumn
+                ) || '';
+            },
             // Read when the menu opens, as the cell may show another column
             // by then.
             items: (): Array<MenuItemOptions<ElementMenuTarget>> => (

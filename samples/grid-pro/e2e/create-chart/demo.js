@@ -18,6 +18,9 @@ Grid.grid('container', {
         enabled: true,
         mode: 'multiple'
     },
+    cellSelection: {
+        enabled: true
+    },
     columns: [{
         id: 'date',
         dataType: 'datetime'
