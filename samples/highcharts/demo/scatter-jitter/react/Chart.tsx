@@ -16,6 +16,8 @@ const colors = Highcharts.getOptions().colors?.map((color) =>
     Highcharts.color(color).setOpacity(0.5).get()
 );
 
+const testData = [0, 1, 2, 3, 4].map((x) => getTestData(x));
+
 export default function ScatterJitterChart() {
     return (
         <Chart colors={colors} containerProps={{ id: 'container' }}>
@@ -40,11 +42,11 @@ export default function ScatterJitterChart() {
             />
             <Exporting />
             <Accessibility />
-            <ScatterSeries name="Run 1" data={getTestData(0)} />
-            <ScatterSeries name="Run 2" data={getTestData(1)} />
-            <ScatterSeries name="Run 3" data={getTestData(2)} />
-            <ScatterSeries name="Run 4" data={getTestData(3)} />
-            <ScatterSeries name="Run 5" data={getTestData(4)} />
+            <ScatterSeries name="Run 1" data={testData[0]} />
+            <ScatterSeries name="Run 2" data={testData[1]} />
+            <ScatterSeries name="Run 3" data={testData[2]} />
+            <ScatterSeries name="Run 4" data={testData[3]} />
+            <ScatterSeries name="Run 5" data={testData[4]} />
         </Chart>
     );
 }
