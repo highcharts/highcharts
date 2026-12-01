@@ -68,13 +68,8 @@ export default function TooltipChart() {
                     style: {
                         color:
                             // theme
-                            (Highcharts.defaultOptions &&
-                                Highcharts.defaultOptions.legend &&
-                                Highcharts.defaultOptions.legend.title &&
-                                Highcharts.defaultOptions.legend.title.style &&
-                                Highcharts.defaultOptions.legend.title.style
-                                    .color) ||
-                            'black'
+                            Highcharts.defaultOptions?.legend?.title?.style
+                                ?.color || 'black'
                     }
                 }}
             />
