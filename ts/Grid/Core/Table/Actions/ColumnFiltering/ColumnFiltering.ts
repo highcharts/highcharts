@@ -656,7 +656,7 @@ class ColumnFiltering {
         if (condition === 'oneOf') {
             // The value list keeps the selected values in the options.
             const value = this.column.options.filtering?.rule?.value;
-            return isArray(value) ? value.length > 0 : defined(value);
+            return defined(value);
         }
 
         if (dataType === 'boolean') {
