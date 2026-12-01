@@ -110,20 +110,35 @@ export default defineConfig({
         {
             name: 'dashboards',
             testDir: './tests/dashboards',
+            testIgnore: '**/visual/**',
             use: { ...devices['Desktop Chrome'] },
             dependencies: ['setup-dashboards'],
         },
         {
             name: 'dashboards-firefox',
             testDir: './tests/dashboards',
+            testIgnore: '**/visual/**',
             use: { ...devices['Desktop Firefox'] },
             dependencies: ['setup-dashboards'],
         },
         {
             name: 'dashboards-webkit',
             testDir: './tests/dashboards',
+            testIgnore: '**/visual/**',
             use: { ...devices['Desktop Safari'] },
             dependencies: ['setup-dashboards'],
+        },
+        {
+            name: 'dashboards-visual',
+            testDir: './tests/dashboards/visual',
+            snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}{ext}',
+            expect: {
+                // Like Cypress `compareSnapshot(name, 0.1)`, which compared
+                // the square root of the share of differing pixels with 0.1
+                toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.1 }
+            },
+            use: { ...devices['Desktop Chrome'] },
+            dependencies: ['setup-highcharts', 'setup-dashboards'],
         },
         {
             name: 'setup-grid-lite',
