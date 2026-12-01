@@ -18,6 +18,7 @@
  *
  * */
 
+import type { BorderRadiusOptionsObject } from '../../Extensions/BorderRadius';
 import type {
     ColumnSeriesOptions,
     ColumnSeriesTooltipOptions
@@ -74,7 +75,7 @@ import type { XRangePointPartialFillOptions } from './XRangePointOptions';
 export interface XRangeSeriesOptions extends ColumnSeriesOptions {
 
     /** @default 3 */
-    borderRadius?: number;
+    borderRadius?: (number|string|Partial<BorderRadiusOptionsObject>);
 
     /**
      * In an X-range series, this option makes all points of the same Y-axis
@@ -157,7 +158,7 @@ export interface XRangeSeriesTooltipOptions extends ColumnSeriesTooltipOptions {
     clusterFormat?: ColumnSeriesTooltipOptions['clusterFormat'];
 
     /**
-     * @default '<span style="font-size: 0.8em">{ucfirst point.x} - {point.x2}</span><br/>'
+     * @default '<span style="font-size: 0.8em">{ucfirst point.key} - {point.keyEnd}</span><br/>'
      */
     headerFormat?: ColumnSeriesTooltipOptions['headerFormat'];
 
