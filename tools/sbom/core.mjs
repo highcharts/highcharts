@@ -12,7 +12,7 @@ import { inventory } from './report.mjs';
 
 const usage = `Usage: node tools/sbom/core.mjs --candidate DIR --zip FILE --handoff FILE
     --source-sha SHA --run-id ID --attempt N --candidate-sha256 HASH --output NEW_DIR
-    [--product core|stock|maps|gantt]
+    [--product core|stock|maps|gantt] [--require-core-bundle]
 
 Read evidence from one Nightly chart build. The attempt identifies the shared
 highcharts candidate producer. Write partial npm and ZIP CycloneDX inventories
@@ -22,7 +22,10 @@ const keys = ['candidate', 'zip', 'handoff', 'source-sha', 'run-id', 'attempt', 
 async function run() {
     const options = Object.fromEntries(keys.map(key => [key, { type: 'string' }]));
     const { values } = parseArgs({
-        options: { ...options, product: { type: 'string', default: 'core' }, help: { type: 'boolean' } }
+        options: {
+            ...options, product: { type: 'string', default: 'core' },
+            'require-core-bundle': { type: 'boolean' }, help: { type: 'boolean' }
+        }
     });
     if (values.help) {
         console.log(usage);
@@ -47,7 +50,13 @@ async function run() {
     if (productId !== 'core' || handoff.product !== undefined) {
         assert.equal(handoff.product, productId, `${label} ZIP handoff mismatch: product`);
     }
-    const zip = await readZip(values.zip, productId);
+    if (values['require-core-bundle'] || handoff.coreBundle !== undefined) {
+        assert(productId === 'core' && handoff.coreBundle && typeof handoff.coreBundle === 'object',
+            'Expected Core minifier evidence in the ZIP handoff');
+    }
+    const coreBundle = handoff.coreBundle ? { files: npm.files, producer: handoff.coreBundle } : undefined;
+    const zip = await readZip(values.zip, productId, { coreBundle });
+    const evidence = zip.bundleEvidence;
     assert.equal(zip.sha256, handoff.zipSha256, `${label} ZIP SHA-256 mismatch`);
     assert.equal(zip.version, handoff.zipVersion, `${label} ZIP banner version mismatch`);
     assert.equal(zip.entrySha256, new Map(npm.files).get(product.entry), `${label} entry differs between ZIP and npm`);
@@ -59,9 +68,11 @@ async function run() {
     const reports = new Map();
     const artifacts = [];
     for (const [channel, artifact, bom, details] of [
-        ['npm', npm, inventory(npm.name, npm, [], []), {
+        ['npm', npm, inventory(npm.name, npm, evidence?.npm.components ?? [], evidence?.npm.dependencies ?? []), {
             files: npm.files, externalPeers: peers,
-            notes: ['Packed files and declared peer ranges verified. Bundle composition requires additional evidence.']
+            notes: [evidence ?
+                'Source-map attribution covers the highcharts.js entry. Other bundles require additional evidence.' :
+                'Packed files and declared peer ranges verified. Bundle composition requires additional evidence.']
         }],
         ['zip', zip, inventory(product.name, zip, zip.components, zip.dependencies), { notes: zip.notes }]
     ]) {
@@ -75,6 +86,7 @@ async function run() {
     }
     reports.set('index.json', JSON.stringify({
         ...identity, product: productId, packageEntry: product.entry,
+        ...(evidence && { coreBundle: evidence.summary }),
         buildAttempt: handoff.buildAttempt, buildManifestSha256: npm.buildManifestSha256, artifacts
     }, null, 2) + '\n');
     // Reserve a fresh directory. Existing evidence is never overwritten on retry.

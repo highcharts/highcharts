@@ -118,42 +118,47 @@ export async function analyzeProduct(key, release, temp, output, record) {
     const name = packages[key];
     const { npm } = release;
     const chart = productDefinitions[key];
+    const title = key === 'core' ? 'Highcharts' : (chart?.name.replaceAll(' ', '-') ?? zipNames[key]);
     record.version = npm.version;
     let npmDetails = { notes: ['Packed files and declared peers verified. Bundled composition is partial.'] };
-    if (!chart) {
-        try {
+    let zip, zipUrl;
+    try {
+        if (!chart) {
             npmDetails = Object.hasOwn(zipNames, key) ?
                 analyzeGridDashboardsNpm({ name, version: npm.version, npm }) :
                 analyzeReact({ name, version: npm.version, npm });
-        } catch (error) {
-            record.artifacts.push(await writeNpm(output, name, release, npmDetails));
-            throw error;
         }
-    }
-    record.artifacts.push(await writeNpm(output, name, release, npmDetails));
-    if (!chart && !Object.hasOwn(zipNames, key)) {
-        return;
-    }
+        if (!title) {
+            return;
+        }
 
-    const title = key === 'core' ? 'Highcharts' : (chart?.name.replaceAll(' ', '-') ?? zipNames[key]);
-    const zipUrl = `https://code.highcharts.com/zips/${title}-${npm.version}.zip`;
-    const zipPath = join(temp, key + '.zip');
-    let zip;
-    await download(zipUrl, zipPath);
-    if (chart) {
-        zip = await readZip(zipPath, key);
-        assert.equal(zip.entrySha256, new Map(npm.files).get(chart.entry), 'Chart entry mismatch between ZIP and npm');
-    } else {
-        const evidence = await analyzeGridDashboards({ name, version: npm.version, npm, zipPath, npmDetails });
-        zip = evidence.zip;
+        zipUrl = `https://code.highcharts.com/zips/${title}-${npm.version}.zip`;
+        const zipPath = join(temp, key + '.zip');
+        await download(zipUrl, zipPath);
+        if (chart) {
+            const options = key === 'core' ? { coreBundle: { files: npm.files } } : {};
+            zip = await readZip(zipPath, key, options);
+            assert.equal(zip.entrySha256, new Map(npm.files).get(chart.entry), 'Chart entry mismatch between ZIP and npm');
+        } else {
+            const evidence = await analyzeGridDashboards({ name, version: npm.version, npm, zipPath, npmDetails });
+            zip = evidence.zip;
+        }
+        assert.equal(zip.version, npm.version, 'Published ZIP version mismatch');
+        if (zip.bundleEvidence) {
+            npmDetails = { ...npmDetails, ...zip.bundleEvidence.npm };
+        }
+    } finally {
+        record.artifacts.push(await writeNpm(output, name, release, npmDetails));
     }
-    assert.equal(zip.version, npm.version, 'Published ZIP version mismatch');
     if (chart) {
         record.matchedEntry = { npm: chart.entry, zip: 'code/' + chart.entry, sha256: zip.entrySha256 };
     }
-    const { version, sha256: digest, ...details } = zip;
+    const { version, sha256: digest, bundleEvidence, ...details } = zip;
     record.artifacts.push(await writeArtifact(output, key + '-zip', chart?.name ?? title.replaceAll('-', ' '),
         { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }));
+    if (bundleEvidence) {
+        record.bundleEvidence = bundleEvidence.summary;
+    }
 }
 
 async function run() {

@@ -4,15 +4,23 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
+import { pipeline } from 'node:stream/promises';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
+import gulp from 'gulp';
+import zip from 'gulp-zip';
 import tar from 'tar-stream';
 
+import scriptsMinify from '../libs/scripts-minify.js';
 import { analyzeProduct, readPublishedTarball } from './published.mjs';
+
+function sha256(bytes) {
+    return createHash('sha256').update(bytes).digest('hex');
+}
 
 test('published npm evidence binds registry integrity, package name and version', async t => {
     const directory = await mkdtemp(join(tmpdir(), 'published-sbom-'));
@@ -40,7 +48,7 @@ test('published npm evidence binds registry integrity, package name and version'
     await assert.rejects(readPublishedTarball({ ...options, version: '1.1.0' }), /version mismatch/);
 });
 
-test('an unavailable chart ZIP preserves the verified npm report and declared dependencies', async t => {
+test('an unavailable Core ZIP preserves the verified npm report and declared dependencies', async t => {
     const output = await mkdtemp(join(tmpdir(), 'published-sbom-'));
     t.after(() => rm(output, { recursive: true, force: true }));
     t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
@@ -49,11 +57,94 @@ test('an unavailable chart ZIP preserves the verified npm report and declared de
         version: '1.0.0', files: [], sha256: 'a'.repeat(64)
     };
     const record = { artifacts: [] };
-    await assert.rejects(analyzeProduct('stock', { npm }, output, output, record), /HTTP 404/);
+    await assert.rejects(analyzeProduct('core', { npm }, output, output, record), /HTTP 404/);
     assert.equal(record.artifacts.length, 1);
     const [artifact] = record.artifacts;
     assert.equal(artifact.channel, 'npm');
     assert.deepEqual(artifact.declaredDependencies, npm.manifest.dependencies);
     const inventory = await readFile(join(output, artifact.fileIndex));
-    assert.equal(createHash('sha256').update(inventory).digest('hex'), artifact.fileIndexSha256);
+    assert.equal(sha256(inventory), artifact.fileIndexSha256);
 });
+
+for (const [scenario, expectedNote] of [
+    ['replayable map', null],
+    ['missing map', /Missing Core source bundle or minifier map/u],
+    ['changed map', /Core source map differs from SWC replay/u]
+]) {
+    test(`published Core inventory with a ${scenario}`, async t => {
+        const root = await mkdtemp(join(tmpdir(), 'published-core-sbom-'));
+        t.after(() => rm(root, { recursive: true, force: true }));
+        const output = join(root, 'reports');
+        await mkdir(output);
+        await mkdir(join(root, 'code'));
+        const version = '13.1.1';
+        const path = 'es-modules/Core/Fixture.js';
+        const source = `/**
+ * @license Highcharts JS v${version}
+ */
+(function(root, factory) { root.Highcharts = factory(); })(this, () => {
+/******/ (() => {
+;// ./code/${path}
+globalThis.highchartsFixture = globalThis.highchartsFixture + 5;
+/******/ })();
+});`;
+        const compiled = await scriptsMinify(source);
+        const stock = `/*!\n * Highcharts Stock v${version}\n */`;
+        await writeFile(join(root, 'code/highcharts.js'), compiled.code);
+        await writeFile(join(root, 'code/highcharts.src.js'), source);
+        await writeFile(join(root, 'code/highstock.js'), stock);
+        const corePaths = ['code/highcharts.js', 'code/highcharts.src.js'];
+        if (scenario !== 'missing map') {
+            corePaths.push('code/highcharts.js.map');
+            await writeFile(join(root, 'code/highcharts.js.map'),
+                scenario === 'replayable map' ? compiled.map : '{}');
+        }
+        for (const [file, paths] of [['core-fixture.zip', corePaths], ['stock-fixture.zip', ['code/highstock.js']]]) {
+            await pipeline(gulp.src(paths, { cwd: root, base: root }), zip(file), gulp.dest(root));
+        }
+        t.mock.method(globalThis, 'fetch', async url => {
+            const filename = url.includes('Highcharts-Stock-') ? 'stock-fixture.zip' : 'core-fixture.zip';
+            return new Response(await readFile(join(root, filename)));
+        });
+        const release = {
+            npm: {
+                manifest: { name: 'highcharts', version },
+                version,
+                sha256: 'a'.repeat(64),
+                files: [
+                    ['highcharts.js', sha256(compiled.code)], ['highcharts.src.js', sha256(source)],
+                    ['highstock.js', sha256(stock)], [path, sha256('published standalone module')]
+                ]
+            }
+        };
+        const record = { artifacts: [] };
+        await analyzeProduct('core', release, root, output, record);
+        const [npmArtifact, zipArtifact] = record.artifacts;
+        const [npmBom, zipBom] = await Promise.all(record.artifacts.map(async artifact => {
+            return JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'));
+        }));
+        assert(!Object.hasOwn(zipArtifact, 'bundleEvidence'));
+        assert.equal(npmArtifact.coverage, 'partial');
+        assert.equal(zipArtifact.coverage, 'partial');
+        if (expectedNote) {
+            assert.match(zipArtifact.notes.join('\n'), expectedNote);
+            assert(!Object.hasOwn(record, 'bundleEvidence'));
+            assert.deepEqual(npmBom.components, []);
+            assert.deepEqual(zipBom.components, []);
+        } else {
+            assert.equal(record.bundleEvidence.mapSha256, sha256(compiled.map));
+            assert(record.bundleEvidence.attributedBytes > 0);
+            for (const [bom, location] of [[npmBom, 'highcharts.js'], [zipBom, 'code/highcharts.js']]) {
+                assert.equal(bom.components.length, 1);
+                assert.equal(bom.components[0].name, path);
+                assert.deepEqual(bom.components[0].evidence.occurrences, [{ location }]);
+                assert.deepEqual(bom.dependencies, [{ ref: 'product', dependsOn: [bom.components[0]['bom-ref']] }]);
+            }
+        }
+
+        const stockRecord = { artifacts: [] };
+        await analyzeProduct('stock', release, root, output, stockRecord);
+        assert.equal(stockRecord.artifacts[0], npmArtifact);
+        assert(!Object.hasOwn(stockRecord, 'bundleEvidence'));
+    });
+}

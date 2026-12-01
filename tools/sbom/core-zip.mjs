@@ -2,6 +2,9 @@
  * Copyright (C) Highsoft AS
  */
 
+import assert from 'node:assert/strict';
+import scriptsMinify from '../libs/scripts-minify.js';
+import { attributeCoreBundle } from './core-bundle.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
 // Supplier tarball and source-map evidence is documented in .github/workflows/nightly.md.
@@ -108,22 +111,78 @@ function inventoryVendors(digests) {
     return { components, dependencies, notes };
 }
 
-export async function readZip(filePath, productId = 'core') {
+async function readCoreBundle({ files, producer }, members, digests, version) {
+    const bundle = members.get('code/highcharts.js');
+    const source = members.get('code/highcharts.src.js');
+    const map = members.get('code/highcharts.js.map');
+    assert(source && map, 'Missing Core source bundle or minifier map in the download ZIP');
+    const packed = new Map(files);
+    for (const path of ['highcharts.js', 'highcharts.src.js']) {
+        assert.equal(digests.get('code/' + path), packed.get(path), `Core ${path} differs between ZIP and npm`);
+    }
+    if (producer) {
+        for (const [field, digest] of [
+            ['entrySha256', digests.get('code/highcharts.js')],
+            ['sourceSha256', digests.get('code/highcharts.src.js')],
+            ['mapSha256', digests.get('code/highcharts.js.map')]
+        ]) {
+            assert.equal(producer[field], digest, `Core bundle handoff mismatch: ${field}`);
+        }
+        assert.equal(producer.swcVersion, scriptsMinify.swcVersion, 'Core bundle handoff mismatch: swcVersion');
+    }
+    return attributeCoreBundle({ source, bundle, map, files, version });
+}
+
+export async function readZip(filePath, productId = 'core', { coreBundle } = {}) {
     if (!Object.hasOwn(productDefinitions, productId)) {
         throw new Error(`Unknown chart product ${productId}.`);
     }
     const product = productDefinitions[productId];
     const mainEntry = `code/${product.entry}`;
+    assert(!coreBundle || productId === 'core', 'Core bundle evidence requires the Core ZIP');
+    const inputs = new Set([mainEntry]);
+    if (coreBundle) {
+        inputs.add('code/highcharts.src.js');
+        inputs.add('code/highcharts.js.map');
+    }
     const { sha256, files, members, names, directories } = await inspectZip(filePath, {
-        include: path => path === mainEntry || Object.hasOwn(vendor.files, path),
-        read: path => path === mainEntry
+        include: path => inputs.has(path) || Object.hasOwn(vendor.files, path),
+        read: path => inputs.has(path)
     });
     assertProductEntries(product, names, directories);
     const digests = new Map(files);
-    return {
-        sha256,
-        version: versionFrom(members.get(mainEntry), product, mainEntry),
+    const version = versionFrom(members.get(mainEntry), product, mainEntry);
+    const result = {
+        sha256, version,
         entrySha256: digests.get(mainEntry),
         ...inventoryVendors(digests)
     };
+    if (coreBundle) {
+        let evidence;
+        try {
+            evidence = await readCoreBundle(coreBundle, members, digests, version);
+            assert(evidence.summary.modules.length, 'No packed Core module has a verified generated span');
+        } catch (error) {
+            if (coreBundle.producer) {
+                throw error;
+            }
+            // Published versions can predate this compiler or lack replay inputs.
+            result.notes.push(`Core module attribution unavailable: ${error.message}`);
+            return result;
+        }
+        result.components.push(...evidence.zip.components);
+        const root = result.dependencies.find(node => node.ref === 'product');
+        for (const dependency of evidence.zip.dependencies) {
+            if (root && dependency.ref === 'product') {
+                root.dependsOn.push(...dependency.dependsOn);
+            } else {
+                result.dependencies.push(dependency);
+            }
+        }
+        result.bundleEvidence = {
+            npm: evidence.npm,
+            summary: { ...evidence.summary, swcVersion: scriptsMinify.swcVersion }
+        };
+    }
+    return result;
 }

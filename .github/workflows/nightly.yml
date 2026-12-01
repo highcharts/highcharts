@@ -382,6 +382,33 @@ jobs:
           done
           [[ "$captured" == 1 ]]
 
+      - name: Record Core bundle evidence
+        if: ${{ steps.capture_core_zip.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ./highcharts
+        run: |
+          input="$RUNNER_TEMP/core-zip-evidence"
+          if [[ ! -s "$input/handoff.json" ]]; then
+            echo '::warning::Core ZIP handoff is missing. Skipping Core bundle evidence.'
+            exit 1
+          fi
+          for file in code/highcharts.js code/highcharts.src.js code/highcharts.js.map; do
+            if [[ ! -f "$file" || -L "$file" || ! -s "$file" ]]; then
+              printf '::warning::Missing Core build evidence at %s.\n' "$file"
+              exit 1
+            fi
+          done
+          swc_version=$(node -p 'require("./tools/libs/scripts-minify").swcVersion')
+          entry_hash=$(sha256sum code/highcharts.js)
+          source_hash=$(sha256sum code/highcharts.src.js)
+          map_hash=$(sha256sum code/highcharts.js.map)
+          jq --arg swcVersion "$swc_version" --arg entrySha256 "${entry_hash%% *}" \
+            --arg sourceSha256 "${source_hash%% *}" --arg mapSha256 "${map_hash%% *}" \
+            '.coreBundle = {swcVersion: $swcVersion, entrySha256: $entrySha256,
+              sourceSha256: $sourceSha256, mapSha256: $mapSha256}' \
+            "$input/handoff.json" > "$RUNNER_TEMP/core-zip-handoff.json"
+          mv -- "$RUNNER_TEMP/core-zip-handoff.json" "$input/handoff.json"
+
       - name: Upload chart ZIP evidence
         id: core_zip
         if: ${{ steps.capture_core_zip.outcome == 'success' }}
@@ -547,7 +574,10 @@ jobs:
           reports=0
           for product in core stock maps gantt; do
             input="$RUNNER_TEMP/core-zip-evidence"
-            if [[ "$product" != core ]]; then
+            bundle_args=()
+            if [[ "$product" == core ]]; then
+              bundle_args=(--require-core-bundle)
+            else
               input="$input/$product"
             fi
             if [[ ! -s "$input/$product.zip" || ! -s "$input/handoff.json" ]]; then
@@ -555,7 +585,7 @@ jobs:
               continue
             fi
             if node tools/sbom/core.mjs \
-              --product "$product" \
+              --product "$product" "${bundle_args[@]}" \
               --candidate "$RUNNER_TEMP/core-candidate-evidence/$CANDIDATE_DIRECTORY" \
               --zip "$input/$product.zip" --handoff "$input/handoff.json" \
               --output "$RUNNER_TEMP/$product-sbom" \

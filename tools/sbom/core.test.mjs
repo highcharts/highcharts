@@ -15,6 +15,7 @@ import zip from 'gulp-zip';
 import {
     fileInventory, recordCandidateEvidence, sha256
 } from '../nightly-package-validation-prototype/package-evidence.mjs';
+import scriptsMinify from '../libs/scripts-minify.js';
 import { readPackResult } from '../nightly-package-validation-prototype/npm-pack.mjs';
 
 const cli = fileURLToPath(new URL('./core.mjs', import.meta.url));
@@ -36,7 +37,7 @@ async function writeZip(root, name, entries) {
     return join(root, name);
 }
 
-async function fixture(t) {
+async function fixture(t, bundleInputs) {
     const root = await mkdtemp(join(tmpdir(), 'sbom-cli-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const candidate = join(root, 'candidate');
@@ -53,8 +54,14 @@ async function fixture(t) {
     const variantEntries = Object.fromEntries(Object.values(variants).map(([path, banner]) => [
         path, core.replace('Highcharts JS', banner)
     ]));
+    const entry = bundleInputs?.bundle ?? core;
+    if (bundleInputs) {
+        await mkdir(join(staged, 'es-modules', 'Core'), { recursive: true });
+        await writeFile(join(staged, 'es-modules/Core/Example.js'), bundleInputs.module);
+        await writeFile(join(staged, 'highcharts.src.js'), bundleInputs.source);
+    }
     await Promise.all([
-        writeFile(join(staged, 'highcharts.js'), core),
+        writeFile(join(staged, 'highcharts.js'), entry),
         ...Object.entries(variantEntries).map(([path, bytes]) => writeFile(join(staged, path), bytes)),
         writeFile(join(staged, 'package.json'), JSON.stringify({
             name: 'highcharts',
@@ -103,12 +110,21 @@ async function fixture(t) {
             version,
             zipVersion,
             buildManifestSha256: sha256(build),
-            zipSha256: sha256(await readFile(path))
+            zipSha256: sha256(await readFile(path)),
+            ...(bundleInputs && { coreBundle: {
+                swcVersion: scriptsMinify.swcVersion,
+                entrySha256: sha256(entry),
+                mapSha256: sha256(bundleInputs.map),
+                sourceSha256: sha256(bundleInputs.source)
+            } })
         }));
         return result;
     }
 
-    const zipFile = await writeZip(root, 'core.zip', { 'highcharts.js': core });
+    const zipFile = await writeZip(root, 'core.zip', {
+        'highcharts.js': entry,
+        ...(bundleInputs && { 'highcharts.src.js': bundleInputs.source, 'highcharts.js.map': bundleInputs.map })
+    });
     const handoffFile = await handoff(zipFile);
 
     function run(output, options = {}) {
@@ -122,7 +138,8 @@ async function fixture(t) {
             '--run-id', identity.runId,
             '--attempt', options.attempt ?? identity.attempt,
             '--candidate-sha256', options.digest ?? digest,
-            ...(options.product ? ['--product', options.product] : [])
+            ...(options.product ? ['--product', options.product] : []),
+            ...(options.requireBundle ? ['--require-core-bundle'] : [])
         ], { encoding: 'utf8' });
         assert.ifError(result.error);
         return result;
@@ -170,6 +187,7 @@ test('Core SBOM CLI binds npm and ZIP evidence and preserves a previous report',
 
     const changedZip = await writeZip(root, 'changed.zip', { 'highcharts.js': core + 'changed' });
     const failures = [
+        ['missing-core-bundle', { requireBundle: true }, /Expected Core minifier evidence/u],
         ['zip-digest', { zip: changedZip }, /zip.*digest|zip.*SHA-256/iu],
         ['candidate-digest', { digest: '0'.repeat(64) }, /Candidate tarball digest mismatch/u],
         ['candidate-attempt', { attempt: '1' }, /Candidate provenance attempt mismatch/u],
@@ -232,4 +250,38 @@ test('chart variants share a verified npm inventory and pair with their own ZIP 
         product: 'maps', zip: stockZip,
         handoff: await handoff(stockZip, 'relabeled-stock.json', 'maps')
     }).stderr, /Found another product entry point/u);
+});
+
+test('Core CLI verifies the map against both shipped entries and rejects stale evidence', async t => {
+    const module = 'globalThis.coreExample = location.href.toUpperCase();';
+    const source = [
+        '/*!', ` * @license Highcharts JS v${zipVersion} (2026-09-20)`, ' */',
+        ';// ./code/es-modules/Core/Example.js', module, '/******/', ''
+    ].join('\n');
+    const { code, map } = await scriptsMinify(source);
+    const inputs = { source, module, map, bundle: code };
+    const valid = await fixture(t, inputs);
+    const report = join(valid.root, 'report');
+    const result = valid.run(report, { requireBundle: true });
+    assert.equal(result.status, 0, result.stderr);
+    const index = JSON.parse(await readFile(join(report, 'index.json'), 'utf8'));
+    assert.equal(index.coreBundle.mapSha256, sha256(map));
+    assert.equal(index.coreBundle.sourceSha256, sha256(source));
+    assert.equal(index.coreBundle.entrySha256, sha256(code));
+    assert.equal(index.coreBundle.modules.length, 1);
+    for (const [channel, location] of [['npm', 'highcharts.js'], ['zip', 'code/highcharts.js']]) {
+        const bom = JSON.parse(await readFile(join(report, channel + '.cdx.json'), 'utf8'));
+        assert.equal(bom.components[0].name, 'es-modules/Core/Example.js');
+        assert.equal(bom.components[0].evidence.occurrences[0].location, location);
+        assert(bom.dependencies[0].dependsOn.includes(bom.components[0]['bom-ref']));
+    }
+
+    // Both containers and their fresh producer hashes agree on the changed entry.
+    // Only replaying the retained source and map exposes the stale attribution.
+    const stale = await fixture(t, { ...inputs, bundle: code + '/* changed */' });
+    const rejected = join(stale.root, 'stale-report');
+    const failure = stale.run(rejected, { requireBundle: true });
+    assert.notEqual(failure.status, 0);
+    assert.match(failure.stderr, /minified entry differs from SWC replay/u);
+    await assert.rejects(readdir(rejected), { code: 'ENOENT' });
 });

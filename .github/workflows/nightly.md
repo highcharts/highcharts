@@ -71,12 +71,13 @@ The ZIP's `handoff.json` identifies its producing build attempt. With the reposi
 ```sh
 node tools/sbom/core.mjs \
   --candidate "$CANDIDATE_DIR" --zip "$ZIP_DIR/core.zip" \
-  --handoff "$ZIP_DIR/handoff.json" --source-sha "$SOURCE_SHA" \
+  --require-core-bundle --handoff "$ZIP_DIR/handoff.json" --source-sha "$SOURCE_SHA" \
   --run-id "$RUN_ID" --attempt "$CANDIDATE_ATTEMPT" \
   --candidate-sha256 "$CANDIDATE_SHA256" --output "$NEW_REPORT_DIR"
 ```
 
-For Stock, Maps or Gantt, add `--product stock|maps|gantt` (choose one).
+For Stock, Maps or Gantt, replace `--require-core-bundle` with the corresponding
+`--product` option, for example `--product stock`.
 In the downloaded `nightly-core-zip-ATTEMPT` artifact, use the corresponding
 subdirectory, for example `stock/stock.zip` and `stock/handoff.json`.
 The job uploads a separate `nightly-PRODUCT-sbom-ATTEMPT` report for each
@@ -90,6 +91,28 @@ verified embedded packages by file digest. Missing or changed vendor files
 are identified in the notes. Other bundled code still needs build evidence.
 Earlier runs without the ZIP handoff support npm verification alone and
 cannot produce a paired report with this command.
+
+### Core module evidence in highcharts.js
+
+For Core, the build handoff also records the SWC version and SHA-256 of
+`highcharts.src.js`, `highcharts.js` and `highcharts.js.map`. The three files
+are retained inside the ZIP under `code/`. The reader verifies the source and
+minified entry against their npm tar members, then reruns the same minifier
+and release text replacements. The replay must reproduce both the shipped
+JavaScript and the map byte for byte. A changed entry or map fails the Core
+job step before it writes reports. For handoffs produced before this evidence
+was added, omit `--require-core-bundle` to replay the original inventory.
+
+Look up the shipped entry digest in `index.json` under `coreBundle.entrySha256`.
+The module records identify packed ESM paths, their npm member hashes, and
+attributed bytes in the minified entry. The reader counts same-line spans
+between map points that agree on a Webpack module and reconciles those
+coordinates with the release text replacements. It reports wrapper code,
+ambiguous spans and other uncovered bytes as `unattributedBytes`.
+Each Core CycloneDX file records occurrences at its own shipped path:
+`highcharts.js` in npm or `code/highcharts.js` in the ZIP.
+Attribution covers this entry only. Identifying copied third-party code
+inside a module still requires separate supplier evidence.
 
 ### Updating the PDF vendor evidence
 
@@ -128,7 +151,10 @@ React and both Grid React wrappers. Select `react-legacy` explicitly for
 The report verifies its registry SHA-512 and inventories every packed file.
 Chart products share one npm report and have four distinct ZIP reports.
 Dashboards and Grid compare shipped ZIP code against npm by path and digest.
-The three current React wrappers have npm reports. Declared peer ranges and
+For Core, a byte-matching replay of the published ZIP map also provides module
+evidence for the shared npm report and the Core ZIP report. Older releases
+with unavailable inputs or a different compiler output record that coverage
+gap. The three current React wrappers have npm reports. Declared peer ranges and
 their optionality appear alongside manifest dependency and optional dependency
 ranges. These ranges describe what npm may install.
 

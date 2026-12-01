@@ -29,7 +29,7 @@ function scriptsCompile(filePaths, config = {}, product = 'highcharts') {
     const fs = require('fs'),
         fsLib = require('../libs/fs'),
         logLib = require('../libs/log'),
-        swc = require('@swc/core'),
+        scriptsMinify = require('../libs/scripts-minify'),
         argv = require('yargs').argv;
     let esModulesFolder,
         targetFolder;
@@ -87,41 +87,17 @@ function scriptsCompile(filePaths, config = {}, product = 'highcharts') {
         const code = fs.readFileSync(inputPath, 'utf-8');
         const isModule = inputPath.includes('/esm/');
 
-        promise = swc
-            .minify(code, {
-                compress: {
-                    // conditionals: false
-                    // hoist_funs: true
-                },
-                format: {
-                    comments: 'some'
-                },
-                mangle: true,
-                module: isModule,
-                sourceMap: true
-            })
+        promise = scriptsMinify(code, isModule)
             .then(result => {
-                // Write compiled file
-                fs.writeFileSync(
-                    outputPath,
-                    result.code
-                        .replace('@license ', '')
-                        .replace(/\.src\.js\b/gsu, '.js')
-                );
-
-                // Write source map
-                fs.writeFileSync(
-                    outputMapPath,
-                    result.map
-                        .replace(/\.src\.js\b/gsu, '.js')
-                );
+                fs.writeFileSync(outputPath, result.code);
+                fs.writeFileSync(outputMapPath, result.map);
 
                 logLib.success(
                     `Compiled ${inputPath} => ${outputPath}`,
                     `(${(fs.statSync(outputPath).size / 1024).toFixed(2)} kB)`
                 );
 
-                return result;
+                return result.raw;
             })
             .catch(error => {
                 logLib.failure('ERROR:', inputPath, '=>', outputPath);

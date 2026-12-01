@@ -1,0 +1,201 @@
+/*
+ * Copyright (C) Highsoft AS
+ */
+
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { decode } from '@jridgewell/sourcemap-codec';
+
+import scriptsMinify from '../libs/scripts-minify.js';
+import { isPackagePath } from './npm-archive.mjs';
+
+const entry = 'highcharts.js';
+
+function sha256(bytes) {
+    return createHash('sha256').update(bytes).digest('hex');
+}
+
+function moduleLines(lines, files) {
+    const digests = new Map(files);
+    const modules = new Map();
+    const origins = new Array(lines.length);
+    let start = 0;
+    let current;
+
+    for (const [line, text] of lines.entries()) {
+        const marker = text.startsWith(';//');
+        const runtime = text.startsWith('/******/') ||
+            text.startsWith('__webpack_exports__ =');
+        if (!marker && !runtime) {
+            continue;
+        }
+        if (current) {
+            origins.fill(current, start, line);
+        }
+
+        // Every marker closes the preceding range, including externals and unknown paths.
+        // The final module also needs a closing boundary from the Webpack runtime.
+        const path = /^;\/\/ \.\/code\/(es-modules\/.+\.js)\r?$/u.exec(text)?.[1];
+        const packedSha256 = path && isPackagePath(path) && digests.get(path);
+        current = undefined;
+        if (packedSha256 && /^[a-f0-9]{64}$/u.test(packedSha256)) {
+            current = modules.get(path) ?? { path, packedSha256, attributedBytes: 0, rangeCount: 0 };
+            modules.set(path, current);
+            start = line + 1;
+        }
+    }
+    return { origins, modules };
+}
+
+function generatedProjection(raw, shipped) {
+    // The shipped map was also rewritten for .src.js names. Use the replayed raw map,
+    // and project its generated coordinates across the verified output deletions.
+    const deletions = [];
+    const license = raw.indexOf('@license ');
+    if (license >= 0) {
+        deletions.push([license, license + '@license '.length]);
+    }
+    for (const match of raw.matchAll(/\.src\.js\b/gu)) {
+        deletions.push([match.index + 1, match.index + '.src.'.length]);
+    }
+    deletions.sort(([left], [right]) => left - right);
+
+    let previous = 0;
+    const unchanged = [];
+    for (const [start, end] of deletions) {
+        assert(start >= previous, 'Overlapping Core SWC output deletions');
+        unchanged.push(raw.slice(previous, start));
+        previous = end;
+    }
+    unchanged.push(raw.slice(previous));
+    assert(unchanged.join('') === shipped, 'Unexpected Core SWC output rewrite');
+
+    let next = 0;
+    let removed = 0;
+    return offset => {
+        while (next < deletions.length && offset >= deletions[next][1]) {
+            removed += deletions[next][1] - deletions[next][0];
+            ++next;
+        }
+        const inside = next < deletions.length ? Math.max(0, offset - deletions[next][0]) : 0;
+        return offset - removed - inside;
+    };
+}
+
+function splitsSurrogatePair(code, offset) {
+    const before = code.charCodeAt(offset - 1);
+    const after = code.charCodeAt(offset);
+    return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+}
+
+function countMappedBytes(sourceMap, source, origins, rawCode, code) {
+    const generatedLines = rawCode.split('\n');
+    const project = generatedProjection(rawCode, code);
+
+    let generatedOffset = 0;
+    let attributedBytes = 0;
+
+    for (const [line, mappings] of decode(sourceMap.mappings).entries()) {
+        assert(line < generatedLines.length, 'Core SWC map points past generated lines');
+        const length = generatedLines[line].length;
+        const points = [];
+        for (const [column, originalSource, originalLine, originalColumn] of mappings) {
+            assert(column >= 0 && column <= length, 'Core SWC map points past generated columns');
+            const offset = project(generatedOffset + column);
+            let module;
+            if (originalSource !== undefined) {
+                assert(originalSource === 0 && originalColumn >= 0 &&
+                    originalColumn <= (source[originalLine]?.length ?? -1),
+                    'Core SWC map points past its original source');
+                if (!splitsSurrogatePair(code, offset)) {
+                    module = origins[originalLine];
+                }
+            }
+
+            const previousPoint = points.at(-1);
+            if (previousPoint?.offset === offset) {
+                if (previousPoint.module !== module) {
+                    previousPoint.module = undefined;
+                }
+            } else {
+                points.push({ offset, module });
+            }
+        }
+
+        let previousPoint;
+        let previousModule;
+        for (const point of points) {
+            // Use same-line spans whose two mapping points agree. Unmapped
+            // points and changes in module origin separate ranges.
+            const module = point.module === previousPoint?.module ? point.module : undefined;
+            if (module) {
+                const bytes = Buffer.byteLength(code.slice(previousPoint.offset, point.offset));
+                module.attributedBytes += bytes;
+                module.rangeCount += Number(module !== previousModule);
+                attributedBytes += bytes;
+            }
+            previousModule = module;
+            previousPoint = point;
+        }
+        generatedOffset += length + 1;
+    }
+    return attributedBytes;
+}
+
+function inventory(modules, version, location) {
+    const components = modules.map(({ path, packedSha256 }) => ({
+        type: 'file',
+        'bom-ref': 'highcharts:module:' + path,
+        name: path,
+        version,
+        supplier: { name: 'Highsoft AS' },
+        properties: [{ name: 'highcharts:packed-esm:sha256', value: packedSha256 }],
+        evidence: { occurrences: [{ location }] }
+    }));
+
+    return {
+        components,
+        dependencies: components.length ? [
+            { ref: 'product', dependsOn: components.map(component => component['bom-ref']) }
+        ] : []
+    };
+}
+
+export async function attributeCoreBundle({ source, bundle, map, files, version }) {
+    const sourceBytes = Buffer.from(source);
+    const bundleBytes = Buffer.from(bundle);
+    const mapBytes = Buffer.from(map);
+    const sourceText = sourceBytes.toString('utf8');
+    assert(sourceBytes.equals(Buffer.from(sourceText)), 'Core source is not valid UTF-8');
+
+    const replay = await scriptsMinify(sourceText);
+    assert(bundleBytes.equals(Buffer.from(replay.code)), 'Core minified entry differs from SWC replay');
+    assert(mapBytes.equals(Buffer.from(replay.map)), 'Core source map differs from SWC replay');
+
+    const sourceMap = JSON.parse(replay.raw.map);
+    assert(sourceMap.version === 3 && sourceMap.sources.length === 1 &&
+        sourceMap.sourcesContent.length === 1 && sourceMap.sourcesContent[0] === sourceText,
+        'Core SWC map does not describe the verified source');
+
+    const lines = sourceText.split('\n');
+    const { origins, modules } = moduleLines(lines, files);
+    const attributedBytes = countMappedBytes(sourceMap, lines, origins, replay.raw.code, replay.code);
+    assert(attributedBytes <= bundleBytes.length, 'Core SWC attributed more bytes than shipped');
+    const included = [...modules.values()]
+        .filter(module => module.attributedBytes)
+        .sort((left, right) => (left.path < right.path ? -1 : Number(left.path > right.path)));
+
+    return {
+        npm: inventory(included, version, entry),
+        zip: inventory(included, version, 'code/' + entry),
+        summary: {
+            entrySha256: sha256(bundleBytes),
+            sourceSha256: sha256(sourceBytes),
+            mapSha256: sha256(mapBytes),
+            bundleBytes: bundleBytes.length,
+            attributedBytes,
+            unattributedBytes: bundleBytes.length - attributedBytes,
+            modules: included
+        }
+    };
+}
