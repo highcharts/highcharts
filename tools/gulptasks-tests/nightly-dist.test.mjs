@@ -193,15 +193,11 @@ describe('nightly advisory package validation', () => {
     it('keeps chart SBOMs advisory when collection or consumer checks fail', () => {
         const sbom = workflow.jobs.nightly_core_sbom;
         const capture = build.steps.find(item => item.id === 'capture_core_zip');
-        const bundle = build.steps.find(item => item.name === 'Record Core bundle evidence');
         const zip = build.steps.find(item => item.id === 'core_zip');
         const distribution = build.steps.find(item => item.id === 'distribution');
         ok(build.steps.indexOf(distribution) < build.steps.indexOf(capture));
-        ok(build.steps.indexOf(capture) < build.steps.indexOf(bundle));
-        ok(build.steps.indexOf(bundle) < build.steps.indexOf(zip));
+        ok(build.steps.indexOf(capture) < build.steps.indexOf(zip));
         strictEqual(capture['continue-on-error'], true);
-        strictEqual(bundle['continue-on-error'], true);
-        strictEqual(bundle.if, `\${{ steps.capture_core_zip.outcome == 'success' }}`);
         strictEqual(zip['continue-on-error'], true);
         strictEqual(zip.if, "${{ steps.capture_core_zip.outcome == 'success' }}");
         strictEqual(sbom['continue-on-error'], true);
@@ -243,7 +239,7 @@ describe('nightly advisory package validation', () => {
         }
     });
 
-    it('requires bundle evidence only for Core and completes the sibling analyses after a Core failure', {
+    it('requires evidence for every entry and completes sibling analyses after a failure', {
         skip: process.platform === 'win32'
     }, async () => {
         const analysis = workflow.jobs.nightly_core_sbom.steps.find(item => item.id === 'analysis');
@@ -266,7 +262,7 @@ describe('nightly advisory package validation', () => {
                 RUNNER_TEMP: root, GITHUB_OUTPUT: output, CALLS: calls
             }), error => error.status === 1);
             strictEqual(readFileSync(calls, 'utf8'), [
-                'core --require-core-bundle', 'stock --candidate', 'maps --candidate', 'gantt --candidate', ''
+                'core --require-bundle', 'stock --require-bundle', 'maps --require-bundle', 'gantt --require-bundle', ''
             ].join('\n'));
             strictEqual(readFileSync(output, 'utf8'), 'stock=true\nmaps=true\ngantt=true\n');
         });

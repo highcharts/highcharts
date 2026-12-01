@@ -12,11 +12,13 @@ import { inventory } from './report.mjs';
 
 const usage = `Usage: node tools/sbom/core.mjs --candidate DIR --zip FILE --handoff FILE
     --source-sha SHA --run-id ID --attempt N --candidate-sha256 HASH --output NEW_DIR
-    [--product core|stock|maps|gantt] [--require-core-bundle]
+    [--product core|stock|maps|gantt] [--require-bundle]
 
 Read evidence from one Nightly chart build. The attempt identifies the shared
 highcharts candidate producer. Write partial npm and ZIP CycloneDX inventories
-and their index for the chosen product (Core by default).`;
+and their index for the chosen product (Core by default). Use --require-bundle
+to require SWC attribution for its entry. --require-core-bundle is a Core-only
+alias for legacy callers.`;
 const keys = ['candidate', 'zip', 'handoff', 'source-sha', 'run-id', 'attempt', 'candidate-sha256', 'output'];
 
 async function run() {
@@ -24,7 +26,8 @@ async function run() {
     const { values } = parseArgs({
         options: {
             ...options, product: { type: 'string', default: 'core' },
-            'require-core-bundle': { type: 'boolean' }, help: { type: 'boolean' }
+            'require-bundle': { type: 'boolean' }, 'require-core-bundle': { type: 'boolean' },
+            help: { type: 'boolean' }
         }
     });
     if (values.help) {
@@ -50,12 +53,25 @@ async function run() {
     if (productId !== 'core' || handoff.product !== undefined) {
         assert.equal(handoff.product, productId, `${label} ZIP handoff mismatch: product`);
     }
+    const producer = handoff.bundle ?? handoff.coreBundle;
     if (values['require-core-bundle'] || handoff.coreBundle !== undefined) {
-        assert(productId === 'core' && handoff.coreBundle && typeof handoff.coreBundle === 'object',
+        assert(productId === 'core' && producer,
             'Expected Core minifier evidence in the ZIP handoff');
     }
-    const coreBundle = handoff.coreBundle ? { files: npm.files, producer: handoff.coreBundle } : undefined;
-    const zip = await readZip(values.zip, productId, { coreBundle });
+    for (const evidence of [handoff.bundle, handoff.coreBundle]) {
+        if (evidence !== undefined) {
+            assert(evidence && typeof evidence === 'object' && !Array.isArray(evidence),
+                `Invalid ${label} bundle evidence in the ZIP handoff`);
+        }
+    }
+    if (handoff.bundle && handoff.coreBundle) {
+        assert.deepEqual(handoff.bundle, handoff.coreBundle, 'Conflicting Core bundle evidence in the ZIP handoff');
+    }
+    if (values['require-bundle']) {
+        assert(producer, `Expected ${label} minifier evidence in the ZIP handoff`);
+    }
+    const bundle = producer ? { files: npm.files, producer } : undefined;
+    const zip = await readZip(values.zip, productId, { bundle });
     const evidence = zip.bundleEvidence;
     assert.equal(zip.sha256, handoff.zipSha256, `${label} ZIP SHA-256 mismatch`);
     assert.equal(zip.version, handoff.zipVersion, `${label} ZIP banner version mismatch`);
@@ -71,7 +87,7 @@ async function run() {
         ['npm', npm, inventory(npm.name, npm, evidence?.npm.components ?? [], evidence?.npm.dependencies ?? []), {
             files: npm.files, externalPeers: peers,
             notes: [evidence ?
-                'Source-map attribution covers the highcharts.js entry. Other bundles require additional evidence.' :
+                `Source-map attribution covers the ${product.entry} entry. Other bundles require additional evidence.` :
                 'Packed files and declared peer ranges verified. Bundle composition requires additional evidence.']
         }],
         ['zip', zip, inventory(product.name, zip, zip.components, zip.dependencies), { notes: zip.notes }]
@@ -86,7 +102,8 @@ async function run() {
     }
     reports.set('index.json', JSON.stringify({
         ...identity, product: productId, packageEntry: product.entry,
-        ...(evidence && { coreBundle: evidence.summary }),
+        ...(evidence && { bundleEvidence: evidence.summary }),
+        ...(evidence && productId === 'core' && { coreBundle: evidence.summary }),
         buildAttempt: handoff.buildAttempt, buildManifestSha256: npm.buildManifestSha256, artifacts
     }, null, 2) + '\n');
     // Reserve a fresh directory. Existing evidence is never overwritten on retry.

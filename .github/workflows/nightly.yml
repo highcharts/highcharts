@@ -353,9 +353,24 @@ jobs:
           input="$RUNNER_TEMP/core-zip-evidence"
           mkdir "$input"
           captured=0
-          for spec in core:Highcharts stock:Highcharts-Stock maps:Highcharts-Maps gantt:Highcharts-Gantt; do
-            product=${spec%%:*}
-            name=${spec#*:}
+          swc_version=$(node -p 'require("./tools/libs/scripts-minify").swcVersion')
+          products=(
+            core:Highcharts:highcharts
+            stock:Highcharts-Stock:highstock
+            maps:Highcharts-Maps:highmaps
+            gantt:Highcharts-Gantt:highcharts-gantt
+          )
+          for spec in "${products[@]}"; do
+            IFS=: read -r product name entry <<< "$spec"
+            for file in "code/$entry.js" "code/$entry.src.js" "code/$entry.js.map"; do
+              if [[ ! -f "$file" || -L "$file" || ! -s "$file" ]]; then
+                printf '::warning::Missing %s bundle evidence at %s.\n' "$product" "$file"
+                continue 2
+              fi
+            done
+            entry_hash=$(sha256sum "code/$entry.js")
+            source_hash=$(sha256sum "code/$entry.src.js")
+            map_hash=$(sha256sum "code/$entry.js.map")
             zip="build/dist/$name-$zip_version.zip"
             if [[ ! -f "$zip" || -L "$zip" || ! -s "$zip" ]]; then
               printf '::warning::Expected %s download ZIP at %s\n' "$product" "$zip"
@@ -369,6 +384,8 @@ jobs:
             cp -- "$zip" "$directory/$product.zip"
             zip_sha256=$(sha256sum "$directory/$product.zip" | cut -d ' ' -f 1)
             jq -n \
+              --arg swcVersion "$swc_version" --arg entrySha256 "${entry_hash%% *}" \
+              --arg sourceSha256 "${source_hash%% *}" --arg mapSha256 "${map_hash%% *}" \
               --arg product "$product" \
               --arg sourceSha "$GITHUB_SHA" --arg runId "$GITHUB_RUN_ID" \
               --arg buildAttempt "$GITHUB_RUN_ATTEMPT" --arg version "$version" \
@@ -376,38 +393,12 @@ jobs:
               --arg buildManifestSha256 "$manifest_sha256" --arg zipSha256 "$zip_sha256" \
               '{product: $product, sourceSha: $sourceSha, runId: $runId, buildAttempt: $buildAttempt,
                 version: $version, zipVersion: $zipVersion, buildManifestSha256: $buildManifestSha256,
-                zipSha256: $zipSha256}' \
+                zipSha256: $zipSha256, bundle: {$swcVersion, $entrySha256, $sourceSha256, $mapSha256}}
+                | if $product == "core" then .coreBundle = .bundle else . end' \
               > "$directory/handoff.json"
             captured=1
           done
           [[ "$captured" == 1 ]]
-
-      - name: Record Core bundle evidence
-        if: ${{ steps.capture_core_zip.outcome == 'success' }}
-        continue-on-error: true
-        working-directory: ./highcharts
-        run: |
-          input="$RUNNER_TEMP/core-zip-evidence"
-          if [[ ! -s "$input/handoff.json" ]]; then
-            echo '::warning::Core ZIP handoff is missing. Skipping Core bundle evidence.'
-            exit 1
-          fi
-          for file in code/highcharts.js code/highcharts.src.js code/highcharts.js.map; do
-            if [[ ! -f "$file" || -L "$file" || ! -s "$file" ]]; then
-              printf '::warning::Missing Core build evidence at %s.\n' "$file"
-              exit 1
-            fi
-          done
-          swc_version=$(node -p 'require("./tools/libs/scripts-minify").swcVersion')
-          entry_hash=$(sha256sum code/highcharts.js)
-          source_hash=$(sha256sum code/highcharts.src.js)
-          map_hash=$(sha256sum code/highcharts.js.map)
-          jq --arg swcVersion "$swc_version" --arg entrySha256 "${entry_hash%% *}" \
-            --arg sourceSha256 "${source_hash%% *}" --arg mapSha256 "${map_hash%% *}" \
-            '.coreBundle = {swcVersion: $swcVersion, entrySha256: $entrySha256,
-              sourceSha256: $sourceSha256, mapSha256: $mapSha256}' \
-            "$input/handoff.json" > "$RUNNER_TEMP/core-zip-handoff.json"
-          mv -- "$RUNNER_TEMP/core-zip-handoff.json" "$input/handoff.json"
 
       - name: Upload chart ZIP evidence
         id: core_zip
@@ -574,10 +565,7 @@ jobs:
           reports=0
           for product in core stock maps gantt; do
             input="$RUNNER_TEMP/core-zip-evidence"
-            bundle_args=()
-            if [[ "$product" == core ]]; then
-              bundle_args=(--require-core-bundle)
-            else
+            if [[ "$product" != core ]]; then
               input="$input/$product"
             fi
             if [[ ! -s "$input/$product.zip" || ! -s "$input/handoff.json" ]]; then
@@ -585,7 +573,7 @@ jobs:
               continue
             fi
             if node tools/sbom/core.mjs \
-              --product "$product" "${bundle_args[@]}" \
+              --product "$product" --require-bundle \
               --candidate "$RUNNER_TEMP/core-candidate-evidence/$CANDIDATE_DIRECTORY" \
               --zip "$input/$product.zip" --handoff "$input/handoff.json" \
               --output "$RUNNER_TEMP/$product-sbom" \

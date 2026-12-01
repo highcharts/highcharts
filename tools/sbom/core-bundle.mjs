@@ -9,8 +9,6 @@ import { decode } from '@jridgewell/sourcemap-codec';
 import scriptsMinify from '../libs/scripts-minify.js';
 import { isPackagePath } from './npm-archive.mjs';
 
-const entry = 'highcharts.js';
-
 function sha256(bytes) {
     return createHash('sha256').update(bytes).digest('hex');
 }
@@ -63,12 +61,12 @@ function generatedProjection(raw, shipped) {
     let previous = 0;
     const unchanged = [];
     for (const [start, end] of deletions) {
-        assert(start >= previous, 'Overlapping Core SWC output deletions');
+        assert(start >= previous, 'Overlapping SWC output deletions');
         unchanged.push(raw.slice(previous, start));
         previous = end;
     }
     unchanged.push(raw.slice(previous));
-    assert(unchanged.join('') === shipped, 'Unexpected Core SWC output rewrite');
+    assert(unchanged.join('') === shipped, 'Unexpected SWC output rewrite');
 
     let next = 0;
     let removed = 0;
@@ -96,17 +94,17 @@ function countMappedBytes(sourceMap, source, origins, rawCode, code) {
     let attributedBytes = 0;
 
     for (const [line, mappings] of decode(sourceMap.mappings).entries()) {
-        assert(line < generatedLines.length, 'Core SWC map points past generated lines');
+        assert(line < generatedLines.length, 'SWC map points past generated lines');
         const length = generatedLines[line].length;
         const points = [];
         for (const [column, originalSource, originalLine, originalColumn] of mappings) {
-            assert(column >= 0 && column <= length, 'Core SWC map points past generated columns');
+            assert(column >= 0 && column <= length, 'SWC map points past generated columns');
             const offset = project(generatedOffset + column);
             let module;
             if (originalSource !== undefined) {
                 assert(originalSource === 0 && originalColumn >= 0 &&
                     originalColumn <= (source[originalLine]?.length ?? -1),
-                    'Core SWC map points past its original source');
+                    'SWC map points past its original source');
                 if (!splitsSurrogatePair(code, offset)) {
                     module = origins[originalLine];
                 }
@@ -161,26 +159,26 @@ function inventory(modules, version, location) {
     };
 }
 
-export async function attributeCoreBundle({ source, bundle, map, files, version }) {
+export async function attributeBundle({ entry, source, bundle, map, files, version }) {
     const sourceBytes = Buffer.from(source);
     const bundleBytes = Buffer.from(bundle);
     const mapBytes = Buffer.from(map);
     const sourceText = sourceBytes.toString('utf8');
-    assert(sourceBytes.equals(Buffer.from(sourceText)), 'Core source is not valid UTF-8');
+    assert(sourceBytes.equals(Buffer.from(sourceText)), `Source for ${entry} is not valid UTF-8`);
 
     const replay = await scriptsMinify(sourceText);
-    assert(bundleBytes.equals(Buffer.from(replay.code)), 'Core minified entry differs from SWC replay');
-    assert(mapBytes.equals(Buffer.from(replay.map)), 'Core source map differs from SWC replay');
+    assert(bundleBytes.equals(Buffer.from(replay.code)), `The minified entry differs from SWC replay (${entry})`);
+    assert(mapBytes.equals(Buffer.from(replay.map)), `The source map differs from SWC replay (${entry})`);
 
     const sourceMap = JSON.parse(replay.raw.map);
     assert(sourceMap.version === 3 && sourceMap.sources.length === 1 &&
         sourceMap.sourcesContent.length === 1 && sourceMap.sourcesContent[0] === sourceText,
-        'Core SWC map does not describe the verified source');
+        `SWC map for ${entry} does not describe the verified source`);
 
     const lines = sourceText.split('\n');
     const { origins, modules } = moduleLines(lines, files);
     const attributedBytes = countMappedBytes(sourceMap, lines, origins, replay.raw.code, replay.code);
-    assert(attributedBytes <= bundleBytes.length, 'Core SWC attributed more bytes than shipped');
+    assert(attributedBytes <= bundleBytes.length, `SWC attributed more bytes than shipped in ${entry}`);
     const included = [...modules.values()]
         .filter(module => module.attributedBytes)
         .sort((left, right) => (left.path < right.path ? -1 : Number(left.path > right.path)));

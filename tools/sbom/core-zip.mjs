@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import scriptsMinify from '../libs/scripts-minify.js';
-import { attributeCoreBundle } from './core-bundle.mjs';
+import { attributeBundle } from './core-bundle.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
 // Supplier tarball and source-map evidence is documented in .github/workflows/nightly.md.
@@ -111,39 +111,41 @@ function inventoryVendors(digests) {
     return { components, dependencies, notes };
 }
 
-async function readCoreBundle({ files, producer }, members, digests, version) {
-    const bundle = members.get('code/highcharts.js');
-    const source = members.get('code/highcharts.src.js');
-    const map = members.get('code/highcharts.js.map');
-    assert(source && map, 'Missing Core source bundle or minifier map in the download ZIP');
+async function readBundle({ entry, sourceEntry, mapEntry }, { files, producer }, members, digests, version) {
+    const bundle = members.get('code/' + entry);
+    const source = members.get('code/' + sourceEntry);
+    const map = members.get('code/' + mapEntry);
+    assert(source && map, `Missing ${sourceEntry} or ${mapEntry} in the download ZIP`);
     const packed = new Map(files);
-    for (const path of ['highcharts.js', 'highcharts.src.js']) {
-        assert.equal(digests.get('code/' + path), packed.get(path), `Core ${path} differs between ZIP and npm`);
+    for (const path of [entry, sourceEntry]) {
+        assert.equal(digests.get('code/' + path), packed.get(path), `${path} differs between ZIP and npm`);
     }
     if (producer) {
-        for (const [field, digest] of [
-            ['entrySha256', digests.get('code/highcharts.js')],
-            ['sourceSha256', digests.get('code/highcharts.src.js')],
-            ['mapSha256', digests.get('code/highcharts.js.map')]
-        ]) {
-            assert.equal(producer[field], digest, `Core bundle handoff mismatch: ${field}`);
+        for (const [field, expected] of Object.entries({
+            entrySha256: digests.get('code/' + entry),
+            sourceSha256: digests.get('code/' + sourceEntry),
+            mapSha256: digests.get('code/' + mapEntry),
+            swcVersion: scriptsMinify.swcVersion
+        })) {
+            assert.equal(producer[field], expected, `Bundle handoff mismatch for ${entry} (${field})`);
         }
-        assert.equal(producer.swcVersion, scriptsMinify.swcVersion, 'Core bundle handoff mismatch: swcVersion');
     }
-    return attributeCoreBundle({ source, bundle, map, files, version });
+    return attributeBundle({ entry, source, bundle, map, files, version });
 }
 
-export async function readZip(filePath, productId = 'core', { coreBundle } = {}) {
+export async function readZip(filePath, productId = 'core', { bundle } = {}) {
     if (!Object.hasOwn(productDefinitions, productId)) {
         throw new Error(`Unknown chart product ${productId}.`);
     }
     const product = productDefinitions[productId];
-    const mainEntry = `code/${product.entry}`;
-    assert(!coreBundle || productId === 'core', 'Core bundle evidence requires the Core ZIP');
+    const { entry } = product;
+    const mainEntry = `code/${entry}`;
+    const sourceEntry = entry.replace(/\.js$/u, '.src.js');
+    const mapEntry = entry + '.map';
     const inputs = new Set([mainEntry]);
-    if (coreBundle) {
-        inputs.add('code/highcharts.src.js');
-        inputs.add('code/highcharts.js.map');
+    if (bundle) {
+        inputs.add('code/' + sourceEntry);
+        inputs.add('code/' + mapEntry);
     }
     const { sha256, files, members, names, directories } = await inspectZip(filePath, {
         include: path => inputs.has(path) || Object.hasOwn(vendor.files, path),
@@ -157,17 +159,17 @@ export async function readZip(filePath, productId = 'core', { coreBundle } = {})
         entrySha256: digests.get(mainEntry),
         ...inventoryVendors(digests)
     };
-    if (coreBundle) {
+    if (bundle) {
         let evidence;
         try {
-            evidence = await readCoreBundle(coreBundle, members, digests, version);
-            assert(evidence.summary.modules.length, 'No packed Core module has a verified generated span');
+            evidence = await readBundle({ entry, sourceEntry, mapEntry }, bundle, members, digests, version);
+            assert(evidence.summary.modules.length, `No packed module has a verified generated span in ${entry}`);
         } catch (error) {
-            if (coreBundle.producer) {
+            if (bundle.producer) {
                 throw error;
             }
             // Published versions can predate this compiler or lack replay inputs.
-            result.notes.push(`Core module attribution unavailable: ${error.message}`);
+            result.notes.push(`Module attribution unavailable for ${entry}. ${error.message}`);
             return result;
         }
         result.components.push(...evidence.zip.components);
@@ -183,6 +185,7 @@ export async function readZip(filePath, productId = 'core', { coreBundle } = {})
             npm: evidence.npm,
             summary: { ...evidence.summary, swcVersion: scriptsMinify.swcVersion }
         };
+        result.notes.push(`Source-map attribution covers code/${entry}. Other bundles require additional evidence.`);
     }
     return result;
 }

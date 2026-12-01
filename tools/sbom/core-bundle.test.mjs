@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 
 import scriptsMinify from '../libs/scripts-minify.js';
-import { attributeCoreBundle } from './core-bundle.mjs';
+import { attributeBundle } from './core-bundle.mjs';
 
 const first = 'es-modules/Core/First.js';
 const master = 'es-modules/masters/highcharts.src.js';
@@ -32,6 +32,7 @@ function sha256(bytes) {
 async function fixture(sourceText = source) {
     const { code, map } = await scriptsMinify(sourceText);
     return {
+        entry: 'highcharts.js',
         source: Buffer.from(sourceText),
         bundle: Buffer.from(code),
         map: Buffer.from(map),
@@ -42,7 +43,7 @@ async function fixture(sourceText = source) {
 
 test('attributes final UTF-8 byte spans across release rewrites and leaves other code unattributed', async () => {
     const inputs = await fixture();
-    const { npm, zip, summary } = await attributeCoreBundle(inputs);
+    const { npm, zip, summary } = await attributeBundle(inputs);
     const firstBytes = Buffer.byteLength('globalThis.first(/** @preserve 🔥 */"foo.js","foo.js",window.alpha');
     const masterBytes = Buffer.byteLength('globalThis.master("master",window.delta');
     const attributedBytes = firstBytes + masterBytes;
@@ -79,13 +80,13 @@ test('attributes final UTF-8 byte spans across release rewrites and leaves other
 
 test('rejects a changed bundle or a modified SWC mapping with the same embedded source', async () => {
     const inputs = await fixture();
-    await assert.rejects(attributeCoreBundle({
+    await assert.rejects(attributeBundle({
         ...inputs, bundle: Buffer.concat([inputs.bundle, Buffer.from(' ')])
     }), /minified entry differs from SWC replay/u);
 
     const changedMap = JSON.parse(inputs.map);
     changedMap.mappings = '';
-    await assert.rejects(attributeCoreBundle({
+    await assert.rejects(attributeBundle({
         ...inputs, map: Buffer.from(JSON.stringify(changedMap))
     }), /source map differs from SWC replay/u);
 });
@@ -94,7 +95,7 @@ test('omits an unclosed module and leaves a nonempty unknown bundle partial', as
     const inputs = await fixture(`globalThis.wrapper(1);
 ;// ./code/${first}
 globalThis.first(123, window.alpha);`);
-    const { npm, zip, summary } = await attributeCoreBundle(inputs);
+    const { npm, zip, summary } = await attributeBundle(inputs);
 
     assert.deepEqual(npm, { components: [], dependencies: [] });
     assert.deepEqual(zip, npm);

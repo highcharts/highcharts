@@ -97,58 +97,49 @@ async function writeArtifact(output, stem, name, artifact, details, source) {
 }
 
 async function writeNpm(output, name, release, details) {
-    if (release.artifact) {
-        return release.artifact;
-    }
     const { npm } = release;
     const externalPeers = Object.entries(npm.manifest.peerDependencies ?? {}).map(([peer, range]) => ({
         name: peer, range, optional: npm.manifest.peerDependenciesMeta?.[peer]?.optional === true,
         declaredIn: 'package.json', purpose: peer.startsWith('@types/') ? 'type' : 'runtime'
     }));
     const stem = name.split('/').pop() + '-npm';
-    release.artifact = await writeArtifact(output, stem, name, npm, { ...details, files: npm.files }, {
+    return writeArtifact(output, stem, name, npm, { ...details, files: npm.files }, {
         channel: 'npm', url: release.url, integrity: release.integrity, externalPeers,
         declaredDependencies: npm.manifest.dependencies ?? {},
         declaredOptionalDependencies: npm.manifest.optionalDependencies ?? {}
     });
-    return release.artifact;
 }
 
-export async function analyzeProduct(key, release, temp, output, record) {
+async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
     const name = packages[key];
-    const { npm } = release;
     const chart = productDefinitions[key];
     const title = key === 'core' ? 'Highcharts' : (chart?.name.replaceAll(' ', '-') ?? zipNames[key]);
     record.version = npm.version;
-    let npmDetails = { notes: ['Packed files and declared peers verified. Bundled composition is partial.'] };
-    let zip, zipUrl;
-    try {
-        if (!chart) {
-            npmDetails = Object.hasOwn(zipNames, key) ?
-                analyzeGridDashboardsNpm({ name, version: npm.version, npm }) :
-                analyzeReact({ name, version: npm.version, npm });
-        }
-        if (!title) {
-            return;
-        }
+    let npmDetails;
+    if (!chart) {
+        npmDetails = Object.hasOwn(zipNames, key) ?
+            analyzeGridDashboardsNpm({ name, version: npm.version, npm }) :
+            analyzeReact({ name, version: npm.version, npm });
+        npmEvidence.push(npmDetails);
+    }
+    if (!title) {
+        return;
+    }
 
-        zipUrl = `https://code.highcharts.com/zips/${title}-${npm.version}.zip`;
-        const zipPath = join(temp, key + '.zip');
-        await download(zipUrl, zipPath);
-        if (chart) {
-            const options = key === 'core' ? { coreBundle: { files: npm.files } } : {};
-            zip = await readZip(zipPath, key, options);
-            assert.equal(zip.entrySha256, new Map(npm.files).get(chart.entry), 'Chart entry mismatch between ZIP and npm');
-        } else {
-            const evidence = await analyzeGridDashboards({ name, version: npm.version, npm, zipPath, npmDetails });
-            zip = evidence.zip;
-        }
-        assert.equal(zip.version, npm.version, 'Published ZIP version mismatch');
-        if (zip.bundleEvidence) {
-            npmDetails = { ...npmDetails, ...zip.bundleEvidence.npm };
-        }
-    } finally {
-        record.artifacts.push(await writeNpm(output, name, release, npmDetails));
+    const zipUrl = `https://code.highcharts.com/zips/${title}-${npm.version}.zip`;
+    const zipPath = join(temp, key + '.zip');
+    await download(zipUrl, zipPath);
+    let zip;
+    if (chart) {
+        zip = await readZip(zipPath, key, { bundle: { files: npm.files } });
+        assert.equal(zip.entrySha256, new Map(npm.files).get(chart.entry), 'Chart entry mismatch between ZIP and npm');
+    } else {
+        const evidence = await analyzeGridDashboards({ name, version: npm.version, npm, zipPath, npmDetails });
+        zip = evidence.zip;
+    }
+    assert.equal(zip.version, npm.version, 'Published ZIP version mismatch');
+    if (zip.bundleEvidence) {
+        npmEvidence.push(zip.bundleEvidence.npm);
     }
     if (chart) {
         record.matchedEntry = { npm: chart.entry, zip: 'code/' + chart.entry, sha256: zip.entrySha256 };
@@ -158,6 +149,49 @@ export async function analyzeProduct(key, release, temp, output, record) {
         { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }));
     if (bundleEvidence) {
         record.bundleEvidence = bundleEvidence.summary;
+    }
+}
+
+function combinedNpmDetails(chart, npmEvidence) {
+    const fallback = { notes: ['Packed files and declared peers verified. Bundled composition is partial.'] };
+    if (!npmEvidence.length || !chart) {
+        return npmEvidence[0] ?? fallback;
+    }
+
+    const modules = new Map();
+    for (const { components } of npmEvidence) {
+        for (const component of components) {
+            const ref = component['bom-ref'];
+            const existing = modules.get(ref);
+            modules.set(ref, existing ? {
+                ...existing,
+                evidence: { occurrences: [...existing.evidence.occurrences, ...component.evidence.occurrences] }
+            } : component);
+        }
+    }
+    return {
+        ...fallback,
+        components: [...modules.values()],
+        dependencies: modules.size ? [{ ref: 'product', dependsOn: [...modules.keys()] }] : []
+    };
+}
+
+export async function analyzeRelease(keys, release, temp, output, records) {
+    const npmEvidence = [];
+    for (const key of keys) {
+        try {
+            await analyzeProduct(key, release.npm, temp, output, records[key], npmEvidence);
+        } catch (error) {
+            records[key].error = error.message;
+        }
+    }
+
+    // All selected products from this tarball reference the same finalized npm SBOM.
+    const firstKey = keys[0];
+    const details = combinedNpmDetails(productDefinitions[firstKey], npmEvidence);
+    const artifact = await writeNpm(output, packages[firstKey], release, details);
+    for (const key of keys) {
+        records[key].artifacts.unshift(artifact);
     }
 }
 
@@ -176,27 +210,29 @@ async function run() {
     const selected = product ? [product] : Object.keys(packages).filter(key => key !== 'react-legacy');
     await mkdir(output);
     const temp = await mkdtemp(join(tmpdir(), 'highcharts-release-sbom-'));
-    const index = { source: 'published', products: {} };
-    const releases = new Map();
+    const products = Object.fromEntries(selected.map(key => [key, { name: packages[key], artifacts: [] }]));
+    const index = { source: 'published', products };
     try {
-        for (const key of selected) {
-            const name = packages[key];
-            const record = { name, artifacts: [] };
-            index.products[key] = record;
+        for (const [name, keys] of Object.entries(Object.groupBy(selected, key => packages[key]))) {
             try {
-                if (!releases.has(name)) {
-                    let paths = [];
-                    if (Object.hasOwn(zipNames, key)) {
-                        paths = gridDashboardsEntryPaths(name);
-                    } else if (!productDefinitions[key]) {
-                        paths = reactEntryPaths(name);
-                    }
-                    releases.set(name, readRelease(name, version, temp, paths));
+                const firstKey = keys[0];
+                let paths = [];
+                if (Object.hasOwn(zipNames, firstKey)) {
+                    paths = gridDashboardsEntryPaths(name);
+                } else if (!productDefinitions[firstKey]) {
+                    paths = reactEntryPaths(name);
                 }
-                await analyzeProduct(key, await releases.get(name), temp, output, record);
+                const release = await readRelease(name, version, temp, paths);
+                await analyzeRelease(keys, release, temp, output, products);
             } catch (error) {
-                record.error = error.message;
-                console.error(`${key}: ${error.message}`);
+                for (const key of keys) {
+                    products[key].error ??= error.message;
+                }
+            }
+        }
+        for (const [key, record] of Object.entries(products)) {
+            if (record.error) {
+                console.error(`${key}: ${record.error}`);
                 process.exitCode = 1;
             }
         }
