@@ -63,8 +63,10 @@ are retained for 30 days. The npm validation evidence is retained for 14 days.
 
 To replay, download the validation artifact and the ZIP evidence artifact
 from the producing run. Select the `candidate` directory inside the former.
-Use the source SHA, run ID, candidate attempt and tarball SHA-256 recorded
-by the pack step. With the repository dependencies installed, run:
+Use the workflow run's head SHA and run ID. The candidate directory's
+`provenance.json` records the candidate attempt, and the validation
+artifact's `SHA256SUMS` lists the digest for that directory's tarball.
+The ZIP's `handoff.json` identifies its producing build attempt. With the repository dependencies installed, run:
 
 ```sh
 node tools/sbom/core.mjs \
@@ -82,6 +84,23 @@ verified embedded packages by file digest. Missing or changed vendor files
 are identified in the notes. Other bundled code still needs build evidence.
 Earlier runs without the ZIP handoff support npm verification alone and
 cannot produce a paired report with this command.
+
+### Updating the PDF vendor evidence
+
+The ZIP reader uses [pinned file and package digests](../../tools/sbom/core-zip-vendor.json).
+To review an update, verify the registry SHA-512 of each supplier tarball.
+Compare each ZIP member with the supplier’s corresponding UMD file under
+`package/dist/`: the ZIP’s `.src.js` matches `.umd.js` and its `.js`
+matches `.umd.min.js`. Inspect the adjacent source map for **each** UMD file.
+For embedded packages, require generated mapping segments and compare the
+mapped source contents with the package tarball at the version resolved by
+the supplier’s release lock. Recheck the license and dependency edges before
+updating the evidence. An unmatched file stays in the report’s coverage notes.
+
+The current evidence uses [jsPDF 4.2.1](https://registry.npmjs.org/jspdf/4.2.1)
+and its [release lock](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/package-lock.json),
+and [svg2pdf.js 2.7.0](https://registry.npmjs.org/svg2pdf.js/2.7.0)
+and its [release lock](https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de05db4e92d2afc264e51b1d6a16/package-lock.json).
 
 ## Grid Lite pilot
 

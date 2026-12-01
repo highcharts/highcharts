@@ -7,7 +7,7 @@ import { open } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
 import yauzl from 'yauzl';
 
-// Supplier tarball and source-map evidence from .github/product-sboms.md.
+// Supplier tarball and source-map evidence is documented in .github/workflows/nightly.md.
 import vendor from './core-zip-vendor.json' with { type: 'json' };
 
 const MAX_ARCHIVE_SIZE = 128 * 1024 * 1024;
@@ -129,7 +129,8 @@ function inventoryVendors(members) {
 
     const ref = id => `pkg:npm/${id}`;
     const components = [];
-    const dependencies = [{ ref: 'product', dependsOn: [...shipped].map(ref) }];
+    const dependencies = shipped.size ?
+        [{ ref: 'product', dependsOn: [...shipped].map(ref) }] : [];
     for (const [id, occurrences] of locations) {
         const [name, version] = id.split('@');
         const pkg = vendor.packages[id];

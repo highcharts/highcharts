@@ -24,12 +24,6 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     await mkdir(vendorDir, { recursive: true });
     await writeFile(join(root, 'code', 'highcharts.js'),
         '!/**\n * Highcharts JS v13.1.1-modified (2026-09-20)\n */');
-    for (const [name, packageName] of [['jspdf', 'jspdf'], ['svg2pdf', 'svg2pdf.js']]) {
-        const dist = dirname(require.resolve(packageName));
-        await copyFile(join(dist, `${name}.umd.js`), join(vendorDir, `${name}.src.js`));
-        await copyFile(join(dist, `${name}.umd.min.js`), join(vendorDir, `${name}.js`));
-    }
-
     async function inventory() {
         await pipeline(
             gulp.src('code/**', { cwd: root, base: root }),
@@ -44,6 +38,16 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             .evidence.occurrences.map(({ location }) => location).sort();
     }
 
+    const unmatched = await inventory();
+    assert.deepEqual(unmatched.components, []);
+    assert.deepEqual(unmatched.dependencies, []);
+
+    for (const [name, packageName] of [['jspdf', 'jspdf'], ['svg2pdf', 'svg2pdf.js']]) {
+        const dist = dirname(require.resolve(packageName));
+        await copyFile(join(dist, `${name}.umd.js`), join(vendorDir, `${name}.src.js`));
+        await copyFile(join(dist, `${name}.umd.min.js`), join(vendorDir, `${name}.js`));
+    }
+
     const verified = await inventory();
     const archive = await readFile(join(root, 'core.zip'));
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
@@ -54,6 +58,17 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.components.find(c => c.name === 'fflate').version, '0.8.1');
     assert.deepEqual(locations(verified, 'fflate'), ['code/lib/jspdf.js', 'code/lib/jspdf.src.js']);
     assert.deepEqual(locations(verified, 'tslib'), ['code/lib/svg2pdf.js', 'code/lib/svg2pdf.src.js']);
+    const leaves = verified.dependencies.filter(({ dependsOn }) => dependsOn.length === 0);
+    assert.deepEqual(leaves.map(({ ref }) => ref).sort(), [
+        'pkg:npm/cssesc@3.0.0',
+        'pkg:npm/fflate@0.8.1',
+        'pkg:npm/font-family-papandreou@0.2.0-patch1',
+        'pkg:npm/iobuffer@5.4.0',
+        'pkg:npm/pako@2.1.0',
+        'pkg:npm/specificity@0.4.1',
+        'pkg:npm/svgpath@2.5.0',
+        'pkg:npm/tslib@2.4.0'
+    ]);
 
     await writeFile(join(vendorDir, 'jspdf.js'), 'changed vendor bytes');
     const partial = await inventory();

@@ -53,6 +53,7 @@
     },
     "fflate@0.8.1": {
       "license": "MIT",
+      "dependencies": [],
       "sha512": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d"
     },
     "fast-png@6.4.0": {
@@ -65,30 +66,37 @@
     },
     "iobuffer@5.4.0": {
       "license": "MIT",
+      "dependencies": [],
       "sha512": "0d179b396baa0efc6e9df90d24095cdc8cd620f0f9c55c7050d6c7afbc4a07c13a68b27120f7cd5f70a83098217058e9bfa45642cadc25b821b44c123e826a30"
     },
     "pako@2.1.0": {
       "license": "(MIT AND Zlib)",
+      "dependencies": [],
       "sha512": "c3e7ae7e26755ae25880f5db57f3cedcd08c11cdf1ab2964287ce9f1bc69d6e5b8a9a48d41493098b2c473790ab1fcfc96957517c1eddd4d429bef52ae8836ba"
     },
     "tslib@2.4.0": {
       "license": "0BSD",
+      "dependencies": [],
       "sha512": "77ac4ea440dfb22d8265594f43319ebb1f173302d3f61b2c02c68f604c5a40cb98b24c1bfb1d71ec9dfbd6d5a56c17561eba32f7d2a7541eaa22451bb395f751"
     },
     "cssesc@3.0.0": {
       "license": "MIT",
+      "dependencies": [],
       "sha512": "fd36ff25c8cad75d67352706a1be4c36db27b4d3356823540e2a41fd39306458720ebac4e3b48ec7fd7cc05d9b6e381cdd9cc248a5b54f99ede446c5a00cff56"
     },
     "font-family-papandreou@0.2.0-patch1": {
       "license": "MIT",
+      "dependencies": [],
       "sha512": "97a58c6de87bf997784d3bb7c9450f47928e7a98ae18b77f4003df4c8a17f22a53928d0817b3d4e9db0ce18336cc20d3a043c83d2c8204a1099ca95275832068"
     },
     "svgpath@2.5.0": {
       "license": "MIT",
+      "dependencies": [],
       "sha512": "a3fbe8870aa350ef670c0878adc8c4dca696feffff02df1426ed8b24cc9b5e275fe502d02d50386f11f4fffe180acafed47e06c355a2fc973adb29f348162277"
     },
     "specificity@0.4.1": {
       "license": "MIT",
+      "dependencies": [],
       "sha512": "d64940dc68b93c3d56bfd434c14a0e40dd48580b8fbb40f5534dd38574ebd1c276d3efe2ab6b474839caeca93fd0b5c9d73b54076ff53acd302a67f23605107e"
     }
   }
