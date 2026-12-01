@@ -1,5 +1,8 @@
 <script src="https://code.highcharts.com/highcharts.js"></script>
 <script src="https://code.highcharts.com/modules/exporting.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@highcharts/controls@0.9.1" type="module"></script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highcharts/controls@0.9.1/css/controls.css" />
 
 <figure class="highcharts-figure">
     <div id="container"></div>
@@ -15,24 +18,11 @@
         </p>
 
         <p>
-            Note that adaptive light-dark switching is supported natively since
-            Highcharts v13, which does not require this theme.
+            Adaptive light-dark switching is supported natively since
+            Highcharts v13.
         </p>
     </div>
 
-    <div class="controls">
-        <h4>Color theme</h4>
-        <label>
-            <input type="radio" name="color-mode" value="none" checked>
-            System default
-        </label>
-        <label>
-            <input type="radio" name="color-mode" value="light">
-            Light
-        </label>
-        <label>
-            <input type="radio" name="color-mode" value="dark">
-            Dark
-        </label>
-    </div>
+    <highcharts-control type="select" options="System default,Light,Dark"
+        value="System default" id="theme-color"></highcharts-control>
 </figure>
