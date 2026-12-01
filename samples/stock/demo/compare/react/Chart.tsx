@@ -6,10 +6,44 @@ import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 import type { SeriesData } from './types';
 
-/**
- * Create the chart when all data is loaded
- */
-function Comparison({ series }: { series: SeriesData[] }) {
+// Data from nasdaq.com
+const names = ['MSFT', 'AAPL', 'GOOG'];
+
+export default function CompareChart() {
+    const [series, setSeries] = useState<SeriesData[] | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        Promise.all(
+            names.map((name) =>
+                fetch(
+                    'https://cdn.jsdelivr.net/gh/highcharts/highcharts@f0e61a1/' +
+                        'samples/data/' +
+                        name.toLowerCase() +
+                        '-c.json'
+                )
+                    .then((response) => response.json())
+                    .then((data) => ({ name, data }))
+            )
+        )
+            .then((result) => {
+                if (!cancelled) {
+                    setSeries(result);
+                }
+            })
+            .catch((error) => console.error(error));
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    if (!series) {
+        return null;
+    }
+
+    // Create the chart when all data is loaded
     return (
         <StockChart
             options={{
@@ -53,44 +87,4 @@ function Comparison({ series }: { series: SeriesData[] }) {
             ))}
         </StockChart>
     );
-}
-
-// Data from nasdaq.com
-const names = ['MSFT', 'AAPL', 'GOOG'];
-
-export default function CompareChart() {
-    const [series, setSeries] = useState<SeriesData[] | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        Promise.all(
-            names.map((name) =>
-                fetch(
-                    'https://cdn.jsdelivr.net/gh/highcharts/highcharts@f0e61a1/' +
-                        'samples/data/' +
-                        name.toLowerCase() +
-                        '-c.json'
-                )
-                    .then((response) => response.json())
-                    .then((data) => ({ name, data }))
-            )
-        )
-            .then((result) => {
-                if (!cancelled) {
-                    setSeries(result);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    if (!series) {
-        return null;
-    }
-
-    return <Comparison series={series} />;
 }
