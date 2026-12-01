@@ -87,13 +87,13 @@
 }
 
 .highcharts-container {
-    color-scheme: light dark;
+    color-scheme: var(--highcharts-color-scheme, light dark);
 }
 
-.highcharts-light .highcharts-container {
-    color-scheme: light;
+.highcharts-light {
+    --highcharts-color-scheme: light;
 }
 
-.highcharts-dark .highcharts-container {
-    color-scheme: dark;
+.highcharts-dark {
+    --highcharts-color-scheme: dark;
 }
