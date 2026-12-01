@@ -2131,7 +2131,7 @@ namespace AxisDefaults {
 
             /**
              * The pixel distance between the axis labels or line and the title.
-             * Defaults to 0 for horizontal axes, 10 for vertical
+             * Defaults to 5 for horizontal axes, 10 for vertical.
              *
              * The distance is measured to the baseline of the title text. With
              * a non-default [rotation](#xAxis.title.rotation), the letters face
