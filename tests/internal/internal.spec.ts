@@ -378,6 +378,8 @@ test('QUnit shared page resets samples and reports teardown errors', async ({
 }) => {
     await writeQUnitSetupFile(qunitSetupFile);
     const source = await initializeWarmPage(page, qunitSetupFile);
+    expect(await page.evaluate(() => 'sonification' in window.Highcharts))
+        .toBe(false);
     const nativeTimers = await page.evaluateHandle(() => ({
         setTimeout: Reflect.get(window, 'setTimeout'),
         clearTimeout: Reflect.get(window, 'clearTimeout')

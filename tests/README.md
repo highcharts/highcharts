@@ -717,6 +717,10 @@ layout. Set `QUNIT_FRESH_PAGE=1` to isolate
 every sample when investigating browser or Highcharts state carried between
 samples.
 
+The QUnit runner loads sonification on a fresh page when a sample includes
+the module in a script tag in `demo.html` or in `demo.details` resources.
+Other samples can create and destroy charts without opening an audio context.
+
 Playwright gives each QUnit run 30 seconds, with up to five more seconds to
 recover a result. Use `assert.timeout()` to set a shorter limit for an
 individual case.

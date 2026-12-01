@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { glob } from 'glob';
+import { JSDOM } from 'jsdom';
 import ts from 'typescript';
 
 import {
@@ -25,12 +26,20 @@ import { getOutputConfig, createVerbosePassedOutput } from '~/qunit/utils/output
 const scriptLoadTimeout = 10_000;
 const qunitTimeout = 30_000;
 
-function readSample(path: string): ReturnType<typeof getSample> {
+function readSample(path: string) {
     const sample = getSample(dirname(path));
     if (sample.script && path.endsWith('.ts')) {
         sample.script = transpileTS(sample.script);
     }
-    return sample;
+    const sonificationURL = /(?:^|\/)modules\/sonification(?:\.src)?\.js(?:[?#]|$)/;
+    const resources = sample.details?.resources ?? [];
+    const html = sample.html ?? '';
+    const fragment: DocumentFragment | undefined = html.includes('sonification') ?
+        JSDOM.fragment(html) : undefined;
+    const loadSonification = resources.some(url => sonificationURL.test(url)) ||
+        Array.from(fragment?.querySelectorAll('script[src]') ?? [])
+            .some(script => sonificationURL.test(script.getAttribute('src') ?? ''));
+    return { ...sample, loadSonification };
 }
 
 function requiresFreshPage(source: string): boolean {
@@ -57,7 +66,7 @@ interface WarmPage {
 const test = base.extend<{
     samplePage: {
         page: Page;
-        sample?: ReturnType<typeof getSample>;
+        sample?: ReturnType<typeof readSample>;
         warm?: Awaited<ReturnType<typeof prepareWarmSample>>;
     };
 }, {
@@ -138,6 +147,7 @@ const test = base.extend<{
             const sample = readSample(testInfo.title);
             // Earlier packed-bubble charts can leave parent nodes in the layout.
             if (
+                sample.loadSonification ||
                 testInfo.title.endsWith(
                     '/samples/unit-tests/series-packedbubble/packedbubble/demo.js'
                 ) ||
@@ -351,12 +361,14 @@ test.describe('QUnit tests', () => {
         test(qunitTest, async ({ samplePage, setupFile }) => {
             const { page, warm } = samplePage;
             try {
+                const sample = samplePage.sample ?? readSample(qunitTest);
                 if (!warm) {
-                    await initializeFreshPage(page, setupFile);
+                    await initializeFreshPage(
+                        page, setupFile, sample.loadSonification
+                    );
                 }
 
                 const testStartTime = Date.now();
-                const sample = samplePage.sample ?? readSample(qunitTest);
                 const scriptLoadStart = Date.now();
                 let scriptLoadTime = 0;
                 let recovered = false;

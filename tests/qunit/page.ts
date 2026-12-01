@@ -19,13 +19,16 @@ const sampleBody = `
     <div id="output"></div>`;
 
 export const qunitViewport = { width: 800, height: 600 };
+const sonificationScript = 'code/modules/sonification.src.js';
 
 export async function writeQUnitSetupFile(
     path: string,
     extraScripts: string[] = []
 ): Promise<void> {
     const scripts = [
-        ...(await getKarmaScripts()),
+        ...(await getKarmaScripts()).filter(
+            path => path !== sonificationScript
+        ),
         join('test', 'call-analyzer.js'),
         join('test', 'test-controller.js'),
         join('test', 'test-utilities.js'),
@@ -120,7 +123,8 @@ async function initializePage(page: Page): Promise<void> {
 
 export async function initializeFreshPage(
     page: Page,
-    setupFile: string
+    setupFile: string,
+    loadSonification = false
 ): Promise<void> {
     await initializePage(page);
     await page.evaluate(() => {
@@ -133,6 +137,9 @@ export async function initializeFreshPage(
     await page.addStyleTag({ path: qunitStyles });
     await setupEnhancedQUnitCallbacks(page);
     await installSetupScripts(page, setupFile);
+    if (loadSonification) {
+        await page.addScriptTag({ path: sonificationScript });
+    }
     await installStyledModeHooks(page);
 }
 
