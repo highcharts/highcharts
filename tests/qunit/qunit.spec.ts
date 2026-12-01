@@ -6,8 +6,8 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { glob } from 'glob';
-import { JSDOM } from 'jsdom';
 import ts from 'typescript';
+import { requestsSonification } from '~/qunit/sample.ts';
 
 import {
     initializeFreshPage,
@@ -31,14 +31,9 @@ function readSample(path: string) {
     if (sample.script && path.endsWith('.ts')) {
         sample.script = transpileTS(sample.script);
     }
-    const sonificationURL = /(?:^|\/)modules\/sonification(?:\.src)?\.js(?:[?#]|$)/;
-    const resources = sample.details?.resources ?? [];
-    const html = sample.html ?? '';
-    const fragment: DocumentFragment | undefined = html.includes('sonification') ?
-        JSDOM.fragment(html) : undefined;
-    const loadSonification = resources.some(url => sonificationURL.test(url)) ||
-        Array.from(fragment?.querySelectorAll('script[src]') ?? [])
-            .some(script => sonificationURL.test(script.getAttribute('src') ?? ''));
+    const loadSonification = requestsSonification(
+        sample.html, sample.details?.resources
+    );
     return { ...sample, loadSonification };
 }
 
