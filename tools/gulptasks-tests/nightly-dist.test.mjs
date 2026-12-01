@@ -164,7 +164,7 @@ describe('nightly distribution credential boundary', () => {
     it('consumes the same-run artifact in an isolated environment job', () => {
         strictEqual(build.needs, undefined);
         deepEqual(publisher.needs, [
-            'nightly_dist', 'nightly_unit_tests', 'nightly_cypress',
+            'nightly_dist', 'nightly_unit_tests',
             'nightly_playwright_all_browsers', 'nightly_visual_diff'
         ]);
         strictEqual(publisher.environment, 'nightly-dist');

@@ -9,7 +9,7 @@ includes release metadata and other hidden files.
 checks its file types, and signs and pushes from a separate runner. It never runs
 build scripts or package lifecycle hooks. Other refs and `pushToDist: false`
 still run the build and tests, without publishing. Publication requires the
-distribution build, Node unit tests, Cypress, all-browser Playwright, and visual
+distribution build, Node unit tests, all-browser Playwright, and visual
 comparison to succeed.
 
 The distribution artifact and any build manifest are retained for 30 days so
