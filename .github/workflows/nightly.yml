@@ -287,7 +287,7 @@ jobs:
           fi
 
       - name: Publish nightly visual results
-        if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.validateGridLite && !inputs.validateGridPro && !inputs.gridProMissingCss) }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.validateDistribution && !inputs.validateGridLite && !inputs.validateGridPro && !inputs.gridProMissingCss) }}
         env:
           VISUAL_REVIEW_API_KEY: ${{secrets.VISUAL_REVIEW_INGESTION_API_KEY}}
         run: npx gulp update-nightly-testresults --tag "${HIGHCHARTS_VERSION}" --reference-root tmp/nightly-reference-samples
@@ -298,6 +298,7 @@ jobs:
     outputs:
       distribution: ${{ steps.distribution.outputs.artifact-id }}
       build_evidence: ${{ steps.build_evidence.outcome == 'success' && steps.build_evidence.outputs.artifact-id || '' }}
+      core_zip: ${{ steps.core_zip.outcome == 'success' && steps.core_zip.outputs.artifact-id || '' }}
     steps:
       - name: Checkout highcharts
         uses: actions/checkout@v6
@@ -386,6 +387,45 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Capture Core download ZIP
+        id: capture_core_zip
+        if: ${{ steps.build_evidence.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ./highcharts
+        run: |
+          zip_version=$(jq -er '.version | strings | select(test("^[0-9][0-9A-Za-z.+-]*$"))' build-properties.json)
+          version=$(jq -er '.version | strings' "$RUNNER_TEMP/staged-core/package.json")
+          zip="build/dist/Highcharts-$zip_version.zip"
+          if [[ ! -f "$zip" || -L "$zip" || ! -s "$zip" ]]; then
+            printf '::warning::Expected Core download ZIP at %s\n' "$zip"
+            exit 1
+          fi
+          input="$RUNNER_TEMP/core-zip-evidence"
+          mkdir "$input"
+          cp -- "$zip" "$input/core.zip"
+          zip_sha256=$(sha256sum "$input/core.zip" | cut -d ' ' -f 1)
+          manifest_sha256=$(sha256sum "$RUNNER_TEMP/build-manifest.json" | cut -d ' ' -f 1)
+          jq -n \
+            --arg sourceSha "$GITHUB_SHA" --arg runId "$GITHUB_RUN_ID" \
+            --arg buildAttempt "$GITHUB_RUN_ATTEMPT" --arg version "$version" \
+            --arg zipVersion "$zip_version" \
+            --arg buildManifestSha256 "$manifest_sha256" --arg zipSha256 "$zip_sha256" \
+            '{sourceSha: $sourceSha, runId: $runId, buildAttempt: $buildAttempt, version: $version,
+              zipVersion: $zipVersion, buildManifestSha256: $buildManifestSha256, zipSha256: $zipSha256}' \
+            > "$input/handoff.json"
+
+      - name: Upload Core ZIP evidence
+        id: core_zip
+        if: ${{ steps.capture_core_zip.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-core-zip-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-zip-evidence/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
   nightly_package_validation:
     name: Validate nightly npm package
     runs-on: ubuntu-latest
@@ -398,6 +438,9 @@ jobs:
       setup_step: ${{ steps.artifacts.outcome == 'failure' && 'Check artifact references' || steps.pack.outcome == 'failure' && 'Verify and pack the distribution' || steps.chromium.outcome == 'failure' && 'Install Chromium' || '' }}
       setup_error: ${{ steps.artifacts.outputs.diagnostic || steps.pack.outputs.diagnostic || steps.chromium.outputs.diagnostic }}
       evidence: ${{ steps.evidence.outputs.artifact-id }}
+      candidate_directory: ${{ steps.pack.outputs.candidate_directory }}
+      candidate_sha256: ${{ steps.pack.outputs.candidate_sha256 }}
+      candidate_attempt: ${{ steps.pack.outputs.candidate_attempt }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -465,6 +508,102 @@ jobs:
             !${{ runner.temp }}/package-validation/**/npm-cache/**
           if-no-files-found: error
           retention-days: 14
+
+  nightly_core_sbom:
+    name: Analyze nightly Core SBOM evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [nightly_dist, nightly_package_validation]
+    if: ${{ !cancelled() && (inputs.validateDistribution || (github.event_name == 'schedule' && vars.NIGHTLY_PACKAGE_VALIDATION == 'true')) }}
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      ZIP_EVIDENCE: ${{ needs.nightly_dist.outputs.core_zip }}
+      VALIDATION_EVIDENCE: ${{ needs.nightly_package_validation.outputs.evidence }}
+      CANDIDATE_DIRECTORY: ${{ needs.nightly_package_validation.outputs.candidate_directory }}
+      CANDIDATE_SHA256: ${{ needs.nightly_package_validation.outputs.candidate_sha256 }}
+      CANDIDATE_ATTEMPT: ${{ needs.nightly_package_validation.outputs.candidate_attempt }}
+    steps:
+      - name: Check SBOM artifact references
+        id: references
+        run: |
+          missing=()
+          if [[ ! "$ZIP_EVIDENCE" =~ ^[1-9][0-9]*$ ]]; then
+            missing+=('Core download ZIP and handoff.json from nightly_dist')
+          fi
+          if [[ ! "$VALIDATION_EVIDENCE" =~ ^[1-9][0-9]*$ || -z "$CANDIDATE_DIRECTORY" ||
+                ! "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ || ! "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
+            missing+=('packed npm candidate and its producer identity from nightly_package_validation')
+          fi
+          if (( ${#missing[@]} )); then
+            printf '::warning::Missing %s\n' "${missing[@]}"
+            {
+              printf '### Core SBOM analysis blocked\n\n'
+              printf 'Source %s, run %s, current attempt %s.\n\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+              printf -- '- Missing %s.\n' "${missing[@]}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Download Core ZIP evidence
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.nightly_dist.outputs.core_zip }}
+          path: ${{ runner.temp }}/core-zip-evidence
+          digest-mismatch: error
+
+      - name: Download packed npm candidate evidence
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.nightly_package_validation.outputs.evidence }}
+          path: ${{ runner.temp }}/core-candidate-evidence
+          digest-mismatch: error
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.13.0'
+          package-manager-cache: false
+
+      - name: Install SBOM reader dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Analyze Core package and ZIP
+        run: |
+          node tools/sbom/core.mjs \
+            --candidate "$RUNNER_TEMP/core-candidate-evidence/$CANDIDATE_DIRECTORY" \
+            --zip "$RUNNER_TEMP/core-zip-evidence/core.zip" \
+            --handoff "$RUNNER_TEMP/core-zip-evidence/handoff.json" \
+            --output "$RUNNER_TEMP/core-sbom" \
+            --source-sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --attempt "$CANDIDATE_ATTEMPT" --candidate-sha256 "$CANDIDATE_SHA256"
+
+      - name: Upload advisory Core SBOM reports
+        id: reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-core-sbom-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-sbom/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summarize Core SBOM analysis
+        if: ${{ !cancelled() && steps.references.outcome == 'success' }}
+        env:
+          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
+        run: |
+          if [[ -n "$REPORT_URL" ]]; then
+            printf '### Core SBOM analysis\n\n[Download the advisory reports](%s).\n\n' "$REPORT_URL"
+          else
+            printf '### Core SBOM analysis blocked\n\nCheck the failed step for the input or processing error.\n\n'
+          fi >> "$GITHUB_STEP_SUMMARY"
+          printf 'Source %s, run %s, candidate attempt %s.\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$CANDIDATE_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
 
   nightly_package_summary:
     name: Summarize nightly package validation

@@ -51,7 +51,7 @@ jobs:
         run: npm ci
 
       - name: Run test
-        run: node --test "./tools/gulptasks-tests/*.mjs"
+        run: node --test "./tools/gulptasks-tests/*.mjs" "./tools/sbom/*.test.mjs"
 
       - name: Run Node tooling tests
         run: npm run test-node:tooling

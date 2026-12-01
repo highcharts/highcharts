@@ -190,6 +190,43 @@ describe('nightly distribution credential boundary', () => {
 });
 
 describe('nightly advisory package validation', () => {
+    it('keeps the Core SBOM advisory when collection or consumer checks fail', () => {
+        const sbom = workflow.jobs.nightly_core_sbom;
+        const capture = build.steps.find(item => item.id === 'capture_core_zip');
+        const zip = build.steps.find(item => item.id === 'core_zip');
+        const distribution = build.steps.find(item => item.id === 'distribution');
+        ok(build.steps.indexOf(distribution) < build.steps.indexOf(capture));
+        strictEqual(capture['continue-on-error'], true);
+        strictEqual(zip['continue-on-error'], true);
+        strictEqual(zip.if, "${{ steps.capture_core_zip.outcome == 'success' }}");
+        strictEqual(sbom['continue-on-error'], true);
+        strictEqual(sbom.environment, undefined);
+        deepEqual(sbom.permissions, { contents: 'read' });
+        deepEqual(sbom.needs, ['nightly_dist', 'nightly_package_validation']);
+        ok(!JSON.stringify(sbom).includes('secrets.'));
+        ok(!publisher.needs.some(job => job === 'nightly_core_sbom' ||
+            job === 'nightly_package_validation'));
+        strictEqual(conditionAllows(publisher, 'schedule'), true);
+
+        const selected = ({ cancelled, dispatch, scheduled }) => runInNewContext(sbom.if.slice(3, -2), {
+            cancelled: () => cancelled,
+            github: { event_name: scheduled ? 'schedule' : 'workflow_dispatch' },
+            inputs: { validateDistribution: dispatch },
+            vars: { NIGHTLY_PACKAGE_VALIDATION: String(scheduled) }
+        });
+        strictEqual(selected({ dispatch: true }), true);
+        strictEqual(selected({ scheduled: true }), true);
+        strictEqual(selected({ dispatch: false }), false);
+        strictEqual(selected({ cancelled: true, dispatch: true }), false);
+        for (const download of sbom.steps.filter(item =>
+            item.uses?.startsWith('actions/download-artifact@'))) {
+            strictEqual(download.with['digest-mismatch'], 'error');
+            ok(download.with['artifact-ids']);
+        }
+        strictEqual(sbom.env.CANDIDATE_ATTEMPT,
+            '${{ needs.nightly_package_validation.outputs.candidate_attempt }}');
+    });
+
     for (const [label, key, job] of [
         ['Lite', 'grid-lite', gridLiteValidation],
         ['Pro', 'grid-pro', gridProValidation]
@@ -215,10 +252,11 @@ describe('nightly advisory package validation', () => {
         });
     }
 
-    it('skips Visual Review publication for Grid Lite validation dispatches', () => {
+    it('skips Visual Review publication for Core and Grid Lite validation dispatches', () => {
         strictEqual(conditionAllows(visualPublication, 'schedule'), true);
         strictEqual(conditionAllows(visualPublication, 'workflow_dispatch'), true);
         strictEqual(conditionAllows(visualPublication, 'workflow_dispatch', { validateGridLite: true }), false);
+        strictEqual(conditionAllows(visualPublication, 'workflow_dispatch', { validateDistribution: true }), false);
     });
 
     it('starts Grid Pro validation and skips both publishers when either Pro input is true', () => {

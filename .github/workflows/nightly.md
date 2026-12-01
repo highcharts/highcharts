@@ -47,6 +47,42 @@ For a same-source rebuild, confirm the new run's head SHA matches the original.
 Use the new run's summary, run ID, and attempt for artifact replay. The recovery
 artifacts are evidence for the new run.
 
+## Advisory Core SBOM analysis
+
+A manual Core validation dispatch skips Visual Review publication.
+The Core validation opt-in also captures the download ZIP produced by the
+Nightly build. The ZIP handoff records the build attempt, the ZIP filename
+version, the staged npm version and the SHA-256 digests of the ZIP and build
+manifest. Partial retries can reuse a ZIP from an earlier build attempt.
+
+Open **Analyze nightly Core SBOM evidence** for the reports or the reason
+analysis was blocked. The job reads the ZIP and the exact packed npm candidate
+by artifact ID. It can use the packed candidate after a browser check fails.
+The ZIP capture and analysis are advisory, and ZIP evidence and SBOM reports
+are retained for 30 days. The npm validation evidence is retained for 14 days.
+
+To replay, download the validation artifact and the ZIP evidence artifact
+from the producing run. Select the `candidate` directory inside the former.
+Use the source SHA, run ID, candidate attempt and tarball SHA-256 recorded
+by the pack step. With the repository dependencies installed, run:
+
+```sh
+node tools/sbom/core.mjs \
+  --candidate "$CANDIDATE_DIR" --zip "$ZIP_DIR/core.zip" \
+  --handoff "$ZIP_DIR/handoff.json" --source-sha "$SOURCE_SHA" \
+  --run-id "$RUN_ID" --attempt "$CANDIDATE_ATTEMPT" \
+  --candidate-sha256 "$CANDIDATE_SHA256" --output "$NEW_REPORT_DIR"
+```
+
+`npm.cdx.json` and `zip.cdx.json` describe the two artifacts.
+`index.json` records their digests, BOM digests, npm file hashes,
+declared peer ranges and coverage notes. Both inventories are partial.
+The ZIP reader identifies the two known PDF vendor bundles and their
+verified embedded packages by file digest. Missing or changed vendor files
+are identified in the notes. Other bundled code still needs build evidence.
+Earlier runs without the ZIP handoff support npm verification alone and
+cannot produce a paired report with this command.
+
 ## Grid Lite pilot
 
 Dispatch **Nightly** with `validateGridLite: true` and `pushToDist: false`.
