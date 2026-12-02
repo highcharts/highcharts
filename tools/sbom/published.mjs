@@ -16,7 +16,7 @@ import { addCoreFonts } from './core-fonts.mjs';
 import { addCoreEsmGraph } from './core-esm-graph.mjs';
 import { addCoreDocumentGraph, inspectArchiveStylesheets } from './core-examples.mjs';
 import { addCoreUmdGraph, observeCoreModuleGraphs } from './core-umd-graph.mjs';
-import { additionalCoreNpmPaths, analyzeAdditionalCoreNpmBundles } from './core-npm-bundles.mjs';
+import { additionalCoreNpmPaths, analyzeAdditionalCoreNpmBundles } from './core-published-bundles.mjs';
 import { productDefinitions, readZip } from './core-zip.mjs';
 import { analyzeGridDashboards, analyzeGridDashboardsNpm, gridDashboardsEntryPaths } from './grid-dashboards.mjs';
 import { inspectNpmTar } from './npm-archive.mjs';

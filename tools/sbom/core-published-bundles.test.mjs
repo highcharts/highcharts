@@ -12,7 +12,9 @@ import { analyzePublishedCoreBundles, publishedCoreBundleMember } from './core-p
 const modernModule = 'es-modules/Core/Shared.js';
 const legacyModule = 'es5/' + modernModule;
 const version = '13.1.1';
-const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+function digest(bytes) {
+    return createHash('sha256').update(bytes).digest('hex');
+}
 
 function markedSource(modulePath, value) {
     return `;// ./code/${modulePath}
@@ -115,6 +117,59 @@ test('isolates stale or missing members and keeps the remaining ZIP bundle evide
     ]);
     assert.deepEqual(zip.components[0].evidence.occurrences, [{ location: 'code/unchanged.js' }]);
     assert.deepEqual(npm.components[0].evidence.occurrences, [{ location: 'unchanged.js' }]);
+});
+
+test('keeps ZIP source runtime on stale maps and inherits it only for matching npm sources', async () => {
+    const runtimeSource = `/******/ /* webpack/runtime/hasOwnProperty shorthand */
+/******/ __webpack_require__.o = (obj, prop) => (Object.prototype.hasOwnProperty.call(obj, prop));
+/******/
+globalThis.keep(__webpack_require__.o);`;
+    const input = await fixture([
+        ['stale.js', runtimeSource],
+        ['stale-zip-only.js', runtimeSource],
+        ['valid.js', runtimeSource + '\n' + markedSource(modernModule, 4)]
+    ]);
+    input.npmFiles.set('stale-zip-only.src.js', digest(runtimeSource + '\n// Different packed npm bytes.'));
+    for (const entry of ['stale.js', 'stale-zip-only.js']) {
+        const mapPath = 'code/' + entry + '.map';
+        const map = JSON.parse(input.zip.members.get(mapPath));
+        map.mappings = '';
+        const stale = Buffer.from(JSON.stringify(map));
+        input.zip.members.set(mapPath, stale);
+        const indexed = input.zip.files.find(([path]) => path === mapPath);
+        indexed[1] = digest(stale);
+    }
+    const { summary, zip, npm, webpackRuntime } = await analyzePublishedCoreBundles(input);
+    assert.deepEqual(summary.entries.map(({ entry }) => entry), ['valid.js']);
+    assert.deepEqual(summary.unavailable.map(({ entry }) => entry), ['stale-zip-only.js', 'stale.js']);
+    const helper = { name: 'hasOwnProperty shorthand' };
+    assert.equal(webpackRuntime.zip.length, 4);
+    assert.deepEqual(webpackRuntime.zip.slice(0, 3), [
+        { path: 'code/stale-zip-only.src.js', helpers: [helper] },
+        { path: 'code/stale.src.js', helpers: [helper] },
+        { path: 'code/valid.src.js', helpers: [helper] }
+    ]);
+    const valid = webpackRuntime.zip[3];
+    assert.equal(valid.path, 'code/valid.js');
+    assert.equal(valid.helpers[0].name, helper.name);
+    assert(valid.helpers[0].attributedBytes > 0);
+    assert.deepEqual(webpackRuntime.npm, [
+        { path: 'stale.src.js', helpers: [helper] },
+        { path: 'valid.src.js', helpers: [helper] },
+        { ...valid, path: 'valid.js' }
+    ]);
+
+    const runtimeRef = 'highcharts:generated-source:webpack:runtime';
+    const moduleRef = 'highcharts:module:' + modernModule;
+    const zipRuntime = zip.components.find(component => component['bom-ref'] === runtimeRef);
+    const npmRuntime = npm.components.find(component => component['bom-ref'] === runtimeRef);
+    assert.deepEqual(zipRuntime.evidence.occurrences,
+        ['stale-zip-only.src.js', 'stale.src.js', 'valid.js', 'valid.src.js'].map(location => ({ location: 'code/' + location })));
+    assert.deepEqual(npmRuntime.evidence.occurrences, ['stale.src.js', 'valid.js', 'valid.src.js'].map(location => ({ location })));
+    assert.deepEqual(zip.components.find(component => component['bom-ref'] === moduleRef).evidence.occurrences,
+        [{ location: 'code/valid.js' }]);
+    assert.deepEqual(npm.components.find(component => component['bom-ref'] === moduleRef).evidence.occurrences,
+        [{ location: 'valid.js' }]);
 });
 
 test('retains a verified empty ESM build with no occurrences', async () => {
