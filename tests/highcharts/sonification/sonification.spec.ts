@@ -193,17 +193,37 @@ test('Sonification: mapping functions', async ({ page }) => {
 test('Destroying a chart before audio playback is allowed (#25724)', async ({
     page
 }) => {
-    await page.addInitScript(() => {
+    const checkpoint = 'Finished reporting audio resume errors';
+    await page.addInitScript(checkpoint => {
         window.AudioContext = class extends AudioContext {
+            private rejectResume?: (error: DOMException) => void;
+
             public override resume(): Promise<void> {
-                const pending = super.resume();
-                // Destroy the chart with its resume request still pending.
-                queueMicrotask(() => window.Highcharts.charts[0]?.destroy());
-                return pending;
+                return new Promise((_, reject) => {
+                    this.rejectResume = reject;
+                    queueMicrotask(() => {
+                        window.Highcharts.charts[0]?.destroy();
+                    });
+                });
+            }
+
+            public override close(): Promise<void> {
+                this.rejectResume?.(new DOMException(
+                    'AudioContext is closed.', 'InvalidStateError'
+                ));
+                // Report a control rejection after resume's rejection handler.
+                queueMicrotask(() => {
+                    void Promise.reject(new Error(checkpoint));
+                });
+                return super.close();
             }
         };
-    });
+    }, checkpoint);
+    const reported = page.waitForEvent('pageerror', error =>
+        error.message.includes(checkpoint)
+    );
     await page.goto('/highcharts/sonification/chart-sequential');
-    await expect(page.locator('#container')).toBeEmpty();
-    expect(await page.pageErrors()).toEqual([]);
+    const control = await reported;
+    expect((await page.pageErrors()).map(e => e.message))
+        .toEqual([control.message]);
 });
