@@ -114,74 +114,103 @@ function inventoryVendors(digests) {
     return { components, dependencies, notes };
 }
 
-export function verifyMappedSource(mapBytes, { supplierFile, mapSha256, sourcePath, sourceSha256 }) {
-    const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function readSupplierMap(mapBytes, { supplierFile, mapSha256 }) {
     assert.equal(sha256(mapBytes), mapSha256, 'Supplier map SHA-256 differs from pinned evidence.');
     const map = JSON.parse(mapBytes);
     assert(map.version === 3 && map.file === supplierFile && typeof map.mappings === 'string' &&
         Array.isArray(map.sources) && Array.isArray(map.sourcesContent),
         `Supplier map does not describe ${supplierFile}.`);
-    const index = map.sources.indexOf(sourcePath);
-    const source = map.sourcesContent[index];
-    assert(index >= 0 && index === map.sources.lastIndexOf(sourcePath) && typeof source === 'string' &&
-        sha256(source) === sourceSha256, `Supplier map source does not match ${sourcePath}.`);
-
-    let spans = 0;
+    const spansBySource = new Map();
     for (const points of decode(map.mappings)) {
         for (let i = 1; i < points.length; ++i) {
             const [start, startSource] = points[i - 1];
             const [end, endSource] = points[i];
-            if (startSource === index && endSource === index && end > start) {
-                ++spans;
+            if (startSource !== undefined && endSource === startSource && end > start) {
+                spansBySource.set(startSource, (spansBySource.get(startSource) ?? 0) + 1);
             }
         }
     }
+    return { map, spansBySource };
+}
+
+function verifySource({ map, spansBySource }, { sourcePath, sourceSha256 }) {
+    const index = map.sources.indexOf(sourcePath);
+    const source = map.sourcesContent[index];
+    assert(index >= 0 && index === map.sources.lastIndexOf(sourcePath) && typeof source === 'string' &&
+        sha256(source) === sourceSha256, `Supplier map source does not match ${sourcePath}.`);
+    const spans = spansBySource.get(index) ?? 0;
     assert(spans > 0, `Supplier map has no generated spans for ${sourcePath}.`);
     return spans;
 }
 
-async function addCopiedFileSaver(result, digests) {
-    const { files, sourcePath, sourceSha256, revision } = vendor.copiedFileSaver;
-    const occurrences = [];
-    const properties = [{ name: 'highcharts:copied-source:revision', value: revision }];
+export function verifyMappedSource(mapBytes, evidence) {
+    return verifySource(readSupplierMap(mapBytes, evidence), evidence);
+}
+
+function recordCopiedJsPdfSource(result, { name, license, sourcePath, sourceSha256, builds }) {
+    const { package: packageId, revision } = vendor.copiedJsPdf;
+    const ref = 'highcharts:copied-source:jspdf:' + name;
+    result.components.push({
+        type: 'library',
+        'bom-ref': ref,
+        name,
+        licenses: [{ license: { id: license } }],
+        externalReferences: [{
+            type: 'vcs',
+            url: `https://github.com/parallax/jsPDF/blob/${revision}/${sourcePath.slice('../'.length)}`,
+            hashes: [{ alg: 'SHA-256', content: sourceSha256 }]
+        }],
+        properties: [
+            { name: 'highcharts:copied-source:revision', value: revision },
+            ...builds.flatMap(({ location, mapSha256, spans }) => [
+                { name: `highcharts:copied-source:map-sha256:${location}`, value: mapSha256 },
+                { name: `highcharts:copied-source:mapped-spans:${location}`, value: String(spans) }
+            ])
+        ],
+        evidence: { occurrences: builds.map(({ location }) => ({ location })) }
+    });
+    const parent = result.dependencies.find(({ ref }) => ref === `pkg:npm/${packageId}`);
+    parent.dependsOn.push(ref);
+    result.dependencies.push({ ref, dependsOn: [] });
+}
+
+async function addCopiedJsPdfSources(result, digests, productId) {
+    const { files, sources } = vendor.copiedJsPdf;
+    const selected = Object.values(sources)
+        .filter(({ product }) => !product || product === productId)
+        .map(source => ({ ...source, builds: [] }));
     for (const [location, evidence] of Object.entries(files)) {
         if (digests.get(location) !== vendor.files[location].sha256) {
             continue;
         }
+        let map;
         try {
             // The release ZIP omits supplier maps. Use the pinned local npm
             // install and verify each map against the upstream tarball evidence.
-            const map = new URL(evidence.supplierFile + '.map', import.meta.resolve('jspdf'));
-            const spans = verifyMappedSource(await readFile(map), { ...evidence, sourcePath, sourceSha256 });
-            occurrences.push({ location });
-            properties.push(
-                { name: `highcharts:copied-source:map-sha256:${location}`, value: evidence.mapSha256 },
-                { name: `highcharts:copied-source:mapped-spans:${location}`, value: String(spans) }
-            );
+            const url = new URL(evidence.supplierFile + '.map', import.meta.resolve('jspdf'));
+            map = readSupplierMap(await readFile(url), evidence);
         } catch (error) {
-            result.notes.push(`FileSaver.js attribution unavailable for ${location}. ${error.message}`);
+            for (const { name } of selected) {
+                result.notes.push(`${name} attribution unavailable for ${location}. ${error.message}`);
+            }
+            continue;
+        }
+        for (const source of selected) {
+            try {
+                const spans = verifySource(map, source);
+                source.builds.push({ location, mapSha256: evidence.mapSha256, spans });
+            } catch (error) {
+                result.notes.push(`${source.name} attribution unavailable for ${location}. ${error.message}`);
+            }
         }
     }
-    if (!occurrences.length) {
-        return;
+    for (const source of selected) {
+        if (source.builds.length) {
+            recordCopiedJsPdfSource(result, source);
+        }
     }
-    const ref = 'highcharts:copied-source:jspdf:FileSaver.js';
-    result.components.push({
-        type: 'library',
-        'bom-ref': ref,
-        name: 'FileSaver.js',
-        licenses: [{ license: { id: 'MIT' } }],
-        externalReferences: [{
-            type: 'vcs',
-            url: `https://github.com/parallax/jsPDF/blob/${revision}/${sourcePath.slice(3)}`,
-            hashes: [{ alg: 'SHA-256', content: sourceSha256 }]
-        }],
-        properties,
-        evidence: { occurrences }
-    });
-    const parent = result.dependencies.find(({ ref }) => ref === `pkg:npm/${vendor.copiedFileSaver.package}`);
-    parent.dependsOn.push(ref);
-    result.dependencies.push({ ref, dependsOn: [] });
 }
 
 async function readBundle({ entry, sourceEntry, mapEntry }, { files, producer }, members, digests, version) {
@@ -232,8 +261,8 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
         entrySha256: digests.get(mainEntry),
         ...inventoryVendors(digests)
     };
-    if (version === vendor.copiedFileSaver.releaseVersion) {
-        await addCopiedFileSaver(result, digests);
+    if (version === vendor.copiedJsPdf.releaseVersion) {
+        await addCopiedJsPdfSources(result, digests, productId);
     }
     if (bundle) {
         let evidence;

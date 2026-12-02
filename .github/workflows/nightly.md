@@ -142,8 +142,11 @@ locked jsPDF installation. It records a FileSaver.js
 occurrence only when the shipped file and map match their pinned hashes and
 the map ties generated code to the
 [copied FileSaver.js source](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/FileSaver.js).
-The component identifies this MIT-licensed copy by its source hash and jsPDF
-revision. Its upstream FileSaver.js version is unknown.
+The Core 13.1.1 ZIP report also checks the
+[omggif decoder](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/omggif.js)
+in each jsPDF file. The reader verifies each copied source independently.
+Both components identify the MIT-licensed copy by its source hash and jsPDF
+revision. Their upstream versions are unknown.
 
 ## Published product SBOMs
 

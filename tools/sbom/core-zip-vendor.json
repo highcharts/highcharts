@@ -17,12 +17,25 @@
       "sha256": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723"
     }
   },
-  "copiedFileSaver": {
+  "copiedJsPdf": {
     "releaseVersion": "13.1.1",
     "package": "jspdf@4.2.1",
     "revision": "4562ce8aa35bd5ecd98cd5e262e3da2af96476f6",
-    "sourcePath": "../src/libs/FileSaver.js",
-    "sourceSha256": "90f84f49f622b9be90d1fa2935b265d365a87c22b6212bc7307fdaa000d89fb9",
+    "sources": {
+      "fileSaver": {
+        "name": "FileSaver.js",
+        "sourcePath": "../src/libs/FileSaver.js",
+        "sourceSha256": "90f84f49f622b9be90d1fa2935b265d365a87c22b6212bc7307fdaa000d89fb9",
+        "license": "MIT"
+      },
+      "omggif": {
+        "name": "omggif",
+        "sourcePath": "../src/libs/omggif.js",
+        "sourceSha256": "e55d025344185da2720a8ef3c70fc84a76a2fbce14720880bdeb8d77573d38eb",
+        "license": "MIT",
+        "product": "core"
+      }
+    },
     "files": {
       "code/lib/jspdf.src.js": {
         "supplierFile": "jspdf.umd.js",
