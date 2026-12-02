@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 import gulp from 'gulp';
 import zip from 'gulp-zip';
 import { productDefinitions, readZip, verifyMappedSource } from './core-zip.mjs';
+import { verifyFflateBitReversal } from './core-zip-replay.mjs';
 import { analyzeRelease } from './published.mjs';
 
 const require = createRequire(import.meta.url);
@@ -27,11 +28,19 @@ const webpDecoderRef = 'highcharts:copied-source:jspdf:WebPDecoder.js';
 const newCopiedSources = ['JPEGEncoder.js', 'rgbcolor.js', 'md5.js', 'rc4.js', 'bidiEngine.js', 'BMPDecoder.js'];
 const newCopiedRefs = newCopiedSources.map(name => 'highcharts:copied-source:jspdf:' + name);
 const babelHelpersRef = 'pkg:npm/%40babel/helpers@7.28.3';
+const rgbNotice = {
+    name: 'Stoyan Stefanov RGB color parser reuse notice',
+    url: 'https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/'
+};
+const md5Notice = {
+    name: 'Joseph Myers original MD5 public-domain statement',
+    url: 'https://web.archive.org/web/20210921225400id_/http://josephmyers.com/'
+};
 const svgRgbColorRef = 'highcharts:copied-source:svg2pdf.js:rgbcolor.ts';
 const unicodeDataRef = 'highcharts:copied-source:jspdf:unicode-bidi-data';
 const adobeMetricsRef = 'highcharts:copied-source:jspdf:adobe-core14-font-metrics';
 const arabicDataRef = 'highcharts:copied-source:jspdf:unicode-arabic-presentation-data';
-const arabicDataName = 'Unicode Arabic presentation forms data';
+const arabicDataName = 'TCPDF-derived Arabic presentation forms data';
 const dataRefs = [unicodeDataRef, adobeMetricsRef, arabicDataRef];
 const jpegDimensionsRef = 'highcharts:copied-source:jspdf:64lines-jpeg-dimensions';
 const jpegDimensionsName = '64lines JPEG dimensions adaptation';
@@ -46,7 +55,7 @@ const zlibName = 'zlib JavaScript port';
 const uzipRef = 'highcharts:copied-source:fflate:uzip-huffman';
 const uzipName = 'UZIP.js Huffman tree adaptations';
 const bitReversalRef = 'highcharts:copied-source:fflate:bit-reversal-snippet';
-const bitReversalName = 'fflate externally credited bit-reversal snippet';
+const bitReversalName = 'ZER0 Stack Overflow bit-reversal adaptation';
 const esprimaRef = 'highcharts:copied-source:svgpath:esprima-numeric-scanner';
 const esprimaName = 'Esprima numeric scanning adaptation';
 const raphaelRef = 'highcharts:copied-source:svgpath:raphael-path-command-grouping';
@@ -178,11 +187,22 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 { license: { name: 'FPDF', url: 'https://www.fpdf.org/en/script/script37.php' } }
             ]);
         }
-        if (['md5.js', 'rgbcolor.js'].includes(expectedName)) {
-            assert(!Object.hasOwn(component, 'licenses'));
+        if (expectedName === 'md5.js') {
+            assert.deepEqual(component.licenses, [{ license: md5Notice }]);
             assert.equal(properties.get('highcharts:copied-source:license-status'), 'unresolved');
             assert.match(properties.get('highcharts:copied-source:license-notice'),
-                expectedName === 'md5.js' ? /Joseph Myers specifies no particular license/u : /Use it if you like it/u);
+                /terms for Leong's modifications remain unresolved/u);
+            assert(component.externalReferences.some(({ url, hashes }) => url === md5Notice.url &&
+                hashes?.[0].content === '63f3f353fe523d5efb7ee69edb345eccff8ce7cf14b44bf8744bec6889f4113e'));
+            assert(component.externalReferences.some(({ type, hashes }) => type === 'distribution' &&
+                hashes?.[0].content === 'f2d81cd43cb15b053ea84968d49c1df5a4d9894f07fb2dd0299b6dc9e0a82258'));
+        }
+        if (expectedName === 'rgbcolor.js') {
+            assert.deepEqual(component.licenses, [{ license: rgbNotice }]);
+            assert(!properties.has('highcharts:copied-source:license-status'));
+            assert.match(properties.get('highcharts:copied-source:license-notice'), /Use it if you like it/u);
+            assert(component.externalReferences.some(({ type, hashes }) => type === 'distribution' &&
+                hashes?.[0].content === 'cf4c9b52f2b4d21f00a95d0f281537f354f891b53f9df6c4439c093a2e631af9'));
         }
         assert.equal(jsPdf.dependsOn.filter(dependency => dependency === ref).length, 1);
     }
@@ -199,9 +219,11 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(svgRgbcolor.name, 'rgbcolor.ts');
     assert(!Object.hasOwn(svgRgbcolor, 'version'));
     assert(!Object.hasOwn(svgRgbcolor, 'purl'));
-    assert(!Object.hasOwn(svgRgbcolor, 'licenses'));
+    assert.deepEqual(svgRgbcolor.licenses, [{ license: rgbNotice }]);
+    assert(svgRgbcolor.externalReferences.some(({ url, hashes }) => url === rgbNotice.url &&
+        hashes?.[0].content === '722cf4975074c6450b551bffcdd7de0428fb55c30127ea38286608ea4bcc0aab'));
     const svgProperties = new Map(svgRgbcolor.properties.map(({ name, value }) => [name, value]));
-    assert.equal(svgProperties.get('highcharts:copied-source:license-status'), 'unresolved');
+    assert(!svgProperties.has('highcharts:copied-source:license-status'));
     assert.equal(svgProperties.get('highcharts:copied-source:mapped-spans:code/lib/svg2pdf.src.js'), '9038');
     assert.equal(svgProperties.get('highcharts:copied-source:mapped-spans:code/lib/svg2pdf.js'), '762');
     const svgLocations = ['code/lib/svg2pdf.js', 'code/lib/svg2pdf.src.js'];
@@ -237,24 +259,32 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     for (const [ref, name, version, sourceSpans, minifiedSpans] of [
         [unicodeDataRef, 'Unicode bidi class data', '8.0.0', '11546', '9175'],
         [adobeMetricsRef, 'Adobe PDF Core 14 font metrics', undefined, '1046', '267'],
-        [arabicDataRef, arabicDataName, undefined, '4653', '1835']
+        [arabicDataRef, arabicDataName, undefined, '5826', '2061']
     ]) {
         const data = verified.components.find(component => component['bom-ref'] === ref);
         assert.equal(data.name, name);
         assert.equal(data.type, 'data');
         assert.equal(data.version, version);
         assert(!Object.hasOwn(data, 'purl'));
-        assert(data.externalReferences.find(({ type }) => type === 'vcs').url.includes('#L'));
+        assert(data.externalReferences.some(({ type, url }) => type === 'vcs' && url.includes('#L')));
         assert.deepEqual(locations(verified, name), jsPdfLocations);
         const properties = new Map(data.properties.map(({ name, value }) => [name, value]));
         assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.src.js'), sourceSpans);
         assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.js'), minifiedSpans);
         assert(jsPdf.dependsOn.includes(ref));
     }
+    const arabicData = verified.components.find(component => component['bom-ref'] === arabicDataRef);
+    assert.equal(arabicData.licenses[0].license.id, 'LGPL-3.0-or-later');
+    assert(arabicData.externalReferences.some(({ url, hashes }) =>
+        url.includes('tecnickcom/TCPDF') &&
+        hashes?.[0].content === 'f638dabefa06b48d221be90448e8dec07303bc4fa333913ebe174eb25780153c'));
+    assert.deepEqual(arabicData.properties.filter(({ name }) => name === 'highcharts:copied-source:source-lines')
+        .map(({ value }) => value), ['24-101', '110-121', '123-129', '132-138', '140-140']);
     for (const [ref, name, parentRef, [minFile, sourceFile], lines, sourceSpans, minifiedSpans, licenses] of [
-        [jpegDimensionsRef, jpegDimensionsName, jsPdf.ref, jsPdfLocations, '34-53', '697', '312', []],
+        [jpegDimensionsRef, jpegDimensionsName, jsPdf.ref, jsPdfLocations, '34-53', '697', '312',
+            ['64lines source-code reuse notice']],
         [pdfJsWriterRef, pdfJsWriterName, jsPdf.ref, jsPdfLocations, '211-288', '2044', '1022', ['MIT', 'FPDF']],
-        [bitReversalRef, bitReversalName, 'pkg:npm/fflate@0.8.1', jsPdfLocations, '61-64', '178', '109', []],
+        [bitReversalRef, bitReversalName, 'pkg:npm/fflate@0.8.1', jsPdfLocations, '61-64', '178', '109', ['CC-BY-SA-4.0']],
         [esprimaRef, esprimaName, 'pkg:npm/svgpath@2.5.0', svgLocations, '114-173', '1330', '147', ['BSD-2-Clause']],
         [raphaelRef, raphaelName, 'pkg:npm/svgpath@2.5.0', svgLocations, '185-207', '527', '63', ['MIT']]
     ]) {
@@ -272,13 +302,25 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(ref)).map(node => node.ref),
             [parentRef]);
     }
+    const jpegDimensions = verified.components.find(component => component['bom-ref'] === jpegDimensionsRef);
+    const jpegNoticeUrl = 'https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height';
+    assert.deepEqual(jpegDimensions.licenses, [{ license: { name: '64lines source-code reuse notice', url: jpegNoticeUrl } }]);
+    assert(jpegDimensions.externalReferences.some(({ type, url, hashes }) => type === 'website' && url === jpegNoticeUrl &&
+        hashes?.[0].content === '66e9b254575bdfb1c6e7e77ed7a985a470b1bb4666ceb011c06d65d115b10c7c'));
+    assert(jpegDimensions.properties.some(({ name, value }) => name === 'highcharts:copied-source:license-notice' &&
+        value.includes('commercial and noncommercial projects')));
+    assert(!jpegDimensions.properties.some(({ name }) => name === 'highcharts:copied-source:license-status'));
     const bitReversal = verified.components.find(candidate => candidate['bom-ref'] === bitReversalRef);
     const bitReversalProperties = new Map(bitReversal.properties.map(({ name, value }) => [name, value]));
-    assert.equal(bitReversalProperties.get('highcharts:copied-source:origin-status'), 'unresolved');
-    assert.equal(bitReversalProperties.get('highcharts:copied-source:license-status'), 'unresolved');
+    assert.equal(bitReversalProperties.get('highcharts:copied-source:upstream-author'), 'ZER0');
+    assert.equal(bitReversalProperties.get('highcharts:copied-source:upstream-revision'),
+        sources.fflateBitReversal.originEvidence.revisionGuid);
+    assert(!bitReversalProperties.has('highcharts:copied-source:origin-status'));
+    assert(!bitReversalProperties.has('highcharts:copied-source:license-status'));
     assert.equal(bitReversalProperties.get('highcharts:copied-source:source-region-sha256'),
         sources.fflateBitReversal.sourceRegionSha256);
-    assert(!Object.hasOwn(bitReversal, 'licenses'));
+    assert(bitReversal.externalReferences.some(({ hashes }) =>
+        hashes?.some(({ content }) => content === sources.fflateBitReversal.originEvidence.bodySha256)));
     const pathArc = verified.components.find(candidate => candidate['bom-ref'] === pathArcRef);
     assert.deepEqual(pathArc.externalReferences.find(({ type }) => type === 'distribution'),
         sources.pathArcUtils.originReferences[0]);
@@ -650,6 +692,59 @@ test('requires a positive generated span in every region of an adaptation', asyn
     assert.equal(verifyMappedSource(map, bitReversal), 109);
     assert.throws(() => verifyMappedSource(map, { ...bitReversal, sourceRegionSha256: '0'.repeat(64) }),
         /Supplier map source region does not match/u);
+});
+
+test('binds the cited bit-reversal revision to the author, terms and exact compiler map regions', async () => {
+    const { files, sources: { fflateBitReversal } } = vendor.copiedJsPdf;
+    const dist = dirname(require.resolve('jspdf'));
+    const builds = await Promise.all(Object.entries(files).map(async ([location, { supplierFile }]) => ({
+        location, map: JSON.parse(await readFile(join(dist, supplierFile + '.map')))
+    })));
+    const origin = fflateBitReversal.originEvidence;
+    const upstreamStages = [
+        [1, '55555555', 'AAAAAAAA'], [2, '33333333', 'CCCCCCCC'], [4, '0F0F0F0F', 'F0F0F0F0'],
+        [8, '00FF00FF', 'FF00FF00'], [16, '0000FFFF', 'FFFF0000']
+    ];
+    const body = '<pre><code>boxed fixture</code></pre><pre><code>' +
+        upstreamStages.map(([shift, left, right]) => `(x &amp; 0x${left}) &lt;&lt; ${shift} | (x &amp; 0x${right}) &gt;&gt; ${shift};`).join('\n') +
+        '</code></pre>';
+    const bodySha256 = createHash('sha256').update(body).digest('hex');
+    const evidence = { ...fflateBitReversal, originEvidence: { ...origin, bodySha256 } };
+    const revision = {
+        post_id: origin.postId,
+        revision_number: origin.revisionNumber,
+        revision_guid: origin.revisionGuid,
+        creation_date: origin.creationDate,
+        content_license: origin.contentLicense,
+        user: { user_id: origin.authorId, display_name: origin.author },
+        body
+    };
+    assert.deepEqual(verifyFflateBitReversal({ items: [revision] }, builds, evidence), [
+        { location: 'code/lib/jspdf.src.js', spans: 178 },
+        { location: 'code/lib/jspdf.js', spans: 109 }
+    ]);
+    for (const [change, failure] of [
+        [{ revision_guid: 'another-revision' }, /answer revision/u],
+        [{ creation_date: 0 }, /answer revision/u],
+        [{ user: { ...revision.user, user_id: 0 } }, /reversal author/u],
+        [{ content_license: 'MIT' }, /reversal license/u],
+        [{ body: body + '\n' }, /body SHA-256/u]
+    ]) {
+        assert.throws(() => verifyFflateBitReversal({ items: [{ ...revision, ...change }] }, builds, evidence), failure);
+    }
+    const wrongMask = body.replace('55555555', '55555554');
+    const wrongMaskEvidence = {
+        ...evidence,
+        originEvidence: { ...origin, bodySha256: createHash('sha256').update(wrongMask).digest('hex') }
+    };
+    assert.throws(() => verifyFflateBitReversal({ items: [{ ...revision, body: wrongMask }] }, builds, wrongMaskEvidence),
+        /mask-and-shift stages differ/u);
+    const replaced = structuredClone(builds[0]);
+    const index = replaced.map.sources.indexOf(fflateBitReversal.sourcePath);
+    replaced.map.sourcesContent[index] = replaced.map.sourcesContent[index].replace('0x5555', '0x5554');
+    assert.throws(() => verifyFflateBitReversal({ items: [revision] }, [replaced], evidence), /source SHA-256/u);
+    replaced.map = { ...builds[0].map, mappings: 'A' };
+    assert.throws(() => verifyFflateBitReversal({ items: [revision] }, [replaced], evidence), /no generated spans/u);
 });
 
 test('recognizes historical Stock and Maps banners only for the matching product', async t => {

@@ -192,7 +192,7 @@ export function verifyMappedSource(mapBytes, evidence) {
 
 function recordCopiedSource(result, { package: packageId, revision, repository }, {
     name, id = name, type = 'library', version, licenses = [], licenseNotice, licenseReferences = [],
-    originNotice, originReferences = [], sourcePath, sourceSha256, sourceLines, sourceRegions, sourceRegionSha256,
+    originReferences = [], sourcePath, sourceSha256, sourceLines, sourceRegions, sourceRegionSha256,
     sourceReferencePath, sourceReference, builds, properties = []
 }) {
     const packageName = packageId.slice(0, packageId.lastIndexOf('@'));
@@ -227,10 +227,6 @@ function recordCopiedSource(result, { package: packageId, revision, repository }
                 { name: 'highcharts:copied-source:source-region-sha256', value: sourceRegionSha256 }
             ] : []),
             ...properties,
-            ...(originNotice ? [
-                { name: 'highcharts:copied-source:origin-status', value: 'unresolved' },
-                { name: 'highcharts:copied-source:origin-notice', value: originNotice }
-            ] : []),
             ...(licenseNotice ? [
                 { name: 'highcharts:copied-source:license-status', value: 'unresolved' },
                 { name: 'highcharts:copied-source:license-notice', value: licenseNotice }

@@ -45,14 +45,30 @@ remain open below.
   beside the MIT plugin code. The 1,046 source-build and 267 minified mapped
   spans refer to that metrics object. The upstream package revision is
   unresolved.
-- All 242 values under 76 base characters in the
-  [Arabic substitution table](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/arabic.js#L24-L101)
-  agree with the isolated, final, initial and medial decomposition fields
-  in [UnicodeData 8.0.0](https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt).
-  The source does not name a Unicode release or data notice. The component
-  records the table and leaves the release and applicable data license
-  unresolved. Its 4,653 source-build and 1,835 minified spans cover the
-  substitution table. Other ligature and shaping code falls outside it.
+- The contributor identified TCPDF as the source of the Arabic tables in
+  [September 2017](https://github.com/parallax/jsPDF/issues/12#issuecomment-328535288).
+  The [September 8 demo attachment](https://github.com/MrRio/jsPDF/files/1289237/jsPDF-CustomFonts-arabic-beta.zip)
+  contains the same 76 shape rows in the same order, including all 262
+  values before deduplication. The September 20 [first Arabic plugin](https://github.com/parallax/jsPDF/blob/554fd73b187f2c1d8539a9ccc56c1250e247fed2/plugins/arabic.js)
+  preserves the original shape, lam-alef and diacritic tables.
+  [TCPDF's source file](https://github.com/tecnickcom/TCPDF/blob/d8e86f7136b8d5040902baadbe1a0e0938ff4024/include/tcpdf_font_data.php#L18221-L18327)
+  has SHA-256 `f638dabefa06b48d221be90448e8dec07303bc4fa333913ebe174eb25780153c`.
+  Versions 6.0.099, 6.2.12 and 6.2.13 have identical file bytes. The exact
+  adopted release remains unresolved. The [file header](https://github.com/tecnickcom/TCPDF/blob/d8e86f7136b8d5040902baadbe1a0e0938ff4024/include/tcpdf_font_data.php#L7-L17)
+  declares LGPL-3.0-or-later.
+- The [shipped jsPDF table](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/arabic.js#L24-L140)
+  preserves the 76 shape groups and 242 values after removing repeated forms
+  within each TCPDF row while retaining their order. It also preserves the
+  lam-alef outputs with keys converted to shaped forms, five shadda
+  substitutions in two representations, and the four alef keys.
+
+| jsPDF source lines | Region | Positive spans, source / minified |
+| --- | --- | ---: |
+| 24–101 | Ordered shape table after removing repeated forms | 4,653 / 1,835 |
+| 110–121 | Lam-alef ligatures | 694 / 89 |
+| 123–129 | Hexadecimal shadda substitutions | 237 / 54 |
+| 132–138 | Decimal shadda substitutions | 201 / 60 |
+| 140 | Alef keys | 41 / 23 |
 - The 258 names in the jsPDF [PostScript glyph table](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/ttffont.js#L1172-L1174)
   match Apple's [standard Macintosh glyph order](https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6post.html)
   and the literal in early PDFKit. The table has no generated spans and
@@ -60,9 +76,29 @@ remain open below.
 
 ## Reviewed source adaptations
 
+Joseph Myers's [archived author profile](https://web.archive.org/web/20210921225400id_/http://josephmyers.com/)
+identifies his JavaScript MD5 implementation among his public-domain code
+contributions. The [archived source file](https://web.archive.org/web/20200924174329id_/http://www.myersdaily.org/joseph/javascript/md5.js)
+matches his currently posted implementation byte for byte. Ten functions
+also match the jsPDF copy after formatting and comment normalization.
+jsPDF names Owen Leong as the author of changes to that implementation.
+In the [original contribution](https://github.com/parallax/jsPDF/pull/2959#discussion_r508989962)
+Leong also reports Myers's public-domain statement.
+The named statement covers Myers's original code, and the terms for
+Leong's changes remain unresolved.
+
+Stoyan Stefanov's [archived 2006 article](https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/)
+permits use of his [linked parser source](https://web.archive.org/web/20060317184537id_/http://www.phpied.com/files/rgbcolor/rgbcolor.js).
+All 143 of the author's named color entries match both the jsPDF JavaScript
+and svg2pdf TypeScript adaptations. The named notice covers the inherited
+parser. The [author's current download](https://www.phpied.com/files/rgbcolor/rgbcolor.js)
+updates the license header to MIT and contains the same implementation
+bytes as the archived file. The jsPDF copy preserves the historical
+license wording.
+
 | Source and region | Upstream comparison | Positive spans, source / minified |
 | --- | --- | ---: |
-| jsPDF `jpeg_support.js` 34–53 | The [64lines C example](https://web.archive.org/web/20131016210645id_/http://www.64lines.com/jpeg-width-height) by Michael Petrov uses the same marker scan, offsets for width and height, and segment-length progression. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js) carries the attribution. The archive preserves the copyright notice. The reuse terms and copied revision are unresolved. | 697 / 312 |
+| jsPDF `jpeg_support.js` 34–53 | Michael Petrov's [2010-04-06 archived 64lines C++ example](https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height) uses the same marker scan, offsets for width and height, and segment-length progression. The footer permits use of its example code in commercial and noncommercial projects. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js#L31-L34) credits 64lines. The BOM records the named reuse notice and the archive SHA-256. | 697 / 312 |
 | jsPDF `addimage.js` 211–288 | [Jason Siefken's first jsPDF attribution](https://github.com/parallax/jsPDF/commit/b648c52e63e9f714fefa54ed88b05449f2eab31c) and [2012 pull request](https://github.com/parallax/jsPDF/pull/16) name pdf.js. The [fork's image writer](https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/lib/pdf.js#L287-L324) has exactly the same body up to line endings, including its unusual transparency indexing and mask output inside the loop. The [first fork commit](https://github.com/stepanini15/pdf.js/commit/2dd1a6242a2c94b74a1bc5cc33f4fb4345ec47dc) retains the commented PHP statements whose order and text match [FPDF 1.7](https://www.fpdf.org/en/dl.php?v=17&f=zip), `fpdf.php` 1629–1661. [The fork's MIT notice](https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/MIT-LICENSE) and the FPDF archive's `license.txt` apply to the lineage. | 2,044 / 1,022 |
 | jsPDF `context2d.js` 2495–2526 and 2535–2566 | Both `createArc` and `createSmallArc` adapt [Hans Muller's original PathArcUtils.as](https://web.archive.org/web/20201018133641id_/https://sites.google.com/site/hansmuller/flex-blog/PathArcUtils.as), lines 191–216 and 229–267. The original file states CC BY 3.0. [The 2014 jsPDF port](https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L322-L414) changes normalization and sweep direction while keeping the key splitting logic. The small-arc function retains the original body after removing ActionScript syntax. | 1,422 / 466 |
 | jsPDF `ttffont.js`, twenty method regions | Binary readers, font-table parsers, glyph encoders and subsetting methods correspond to the MIT-licensed JavaScript in fifteen `js/data.js` and `js/font/**` files from [PDFKit 0.2.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz) and [0.3.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz). The fifteen files are identical between the two integrity-verified releases. [The first jsPDF import](https://github.com/parallax/jsPDF/commit/fe0abfba74487891fda8ae697ec6ff4a65c76ffd) and [its pull request](https://github.com/parallax/jsPDF/pull/1398) do not identify the adopted release. | 18,166 / 11,709 |
@@ -114,9 +150,17 @@ describe formats and algorithms implemented in those modules.
   four emitted lines of `esm/browser.js` (61–64) have 178 source-build and
   109 minified spans. The ZIP report records the exact region and its SHA-256
   `16fd92ea1488acb3ff48d9b7b422ca46be5b0aa30756039c099306a7ff8dc24b`.
-  The exact cited post, author and applicable terms are unresolved. The
-  two separately corroborated UZIP.js Huffman adaptations retain their
-  source component.
+  [The fflate author’s December 2020 comment](https://github.com/101arrowz/fflate/issues/18#issuecomment-750953770)
+  identifies [ZER0’s answer 60227327](https://stackoverflow.com/a/60227327)
+  and explains the final shift for the 15-bit table. Revision 2 was the
+  published revision at adoption. Its four lower 16-bit mask pairs and
+  shift directions match the emitted fflate code. The exact revision
+  identifies ZER0 and CC BY-SA 4.0 and has UTF-8 HTML body SHA-256
+  `069fea36823c07808cccfb8efef62a834fbd10b696061a4f9dbb47895f378d91`.
+  The report applies those upstream terms to the mapped adaptation. The
+  separate UZIP.js Huffman adaptations retain their source component.
+  [Revision 2 API record](https://api.stackexchange.com/2.3/revisions/1B2B4BA0-2B5E-4B63-A740-E54F73557A11?site=stackoverflow&filter=withbody)
+  · [Stack Overflow licensing](https://stackoverflow.com/help/licensing)
 - The original svgpath `a2c.js` change translates the SVG endpoint-to-center
   equations and the cited unit-arc approximation into its own
   implementation. Its Math Stack Exchange citation contains calculations
@@ -143,22 +187,24 @@ The PDF vendors' composition remains partial. A complete claim needs
 resolution of the remaining source attributions and the scope of copied
 regions. The complete UMD replays establish which source was built.
 
-- To resolve the four-line fflate credit, the original author or maintainer
-  would need to identify the Stack Overflow answer and revision used, or
-  explain that the citation refers to the algorithm and identify the actual
-  code source. This would establish the author and terms of the cited work.
 - The PDFKit comparison strips formatting syntax and compares method
   bodies, including distinctive blocks preserved inside edited methods.
   It covers `Data`, font directory and table readers, glyph handling and
   subsetting. The recorded method intervals leave out unpaired helper
   bodies, later changes inferred solely from function names, and code
-  with no generated mappings. The original import revision or patch from
+  with no generated mappings. The original contributor's January
+  [TextBuilder.js](https://github.com/sphilee/jsPDF-CustomFonts-support/blob/6f98cfbb2b51c5e8ac801cf6120bbe28592f6477/TextBuilder.js),
+  [February 2017 customfonts.js](https://github.com/sphilee/jsPDF-CustomFonts-support/blob/82a3a9ac4b13c5b18314797d0ddcbbde4ea24938/customfonts.js)
+  and [September jsPDF import](https://github.com/parallax/jsPDF/blob/fe0abfba74487891fda8ae697ec6ff4a65c76ffd/plugins/customfonts.js)
+  are identical (77,136 bytes, SHA-256 `4a17162fd853e4c61b2d51d6796e9bcdacfc199a6e43ca536a3ab522eb0548a4`).
+  An upstream import revision or patch from
   the jsPDF contributor or supplier would determine the adopted PDFKit
   release and any additional inherited code.
-- The exact Arabic data source release and the upstream reuse terms for
-  64lines remain unresolved. A supplier generation record for the Arabic
-  table and a primary reuse notice from the 64lines author would close those
-  respective gaps.
+- The TCPDF release originally used remains unresolved. Matching
+  [UnicodeData 8.0.0](https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt)
+  also cannot date the underlying Unicode values because the same values
+  occur in multiple Unicode releases. An original import record could
+  identify the specific TCPDF release.
 
 ## UMD runtime requirements
 
@@ -193,9 +239,9 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/libs/globalObject.js` | Exact Git content | Supplier source |
 | `src/libs/console.js` | Exact Git content | Supplier source |
 | `src/libs/FileSaver.js` | Exact Git content | Adapted FileSaver, verified |
-| `src/libs/rgbcolor.js` | Exact Git content | Adapted Stoyan Stefanov RGB parser, license identifier unresolved |
+| `src/libs/rgbcolor.js` | Exact Git content | Adapted Stoyan Stefanov RGB parser with the author's archived reuse notice |
 | `src/libs/AtobBtoa.js` | Git content with CRLF map normalization | Supplier source |
-| `src/libs/md5.js` | Exact Git content | Joseph Myers and Owen Leong adaptation, license unresolved |
+| `src/libs/md5.js` | Exact Git content | Joseph Myers original implementation with his public-domain statement. Terms for Owen Leong's modifications unresolved. |
 | `src/libs/rc4.js` | Exact Git content | Adapted FPDF Protection code, named FPDF license |
 | `src/libs/pdfsecurity.js` | Exact Git content | MIT supplier encryption wrapper around separately attributed MD5 and FPDF-derived RC4 |
 | `src/libs/pdfname.js` | Exact Git content | Supplier source |
@@ -203,7 +249,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/modules/acroform.js` | Exact Git content | Supplier source |
 | `src/modules/addimage.js` | Exact Git content | Matched the historical pdf.js fork and earlier FPDF code to the mapped image writer region 211–288 |
 | `src/modules/annotations.js` | Exact Git content | Supplier source |
-| `src/modules/arabic.js` | Exact Git content | Matched Arabic presentation forms data in 24–101. Exact data release and license unresolved |
+| `src/modules/arabic.js` | Exact Git content | Mapped data from three TCPDF tables in five regions. TCPDF file declares LGPL-3.0-or-later. Exact adopted release unresolved |
 | `src/modules/autoprint.js` | Exact Git content | Supplier action writer with PDF.js viewer compatibility requirement |
 | `src/modules/canvas.js` | Exact Git content | Supplier source |
 | `src/modules/cell.js` | Exact Git content | Supplier source |
@@ -215,7 +261,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/modules/html.js` | UMD preprocessor branches differ | Observed optional html2canvas and DOMPurify routes |
 | `src/modules/javascript.js` | Exact Git content | Supplier source |
 | `src/modules/outline.js` | Exact Git content | Supplier source |
-| `src/modules/jpeg_support.js` | Exact Git content | Matched adaptation of 64lines JPEG dimensions algorithm. License unresolved |
+| `src/modules/jpeg_support.js` | Exact Git content | Matched adaptation of the 64lines JPEG dimensions algorithm. Michael Petrov's source-code reuse notice permits use in commercial and noncommercial projects. |
 | `iobuffer@5.4.0/lib-esm/text.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `iobuffer@5.4.0/lib-esm/IOBuffer.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `pako@2.1.0/dist/pako.esm.mjs` | Exact lock-pinned npm content | Mapped zlib port regions with upstream base and later sync evidence |
@@ -257,7 +303,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | Source | Evidence | Origin or gap |
 | --- | --- | --- |
 | `tslib@2.4.0/tslib.es6.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `src/utils/rgbcolor.ts` | Exact full UMD replay, source omitted from the map | Adapted Stoyan Stefanov RGB parser, TypeScript and minified UMD replay verified. License identifier unresolved |
+| `src/utils/rgbcolor.ts` | Exact full UMD replay, source omitted from the map | Adapted Stoyan Stefanov RGB parser with the author's archived reuse notice. TypeScript and minified UMD replay verified. |
 | `src/fill/ColorFill.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
 | `src/context/attributestate.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
 | `src/context/context.ts` | Exact full UMD replay, source omitted from the map | Supplier source |

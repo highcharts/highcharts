@@ -9,7 +9,7 @@ import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'acorn';
 import { decode } from '@jridgewell/sourcemap-codec';
@@ -22,6 +22,7 @@ const usage = `Usage: node tools/sbom/core-zip-replay.mjs --zip CORE_ZIP --input
        [--jspdf-rebuild SUPPLIER_CHECKOUT]
        [--svg2pdf-rebuild SUPPLIER_CHECKOUT]
        [--path-arc-utils PATH_ARC_UTILS_AS]
+       [--fflate-bit-reversal STACK_EXCHANGE_REVISION_JSON]
 Input filenames:
   jspdf.tgz, svg2pdf.tgz, babel-helpers.tgz, terser-5.43.1.tgz, terser-5.33.0.tgz,
   typescript-5.6.2.tgz, jspdf-lock.json, svg2pdf-lock.json, rgbcolor.ts.
@@ -110,6 +111,55 @@ async function verifyPathArcUtils(filename, builds) {
         assert(sourceRegions.every((_, region) => regions.get(region) > 0));
     }
     console.log('Verified original PathArcUtils source and both mapped jsPDF arc adaptations.');
+}
+
+export function verifyFflateBitReversal({ items }, builds, evidence = copiedJsPdf.sources.fflateBitReversal) {
+    const { originEvidence, sourcePath, sourceSha256, sourceRegionSha256, sourceLines: [first, last] } = evidence;
+    const revision = items?.[0];
+    assert(items?.length === 1 && revision.post_id === originEvidence.postId &&
+        revision.revision_number === originEvidence.revisionNumber && revision.revision_guid === originEvidence.revisionGuid &&
+        revision.creation_date === originEvidence.creationDate, 'Unexpected Stack Overflow bit-reversal answer revision.');
+    assert(revision.user?.user_id === originEvidence.authorId && revision.user.display_name === originEvidence.author,
+        'Unexpected Stack Overflow bit-reversal author.');
+    assert.equal(revision.content_license, originEvidence.contentLicense, 'Unexpected Stack Overflow bit-reversal license.');
+    assert.equal(sha256(revision.body), originEvidence.bodySha256, 'Stack Overflow bit-reversal revision body SHA-256 differs.');
+
+    // The second code block is the revision's unboxed implementation.
+    const code = [...revision.body.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/gu)][1]?.[1];
+    assert(code, 'Expected the unboxed bit-reversal example.');
+    function shifts(text, mask) {
+        const operations = Array.from(text.matchAll(/(0x[\da-f]+)\)\s*(&lt;&lt;|&gt;&gt;|<<|>>)\s*(\d+)/giu),
+            ([, value, direction, offset]) => {
+                const left = Number(direction === '<<' || direction === '&lt;&lt;');
+                return { offset: Number(offset), left, mask: Number(value) & mask };
+            });
+        assert.equal(operations.length % 2, 0, 'Expected paired bit-reversal shifts.');
+        const stages = [];
+        for (let i = 0; i < operations.length; i += 2) {
+            const [left, right] = operations.slice(i, i + 2).sort((a, b) => b.left - a.left);
+            assert(left.left && !right.left && left.offset === right.offset, 'Expected opposing shifts of equal size.');
+            stages.push({ offset: left.offset, left: left.mask, right: right.mask });
+        }
+        return stages;
+    }
+    const upstream = shifts(code, 0xffff);
+    assert.deepEqual(upstream.map(({ offset }) => offset), [1, 2, 4, 8, 16],
+        'Expected five mask-and-shift pairs in the cited 32-bit implementation.');
+    const expected = upstream.slice(0, 4);
+    return builds.map(({ map, location }) => {
+        const index = map.sources.indexOf(sourcePath);
+        const mapped = map.sourcesContent[index];
+        assert(index >= 0 && typeof mapped === 'string' && sha256(mapped) === sourceSha256,
+            'Mapped fflate bit-reversal source SHA-256 differs.');
+        const region = sourceLines(mapped, [first, last]) + '\n';
+        assert.equal(sha256(region), sourceRegionSha256, 'Mapped fflate bit-reversal region SHA-256 differs.');
+        assert.deepEqual(shifts(region, 0xffff), expected, 'The four 16-bit mask-and-shift stages differ.');
+        assert(/\)\s*>>\s*1\s*;\s*$/u.test(region), 'Expected the final shift for fflate’s 15-bit table.');
+        const spans = countSpans(map.mappings, ([, source, line]) =>
+            source === index && line + 1 >= first && line + 1 <= last ? index : undefined).get(index);
+        assert(spans > 0, 'The mapped fflate bit-reversal region has no generated spans.');
+        return { location, spans };
+    });
 }
 
 async function readPackage(inputs, filename, { name, version, sha512 }, entryPaths) {
@@ -293,6 +343,7 @@ async function run() {
             'jspdf-rebuild': { type: 'string' },
             'svg2pdf-rebuild': { type: 'string' },
             'path-arc-utils': { type: 'string' },
+            'fflate-bit-reversal': { type: 'string' },
             help: { type: 'boolean' }
         }
     });
@@ -320,6 +371,11 @@ async function run() {
         if (values['path-arc-utils']) {
             await verifyPathArcUtils(values['path-arc-utils'], jsPdfBuilds);
         }
+        if (values['fflate-bit-reversal']) {
+            const revision = JSON.parse(await readFile(values['fflate-bit-reversal']));
+            const proof = verifyFflateBitReversal(revision, jsPdfBuilds);
+            console.log('Verified ZER0’s cited bit-reversal revision and the mapped fflate adaptation:', proof);
+        }
         const svg2pdfBuilds = await readSupplier(inputs, 'svg2pdf.tgz', copiedSvg2Pdf, digests);
         await verifySvg2Pdf(inputs, temp, svg2PdfLock, svg2pdfBuilds);
         if (values['jspdf-rebuild']) {
@@ -333,7 +389,9 @@ async function run() {
     }
 }
 
-run().catch(error => {
-    console.error(error.message);
-    process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    run().catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
+    });
+}

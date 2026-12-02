@@ -2,6 +2,7 @@
  * Copyright (C) Highsoft AS
  */
 
+import { addCustomEventPolyfill } from './core-custom-event.mjs';
 import { coreFileProvenance } from './core-provenance.mjs';
 import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
 import { addCoreRuntimeUrls } from './core-runtime-urls.mjs';
@@ -104,6 +105,7 @@ export function coreReleaseEvidence(bom, files, source, replayedEntries) {
         }
     }
     if (source.channel === 'zip') {
+        addCustomEventPolyfill(bom, source.channel, memberDigests);
         recordLegacyIconDifference(components);
         for (const component of components) {
             if (component.purl === 'pkg:npm/jspdf@4.2.1' || component.purl === 'pkg:npm/svg2pdf.js@2.7.0') {
@@ -140,7 +142,7 @@ export function coreReleaseEvidence(bom, files, source, replayedEntries) {
     if (runtimeUrls.length) {
         extra.runtimeUrlEvidence = runtimeUrls;
     }
-    const runtimeRequirements = coreRuntimeRequirements(source.channel, files);
+    const runtimeRequirements = coreRuntimeRequirements(source.channel, files, root.version);
     if (runtimeRequirements.length) {
         extra.runtimeRequirements = runtimeRequirements;
         (root.properties ??= []).push(...runtimeRequirements.map(requirement => ({

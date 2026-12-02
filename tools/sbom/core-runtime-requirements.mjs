@@ -2,7 +2,22 @@
  * Copyright (C) Highsoft AS
  */
 
+import { createRequire } from 'node:module';
+
+const autoload = createRequire(import.meta.url)('./core-autoload-pins.json');
 const exportResolution = 'Uses a preloaded browser global or fetches the script from the configured exporting.libURL.';
+const autoloadRoutes = [
+    { mode: 'relative-esm-import', directory: 'esm/', extension: '.js' },
+    { mode: 'relative-esm-import', directory: 'esm/', extension: '.src.js' },
+    { mode: 'script-tag', directory: '', extension: '.js' },
+    { mode: 'script-tag', directory: '', extension: '.src.js' }
+];
+const autoloadUnresolved = [
+    'Loader.use accepts additional targets.',
+    'Loader.setRoot accepts a user-supplied root and extension.',
+    'External deployment paths and the bytes served there require deployment evidence.',
+    'Imports from the standalone Loader.js depend on the consuming layout and root.'
+];
 
 const loaders = [{
     path: 'Extensions/Exporting/Exporting.js',
@@ -33,11 +48,63 @@ const loaders = [{
     resolution: 'Imports modules for a relative root, or loads scripts and stylesheets from the selected root.'
 }];
 
-export function coreRuntimeRequirements(channel, files) {
+function autoloadProof(digests, prefix) {
+    function checkedMember(path, expected, present = true) {
+        const location = prefix + path;
+        const observed = digests.get(location);
+        if (present && observed === expected) {
+            return { location, sha256: expected, status: 'eligible' };
+        }
+        if (!observed) {
+            return { location, status: 'missing' };
+        }
+        return { location, status: 'unverified', observedSha256: observed, ...(present && { expectedSha256: expected }) };
+    }
+
+    function candidate(path) {
+        const [digest, zipPresent] = autoload.files[path];
+        return checkedMember(path, digest, !prefix || zipPresent);
+    }
+
+    const mapping = checkedMember(autoload.mapping.path, autoload.mapping.sha256);
+    const common = { version: autoload.version, mapping, unresolved: autoloadUnresolved };
+    if (mapping.status !== 'eligible') {
+        return { ...common, status: 'unavailable', reason: 'The packed dependency mapping is missing or differs from the release.' };
+    }
+    const routes = autoloadRoutes.map(({ mode, directory, extension }) => {
+        const path = directory + 'highcharts-autoload' + extension;
+        const caller = checkedMember(path, autoload.callers[path]);
+        return {
+            mode,
+            extension,
+            caller,
+            ...(caller.status === 'eligible' && {
+                candidates: autoload.modules.map(module => candidate(directory + module + extension))
+            })
+        };
+    });
+    return {
+        ...common,
+        status: 'conditional',
+        resolution: 'Candidates apply when the bundled caller and its targets are served in the recorded archive layout.',
+        optionMappings: autoload.mapping.options,
+        factoryTargets: autoload.factoryTargets,
+        routes,
+        stylesheets: {
+            mode: 'script-tag',
+            ...(routes.some(({ mode, caller }) => mode === 'script-tag' && caller.status === 'eligible') && {
+                candidates: autoload.cssTargets.map(candidate)
+            }),
+            relativeEsm: 'skipped'
+        }
+    };
+}
+
+export function coreRuntimeRequirements(channel, files, version) {
     const digests = new Map(files);
     const requirements = [];
+    const prefix = channel === 'zip' ? 'code/' : '';
     for (const { path, modern, legacy, targets, activation, resolution } of loaders) {
-        const prefix = channel === 'zip' ? 'code/' : '';
         const callers = [
             [prefix + 'es-modules/' + path, modern],
             [prefix + 'es5/es-modules/' + path, legacy]
@@ -47,7 +114,11 @@ export function coreRuntimeRequirements(channel, files) {
                 callers: callers.map(([location, sha256]) => ({ location, sha256 })),
                 targets,
                 activation,
-                resolution
+                resolution,
+                ...(path === 'Extensions/Autoload/Loader.js' && version === autoload.version &&
+                    digests.get(prefix + autoload.loader.path) === autoload.loader.sha256 && {
+                    autoload: autoloadProof(digests, prefix)
+                })
             });
         }
     }

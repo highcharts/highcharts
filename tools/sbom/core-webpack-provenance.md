@@ -116,15 +116,39 @@ identify the Highcharts introduction points.
 The `fill` implementation shares terminology and structure with
 the [ECMAScript algorithm](https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.fill)
 and the [historical MDN sample](https://github.com/mdn/content/blob/e27f21b3e9a102810101922e8db6b464db4215c5/files/en-us/web/javascript/reference/global_objects/array/fill/index.md#polyfill).
-Highcharts uses its own conversion and property setup. The
-`CustomEvent` implementation closely resembles the
-[historical MDN sample](https://github.com/mdn/content/blob/2279e5ae6c229c707a014a22aa1ec4635a0f981f/files/en-us/web/api/customevent/customevent/index.md#polyfill)
-with differences in the guard, argument name, event detail, document
-lookup, and prototype assignment. Both introductions omit an upstream
-source reference. A [historical standalone package](https://github.com/d4tocchini/customevent-polyfill/tree/a4d3bc1941713de90f999874d482ab6c2a6cd4a2)
-also shares the implementation body, cites MDN, and declares MIT in its
-manifest. These similarities leave the upstream path into Highcharts and
-its supplier license unverified.
+Highcharts uses its own conversion and property setup.
+
+The `CustomEvent` implementation came through the ES5 compatibility
+documentation. The [Highcharts discussion](https://github.com/highcharts/highcharts/issues/21098#issuecomment-2095935287)
+links the [Stack Overflow answer](https://stackoverflow.com/a/37566606),
+which explicitly credits MDN. The complete functions in the archived
+[May 2016 MDN page](https://web.archive.org/web/20160514124416id_/https://developer.mozilla.org/en-US/docs/Web/API/CustomEvent/CustomEvent),
+that answer, and the [initial Highcharts documentation](https://github.com/highcharts/highcharts/blob/bb8b2066021cfe92bced043a1a13d7100510987f/docs/getting-started/system-requirements.md#L81-L94)
+match after removing whitespace. The resulting 373 bytes have SHA-256
+`2dce07afa26c893a9849bc157a2d9d1a537bafb4b2a63da798bbe032922a4b45`.
+The [subsequent patch](https://github.com/highcharts/highcharts/commit/33acc29252cc687091dbc1dd34c6f14b8b7422b2)
+moves the implementation into the ES5 TypeScript and adds type annotations.
+The shipped adaptation uses a broader guard and explicit `window.document`.
+The [May 2012 page](https://web.archive.org/web/20120525065447id_/https://developer.mozilla.org/en/DOM/Event/CustomEvent)
+describes the constructor without the installer. The
+[August 2013 page](https://web.archive.org/web/20130826033317id_/https://developer.mozilla.org/en-US/docs/Web/API/CustomEvent)
+includes an earlier form of the installer. The exact date when the code
+sample was first added determines its license under [MDN's policy](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Attrib_copyright_license#code_samples).
+That introducing revision remains unresolved.
+
+The complete installer is present in four Core 13.1.1 ZIP members.
+It keeps the guard, default initialization, event creation,
+`initCustomEvent`, prototype setup and installation on `window`.
+Each file component links to the adaptation after its full archive member
+SHA-256 matches. The occurrence properties record half-open UTF-8 byte
+ranges, with zero-based offsets.
+
+| ZIP member | Byte range | Bytes |
+| --- | ---: | ---: |
+| `code/es5/highcharts.js` | 2104–2423 | 319 |
+| `code/es5/highcharts.src.js` | 5936–6497 | 561 |
+| `code/es5/polyfills.js` | 3611–4172 | 561 |
+| `code/es5/es-modules/masters-es5/polyfills.js` | 2884–3445 | 561 |
 
 
 ## Observable ES5 source difference

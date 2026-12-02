@@ -68,14 +68,47 @@
         "product": "core",
         "sourcePath": "../src/libs/rgbcolor.js",
         "sourceSha256": "5b9a67b6d02d13b7902e09122094300856aa7d8a87e32281ba2c28eb570fc7dc",
-        "licenseNotice": "Stoyan Stefanov's notice says ‘Use it if you like it’. Its license identifier is unresolved."
+        "licenses": [{
+          "name": "Stoyan Stefanov RGB color parser reuse notice",
+          "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/"
+        }],
+        "properties": [{
+          "name": "highcharts:copied-source:license-notice",
+          "value": "Stoyan Stefanov permits use of his original RGB color parser in the accompanying article. The 2006 source header says ‘Use it if you like it’, as does the jsPDF adaptation."
+        }],
+        "originReferences": [{
+          "type": "website",
+          "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/",
+          "comment": "Archived author article containing the reuse notice.",
+          "hashes": [{ "alg": "SHA-256", "content": "722cf4975074c6450b551bffcdd7de0428fb55c30127ea38286608ea4bcc0aab" }]
+        }, {
+          "type": "distribution",
+          "url": "https://web.archive.org/web/20060317184537id_/http://www.phpied.com/files/rgbcolor/rgbcolor.js",
+          "comment": "Original parser linked in the article. Its 143 named color entries match the jsPDF adaptation.",
+          "hashes": [{ "alg": "SHA-256", "content": "cf4c9b52f2b4d21f00a95d0f281537f354f891b53f9df6c4439c093a2e631af9" }]
+        }]
       },
       "md5": {
         "name": "md5.js",
         "product": "core",
         "sourcePath": "../src/libs/md5.js",
         "sourceSha256": "07fc3549ab733e2a607056320b3cc7ed08483506baa1caa2f289645081d0ff56",
-        "licenseNotice": "The source notice reports that Joseph Myers specifies no particular license."
+        "licenses": [{
+          "name": "Joseph Myers original MD5 public-domain statement",
+          "url": "https://web.archive.org/web/20210921225400id_/http://josephmyers.com/"
+        }],
+        "licenseNotice": "The jsPDF source credits Owen Leong's modifications and reports that Joseph Myers specifies no particular license. Myers's own public-domain statement covers his original MD5 code. The terms for Leong's modifications remain unresolved.",
+        "originReferences": [{
+          "type": "website",
+          "url": "https://web.archive.org/web/20210921225400id_/http://josephmyers.com/",
+          "comment": "Myers identifies his JavaScript MD5 implementation among his public-domain code contributions.",
+          "hashes": [{ "alg": "SHA-256", "content": "63f3f353fe523d5efb7ee69edb345eccff8ce7cf14b44bf8744bec6889f4113e" }]
+        }, {
+          "type": "distribution",
+          "url": "https://web.archive.org/web/20200924174329id_/http://www.myersdaily.org/joseph/javascript/md5.js",
+          "comment": "Author's original source cited by jsPDF. Ten functions match after formatting and comment normalization.",
+          "hashes": [{ "alg": "SHA-256", "content": "f2d81cd43cb15b053ea84968d49c1df5a4d9894f07fb2dd0299b6dc9e0a82258" }]
+        }]
       },
       "rc4": {
         "name": "rc4.js",
@@ -132,19 +165,46 @@
       },
       "arabicPresentationData": {
         "id": "unicode-arabic-presentation-data",
-        "name": "Unicode Arabic presentation forms data",
+        "name": "TCPDF-derived Arabic presentation forms data",
         "type": "data",
         "product": "core",
         "sourcePath": "../src/modules/arabic.js",
         "sourceSha256": "20c53d28d75973a87129064ba7174e6b2943057d2e768ff8e24fd66dba3756e9",
-        "sourceLines": [24, 101],
-        "licenseNotice": "All 242 mapped forms agree with UnicodeData 8.0.0. The jsPDF source does not identify a data release or applicable data notice.",
-        "originReferences": [{
-          "type": "other",
-          "url": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
-          "comment": "Comparison data. The copied data release is unresolved.",
-          "hashes": [{ "alg": "SHA-256", "content": "38b17e1118206489a7e0ab5d29d7932212d38838df7d3ec025ecb58e8798ec20" }]
-        }]
+        "sourceRegions": [[24, 101], [110, 121], [123, 129], [132, 138], [140, 140]],
+        "licenses": [{
+          "id": "LGPL-3.0-or-later",
+          "url": "https://github.com/tecnickcom/TCPDF/blob/d8e86f7136b8d5040902baadbe1a0e0938ff4024/include/tcpdf_font_data.php#L7-L17"
+        }],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/tecnickcom/TCPDF/blob/d8e86f7136b8d5040902baadbe1a0e0938ff4024/include/tcpdf_font_data.php#L18221-L18327",
+            "comment": "Three copied TCPDF tables from an August 2017 comparison. The same file bytes occur in several historical releases.",
+            "hashes": [{ "alg": "SHA-256", "content": "f638dabefa06b48d221be90448e8dec07303bc4fa333913ebe174eb25780153c" }]
+          },
+          {
+            "type": "website",
+            "url": "https://github.com/parallax/jsPDF/issues/12#issuecomment-328535288",
+            "comment": "The jsPDF Arabic contributor identifies TCPDF as the table source."
+          },
+          {
+            "type": "distribution",
+            "url": "https://github.com/MrRio/jsPDF/files/1289237/jsPDF-CustomFonts-arabic-beta.zip",
+            "comment": "The September 8, 2017 demo preserves the 76 shape rows before jsPDF removes duplicate forms.",
+            "hashes": [{ "alg": "SHA-256", "content": "e89de06ec970d9cbeb069e25520ef2c1c1bdc0700ce0e5563693dd16b9c28233" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/blob/554fd73b187f2c1d8539a9ccc56c1250e247fed2/plugins/arabic.js",
+            "comment": "The first jsPDF Arabic plugin retains the initial conversion of the TCPDF tables."
+          },
+          {
+            "type": "other",
+            "url": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
+            "comment": "Comparison data for the shaping values. Several Unicode releases contain the same values.",
+            "hashes": [{ "alg": "SHA-256", "content": "38b17e1118206489a7e0ab5d29d7932212d38838df7d3ec025ecb58e8798ec20" }]
+          }
+        ]
       },
       "jpegDimensions": {
         "id": "64lines-jpeg-dimensions",
@@ -153,10 +213,23 @@
         "sourcePath": "../src/modules/jpeg_support.js",
         "sourceSha256": "025ade62c151db8c3de1e12770d632ddad190fa1fa0d26005f0353b8fe4d8e5b",
         "sourceLines": [34, 53],
-        "licenseNotice": "The archived 64lines page carries Michael Petrov's copyright. A reuse grant for its C example was not located.",
+        "licenses": [{
+          "name": "64lines source-code reuse notice",
+          "url": "https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height"
+        }],
+        "properties": [{
+          "name": "highcharts:copied-source:license-notice",
+          "value": "Michael Petrov's article footer describes its example source code as freeware and permits its use in commercial and noncommercial projects."
+        }],
         "originReferences": [{
           "type": "website",
-          "url": "https://web.archive.org/web/20131016210645id_/http://www.64lines.com/jpeg-width-height"
+          "url": "https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height",
+          "comment": "Michael Petrov's C++ example and reuse notice in the 2010-04-06T06:46:57Z capture. SHA-256 covers the original archived HTML response.",
+          "hashes": [{ "alg": "SHA-256", "content": "66e9b254575bdfb1c6e7e77ed7a985a470b1bb4666ceb011c06d65d115b10c7c" }]
+        }, {
+          "type": "vcs",
+          "url": "https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js#L31-L34",
+          "comment": "The 2012-06-20 jsPDF commit credits the 64lines example."
         }]
       },
       "pdfkitTrueType": {
@@ -186,8 +259,15 @@
           },
           {
             "type": "vcs",
-            "url": "https://github.com/parallax/jsPDF/commit/fe0abfba74487891fda8ae697ec6ff4a65c76ffd",
-            "comment": "The first jsPDF custom-font import contains the adapted code without identifying its PDFKit revision."
+            "url": "https://raw.githubusercontent.com/sphilee/jsPDF-CustomFonts-support/82a3a9ac4b13c5b18314797d0ddcbbde4ea24938/customfonts.js",
+            "comment": "The contributor's February 2017 file matches the entire September jsPDF import.",
+            "hashes": [{ "alg": "SHA-256", "content": "4a17162fd853e4c61b2d51d6796e9bcdacfc199a6e43ca536a3ab522eb0548a4" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://raw.githubusercontent.com/parallax/jsPDF/fe0abfba74487891fda8ae697ec6ff4a65c76ffd/plugins/customfonts.js",
+            "comment": "The first jsPDF import preserves the contributor's file. Its PDFKit revision remains unresolved.",
+            "hashes": [{ "alg": "SHA-256", "content": "4a17162fd853e4c61b2d51d6796e9bcdacfc199a6e43ca536a3ab522eb0548a4" }]
           }
         ]
       },
@@ -336,7 +416,7 @@
       },
       "fflateBitReversal": {
         "id": "bit-reversal-snippet",
-        "name": "fflate externally credited bit-reversal snippet",
+        "name": "ZER0 Stack Overflow bit-reversal adaptation",
         "product": "core",
         "owner": {
           "package": "fflate@0.8.1",
@@ -346,14 +426,43 @@
         "sourceSha256": "e59862d5bcb86641632b0d2ba0b9771d401f47363e303ba57ad0734924b5145a",
         "sourceLines": [61, 64],
         "sourceRegionSha256": "16fd92ea1488acb3ff48d9b7b422ca46be5b0aa30756039c099306a7ff8dc24b",
-        "originNotice": "The first 16-bit implementation replaced a UZIP.js-credited 32-bit routine and credits Stack Overflow without identifying a post, revision or author.",
-        "licenseNotice": "The terms for the cited snippet are unresolved because the source post is unidentified.",
+        "licenses": [{ "id": "CC-BY-SA-4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/" }],
+        "originEvidence": {
+          "postId": 60227327,
+          "revisionNumber": 2,
+          "revisionGuid": "1B2B4BA0-2B5E-4B63-A740-E54F73557A11",
+          "creationDate": 1581688984,
+          "authorId": 1262551,
+          "author": "ZER0",
+          "contentLicense": "CC BY-SA 4.0",
+          "bodySha256": "069fea36823c07808cccfb8efef62a834fbd10b696061a4f9dbb47895f378d91"
+        },
+        "properties": [
+          { "name": "highcharts:copied-source:upstream-author", "value": "ZER0" },
+          { "name": "highcharts:copied-source:upstream-revision", "value": "1B2B4BA0-2B5E-4B63-A740-E54F73557A11" }
+        ],
         "sourceReference": {
           "type": "distribution",
           "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.1.tgz",
           "hashes": [{ "alg": "SHA-512", "content": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d" }]
         },
         "originReferences": [
+          {
+            "type": "website",
+            "url": "https://stackoverflow.com/revisions/1b2b4ba0-2b5e-4b63-a740-e54f73557a11/view-source",
+            "comment": "ZER0's revision 2 of answer 60227327 is the revision in effect when fflate adopted and attributed the four-stage adaptation."
+          },
+          {
+            "type": "other",
+            "url": "https://api.stackexchange.com/2.3/revisions/1B2B4BA0-2B5E-4B63-A740-E54F73557A11?site=stackoverflow&filter=withbody",
+            "comment": "SHA-256 covers the UTF-8 HTML body field of the exact answer revision. The API identifies its author and CC BY-SA 4.0 terms.",
+            "hashes": [{ "alg": "SHA-256", "content": "069fea36823c07808cccfb8efef62a834fbd10b696061a4f9dbb47895f378d91" }]
+          },
+          {
+            "type": "website",
+            "url": "https://github.com/101arrowz/fflate/issues/18#issuecomment-750953770",
+            "comment": "The fflate author names the exact Stack Overflow answer and describes adapting the shifts for 15-bit values."
+          },
           {
             "type": "vcs",
             "url": "https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L48-L56"
@@ -417,7 +526,25 @@
       "name": "rgbcolor.ts",
       "sourcePath": "../src/utils/rgbcolor.ts",
       "sourceSha256": "b5fa17b954f820daabae284c36eb50bf23b0b6b9fba9ddb3cd2ea734e1a1400a",
-      "licenseNotice": "The implementation shares the parser comments and color table of Stoyan Stefanov's rgbcolor. The original notice says ‘Use it if you like it’. Its license identifier is unresolved."
+      "licenses": [{
+        "name": "Stoyan Stefanov RGB color parser reuse notice",
+        "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/"
+      }],
+      "properties": [{
+        "name": "highcharts:copied-source:license-notice",
+        "value": "Stoyan Stefanov permits use of his original RGB color parser in the accompanying article. The original source header says ‘Use it if you like it’. The TypeScript adaptation preserves the original named colors and parser structure."
+      }],
+      "originReferences": [{
+        "type": "website",
+        "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/",
+        "comment": "Archived author article containing the reuse notice.",
+        "hashes": [{ "alg": "SHA-256", "content": "722cf4975074c6450b551bffcdd7de0428fb55c30127ea38286608ea4bcc0aab" }]
+      }, {
+        "type": "distribution",
+        "url": "https://web.archive.org/web/20060317184537id_/http://www.phpied.com/files/rgbcolor/rgbcolor.js",
+        "comment": "Original parser linked in the article. All 143 original named color entries match the TypeScript adaptation.",
+        "hashes": [{ "alg": "SHA-256", "content": "cf4c9b52f2b4d21f00a95d0f281537f354f891b53f9df6c4439c093a2e631af9" }]
+      }]
     },
     "nestedSources": [
       {

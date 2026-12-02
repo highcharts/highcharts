@@ -96,6 +96,19 @@ syntax. For general arcs it compares the epsilon, loop condition, inherited
 loop statements and return value. Both published maps must have positive
 spans for both regions.
 
+To verify the exact Stack Overflow answer cited by the fflate author, pass
+the Stack Exchange API response for revision 2. The verifier checks the
+post, revision, author, license and UTF-8 HTML body digest. It compares
+the ordered mask-and-shift pairs against the four-line region in each
+pinned jsPDF supplier map and counts the positive generated spans.
+
+```sh
+curl -fsSL 'https://api.stackexchange.com/2.3/revisions/1B2B4BA0-2B5E-4B63-A740-E54F73557A11?site=stackoverflow&filter=withbody' \
+  -o "$inputs/fflate-bit-reversal-revision.json"
+node tools/sbom/core-zip-replay.mjs --zip "$inputs/core.zip" --inputs "$inputs" \
+  --fflate-bit-reversal "$inputs/fflate-bit-reversal-revision.json"
+```
+
 - For jsPDF, compare seven unminified helper ASTs to the generated definitions
   in `@babel/helpers@7.28.3`. The AST comparison strips syntax offsets and
   normalizes references to the helper names Rollup binds. Replay the normalized
