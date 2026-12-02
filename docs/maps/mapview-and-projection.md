@@ -40,14 +40,15 @@ The [MapView class](https://api.highcharts.com/class-reference/Highcharts.MapVie
 ### Updating the view at runtime
 
 Use [`setView`](https://api.highcharts.com/class-reference/Highcharts.MapView#setView)
-to change the map's center and zoom. For example,
-`chart.mapView.setView([2.35, 48.86], 5)` centers the map on Paris at zoom level 5.
+to change the map's center and zoom. In the
+[Set map view example](https://www.highcharts.com/samples/maps/mapview/setview),
+the **Zoom to Europe** button calls `chart.mapView.setView([10, 52], 3.8)`.
 
 To observe changes made by `setView`, including those from built-in pan and zoom,
 register a listener with `Highcharts.addEvent(chart.mapView, 'afterSetView', handler)`.
 The event fires synchronously after the center and zoom are updated and before
 the optional redraw, even when `redraw` is `false`.
 
-The [map flight example](https://www.highcharts.com/samples/maps/mapview/after-set-view)
-uses `setView` to animate the map and `afterSetView` to stop the flight when
-you pan or zoom. You can also pause and resume from the current view.
+For more control, the [map flight example](https://www.highcharts.com/samples/maps/mapview/after-set-view)
+uses `setView` to animate the map and `afterSetView` to stop the flight when you
+pan or zoom. You can also pause and resume from the current view.
