@@ -12,7 +12,7 @@ import 'highcharts/es-modules/masters/modules/marker-clusters.src.js';
 import 'highcharts/es-modules/masters/modules/coloraxis.src.js';
 
 export default function MarkerClustersChart() {
-    const [loaded, setLoaded] = useState<{
+    const [chartData, setChartData] = useState<{
         topology: Highcharts.TopoJSON;
         data: NonNullable<MapPointSeriesProps['data']>;
     } | null>(null);
@@ -32,7 +32,7 @@ export default function MarkerClustersChart() {
                     Highcharts.TopoJSON,
                     NonNullable<MapPointSeriesProps['data']>
                 ]) => {
-                    if (!cancelled) setLoaded({ topology, data });
+                    if (!cancelled) setChartData({ topology, data });
                 }
             )
             .catch((error) => console.error(error));
@@ -41,13 +41,13 @@ export default function MarkerClustersChart() {
         };
     }, []);
 
-    if (!loaded) return null;
+    if (!chartData) return null;
 
     return (
         <MapsChart
             options={{
                 chart: {
-                    map: loaded.topology
+                    map: chartData.topology
                 },
                 mapNavigation: {
                     enabled: true
@@ -139,7 +139,7 @@ export default function MarkerClustersChart() {
             />
             <MapPointSeries
                 name="Cities"
-                data={loaded.data}
+                data={chartData.data}
                 color="var(--highcharts-color-5)"
                 options={{
                     enableMouseTracking: true,
