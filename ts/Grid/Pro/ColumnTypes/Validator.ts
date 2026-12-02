@@ -22,7 +22,8 @@
  *
  * */
 
-import type { ColumnDataType } from '../../Core/Table/Column';
+import type { Column, ColumnDataType } from '../../Core/Table/Column';
+import type { Condition } from '../../Core/Table/Actions/ColumnFiltering/FilteringTypes';
 import type { EditModeContent } from '../CellEditing/CellEditMode';
 import type Table from '../../Core/Table/Table';
 import type TableCell from '../../Core/Table/Body/TableCell';
@@ -281,13 +282,60 @@ class Validator {
             }
         }
 
+        const { editModeContent } = cell.column.viewport.cellEditing || {};
+
+        if (editModeContent) {
+            Validator.runRules(
+                rules,
+                cell,
+                editModeContent,
+                errors,
+                validationNotifications
+            );
+        }
+
+        return !errors.length;
+    }
+
+    /**
+     * Runs validation rules against a value.
+     *
+     * @param rules
+     * Rule keys or rule definitions to run.
+     *
+     * @param context
+     * The `this` context of the rule callbacks.
+     *
+     * @param content
+     * The content passed to the rule callbacks.
+     *
+     * @param errors
+     * An output array for the notifications of failed rules.
+     *
+     * @param notifications
+     * Localized notifications for rules given by key.
+     *
+     * @returns
+     * Returns true if all rules pass, false otherwise.
+     *
+     * @internal
+     */
+    public static runRules(
+        rules: (RuleKey|RuleDefinition|FilterRuleDefinition)[],
+        context: unknown,
+        content: unknown,
+        errors: string[] = [],
+        notifications?: ValidationNotificationsType
+    ): boolean {
+        let valid = true;
+
         for (const rule of rules) {
-            let ruleDef: RuleDefinition|undefined;
+            let ruleDef: RuleDefinition|FilterRuleDefinition|undefined;
             let err: ValidationNotification|undefined;
 
             if (typeof rule === 'string') {
                 ruleDef = Validator.rulesRegistry[rule];
-                err = validationNotifications?.[rule];
+                err = notifications?.[rule];
             } else {
                 ruleDef = rule;
             }
@@ -296,35 +344,31 @@ class Validator {
                 continue;
             }
 
-            let validateFn: ValidateFunction;
-
-            if (typeof ruleDef.validate === 'string') {
-                const predefinedRules = (
-                    Validator.rulesRegistry[ruleDef.validate]
-                ) as RuleDefinition;
-                validateFn =
-                    predefinedRules?.validate as ValidateFunction;
-            } else {
-                validateFn = ruleDef.validate as ValidateFunction;
-            }
-
-            const { editModeContent } = cell.column.viewport.cellEditing || {};
+            const validateFn = (
+                typeof ruleDef.validate === 'string' ?
+                    Validator.rulesRegistry[ruleDef.validate]?.validate :
+                    ruleDef.validate
+            ) as Function|undefined;
 
             if (
                 typeof validateFn === 'function' &&
-                editModeContent &&
-                !validateFn.call(cell, editModeContent)
+                !validateFn.call(context, content)
             ) {
+                valid = false;
+
+                const notification = 'notification' in ruleDef ?
+                    ruleDef.notification :
+                    void 0;
                 if (typeof err === 'function') {
-                    err = err.call(cell, editModeContent);
-                } else if (typeof ruleDef.notification === 'function') {
-                    err = ruleDef.notification.call(cell, editModeContent);
+                    err = err.call(context as TableCell, content as never);
+                } else if (typeof notification === 'function') {
+                    err = (notification as Function).call(context, content);
                 }
-                errors.push((err || ruleDef.notification) as string);
+                errors.push((err || notification) as string);
             }
         }
 
-        return !errors.length;
+        return valid;
     }
 
     /**
@@ -510,6 +554,54 @@ export interface RuleDefinition {
      * can be customized through `lang.validationNotifications`.
      */
     notification: ValidationNotification;
+}
+
+/**
+ * Content passed to the validation rules of a filter input.
+ */
+export interface FilterValidationContent {
+    /**
+     * Value of the filter input, parsed according to the column data type.
+     */
+    readonly value: DataTableCellType;
+
+    /**
+     * Raw value of the filter input, as typed.
+     */
+    readonly rawValue: string;
+
+    /**
+     * The active filtering operator.
+     */
+    readonly operator: Condition;
+}
+
+/**
+ * Callback function that checks if a filter input is valid.
+ */
+export type FilterValidateFunction = (
+    this: Column,
+    content: FilterValidationContent
+) => boolean;
+
+/**
+ * Built-in rule keys that can be used for filter inputs. The `unique` and
+ * `ignoreCaseUnique` rules compare against an edited cell, so they are not
+ * supported.
+ */
+export type FilterRuleKey = Exclude<RuleKey, 'unique'|'ignoreCaseUnique'>;
+
+/**
+ * Definition of a validation rule for a filter input.
+ */
+export interface FilterRuleDefinition {
+    /**
+     * Validation logic for the rule.
+     *
+     * Use a built-in rule key to reuse one of the predefined validators, or
+     * provide a custom callback function.
+     */
+    validate: FilterRuleKey|FilterValidateFunction;
 }
 
 /**

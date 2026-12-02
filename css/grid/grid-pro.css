@@ -152,7 +152,9 @@
 }
 
 .hcg-table tbody :where(.hcg-cell).hcg-edited-cell-error .hcg-input,
-.hcg-table tbody :where(.hcg-cell).hcg-edited-cell-error .hcg-input:focus-visible {
+.hcg-table tbody :where(.hcg-cell).hcg-edited-cell-error .hcg-input:focus-visible,
+.hcg-column-filter-wrapper .hcg-input[aria-invalid="true"],
+.hcg-column-filter-wrapper .hcg-input[aria-invalid="true"]:focus-visible {
     color: var(--ig-color);
     box-shadow: inset 0 0 0 var(--ig-focus-ring-width) var(--ig-negative-border-color);
     background-color: var(--ig-negative-background);

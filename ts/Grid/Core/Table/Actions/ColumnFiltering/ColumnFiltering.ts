@@ -26,6 +26,7 @@
  * */
 
 import type { Column, ColumnDataType } from '../../Column';
+import type { CellType as DataTableCellType } from '../../../../../Data/DataTable';
 import type { Condition } from './FilteringTypes';
 import type FilterCell from './FilterCell';
 import type {
@@ -223,6 +224,7 @@ class ColumnFiltering {
 
         if (this.filterInput) {
             this.filterInput.value = value ?? '';
+            this.filterInput.removeAttribute('aria-invalid');
         }
 
         const conditions = this.getAllowedConditions();
@@ -276,6 +278,7 @@ class ColumnFiltering {
                 '' + (
                     value ?? ''
                 );
+            this.filterInput.removeAttribute('aria-invalid');
         }
 
         if (this.clearButton) {
@@ -389,8 +392,10 @@ class ColumnFiltering {
         };
 
         if (this.filterInput) {
-            // Input shorter than `filtering.minLength` clears the filter.
-            result.value = this.isInputTooShort() ? '' : this.filterInput.value;
+            // Input that is too short or fails validation clears the filter.
+            result.value = this.isInputAccepted() ?
+                this.filterInput.value :
+                '';
         }
 
         if (
@@ -423,14 +428,7 @@ class ColumnFiltering {
 
 
         if (defined(value) && value !== '' && typeof value !== 'number') {
-            switch (this.column.dataType) {
-                case 'number':
-                    condition.value = Number(value);
-                    break;
-                case 'datetime':
-                    condition.value = new Date(`${value}Z`).getTime();
-                    break;
-            }
+            condition.value = this.parseInputValue(String(value));
         }
 
         if (this.hasSameFilterCondition(columnId, condition)) {
@@ -579,9 +577,9 @@ class ColumnFiltering {
         const delay = column.options.filtering?.debounce ??
             column.viewport.grid.dataProvider?.filterDebounce ?? 0;
 
-        // Input shorter than `filtering.minLength` clears the filter right
+        // Input that is too short or fails validation clears the filter right
         // away, instead of waiting for the delay.
-        if (!delay || this.isInputTooShort()) {
+        if (!delay || !this.isInputAccepted()) {
             this.applyFilterFromForm();
             return;
         }
@@ -594,14 +592,68 @@ class ColumnFiltering {
     }
 
     /**
-     * Checks if the filter input is shorter than `filtering.minLength`.
+     * Checks if the filter input can be filtered by: it is at least
+     * `filtering.minLength` long and passes the `validateInput` event
+     * listeners. Marks the input with `aria-invalid` when validation fails.
      *
      * @returns
-     * `true` if the input is too short to filter by, `false` otherwise.
+     * `true` if the input can be filtered by, `false` otherwise.
      */
-    private isInputTooShort(): boolean {
-        return (this.filterInput?.value.length ?? 0) <
-            (this.column.options.filtering?.minLength ?? 0);
+    private isInputAccepted(): boolean {
+        const input = this.filterInput;
+
+        // A disabled input (`empty` and `notEmpty`) holds no value to check.
+        if (!input || input.disabled) {
+            return true;
+        }
+
+        const rawValue = input.value;
+
+        if (
+            rawValue.length < (this.column.options.filtering?.minLength ?? 0)
+        ) {
+            input.removeAttribute('aria-invalid');
+            return false;
+        }
+
+        const e: ValidateInputEvent = {
+            condition: this.getActiveCondition(),
+            rawValue,
+            valid: true,
+            value: rawValue ? this.parseInputValue(rawValue) : rawValue
+        };
+
+        // Empty input clears the filter, so there is nothing to validate.
+        if (rawValue) {
+            fireEvent(this, 'validateInput', e);
+        }
+
+        if (e.valid) {
+            input.removeAttribute('aria-invalid');
+        } else {
+            input.setAttribute('aria-invalid', 'true');
+        }
+
+        return e.valid;
+    }
+
+    /**
+     * Parses the filter input value according to the column data type.
+     *
+     * @param value
+     * The raw input value.
+     *
+     * @returns
+     * The parsed value.
+     */
+    private parseInputValue(value: string): DataTableCellType {
+        switch (this.column.dataType) {
+            case 'number':
+                return Number(value);
+            case 'datetime':
+                return new Date(`${value}Z`).getTime();
+        }
+        return value;
     }
 
     /**
@@ -859,6 +911,41 @@ class ColumnFiltering {
 
         return allowed.length ? allowed : defaultTypeConditions;
     }
+}
+
+
+/* *
+ *
+ *  Declarations
+ *
+ * */
+
+/**
+ * Event fired by `ColumnFiltering` on `validateInput`, when the filter input
+ * is about to be applied. Listeners set `valid` to `false` to clear the
+ * column filter instead.
+ * @internal
+ */
+export interface ValidateInputEvent {
+    /**
+     * The active filtering condition.
+     */
+    condition: Condition;
+
+    /**
+     * The raw input value.
+     */
+    rawValue: string;
+
+    /**
+     * Whether the input can be filtered by.
+     */
+    valid: boolean;
+
+    /**
+     * The input value, parsed according to the column data type.
+     */
+    value: DataTableCellType;
 }
 
 /* *

@@ -42,6 +42,7 @@ import Column from '../Grid/Core/Table/Column.js';
 import HeaderCell from '../Grid/Core/Table/Header/HeaderCell.js';
 import TableRow from '../Grid/Core/Table/Body/TableRow.js';
 import TableCell from '../Grid/Core/Table/Body/TableCell.js';
+import ColumnFiltering from '../Grid/Core/Table/Actions/ColumnFiltering/ColumnFiltering.js';
 import CellContextMenuBuiltInActions
     from '../Grid/Core/ContextMenu/ContextMenuCompat.js';
 import ContextMenu
@@ -172,7 +173,7 @@ GridEvents.compose(G.Grid, G.Column, G.HeaderCell, G.TableCell);
 CellEditingComposition.compose(G.Table, G.TableCell, G.Column);
 CreditsProComposition.compose(G.Grid);
 ExportingComposition.compose(G.Grid);
-ValidatorComposition.compose(G.Table);
+ValidatorComposition.compose(G.Table, ColumnFiltering);
 CellRenderersComposition.compose(G.Column);
 PaginationComposition.compose(G.Pagination);
 LicenseValidationComposition.compose(G.Grid);
