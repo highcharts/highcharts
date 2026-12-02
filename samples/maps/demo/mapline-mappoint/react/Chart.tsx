@@ -8,7 +8,7 @@ import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 
 export default function MaplineMappointChart() {
-    const [geoData, setGeoData] = useState<{
+    const [chartData, setChartData] = useState<{
         states: ReturnType<typeof Highcharts.geojson>;
         rivers: ReturnType<typeof Highcharts.geojson>;
         cities: ReturnType<typeof Highcharts.geojson>;
@@ -73,7 +73,7 @@ export default function MaplineMappointChart() {
                     }
                 });
 
-                setGeoData({ states, rivers, cities });
+                setChartData({ states, rivers, cities });
             })
             .catch((error) => console.error(error));
         return () => {
@@ -81,7 +81,7 @@ export default function MaplineMappointChart() {
         };
     }, []);
 
-    if (!geoData) return null;
+    if (!chartData) return null;
 
     return (
         <MapsChart
@@ -110,7 +110,7 @@ export default function MaplineMappointChart() {
             />
             <MapSeries
                 name="States and territories"
-                data={geoData.states}
+                data={chartData.states}
                 color="#8b8a"
                 options={{
                     states: {
@@ -137,7 +137,7 @@ export default function MaplineMappointChart() {
             />
             <MapLineSeries
                 name="Rivers"
-                data={geoData.rivers}
+                data={chartData.rivers}
                 color="#2caffe"
                 options={{
                     states: {
@@ -152,7 +152,7 @@ export default function MaplineMappointChart() {
             />
             <MapPointSeries
                 name="Cities"
-                data={geoData.cities}
+                data={chartData.cities}
                 color="black"
                 options={{
                     marker: {

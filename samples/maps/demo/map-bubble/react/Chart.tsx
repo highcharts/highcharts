@@ -10,7 +10,7 @@ import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 
 export default function MapBubbleChart() {
-    const [loaded, setLoaded] = useState<{
+    const [chartData, setChartData] = useState<{
         topology: Highcharts.TopoJSON;
         data: NonNullable<MapBubbleSeriesProps['data']>;
     } | null>(null);
@@ -30,7 +30,7 @@ export default function MapBubbleChart() {
                     Highcharts.TopoJSON,
                     NonNullable<MapBubbleSeriesProps['data']>
                 ]) => {
-                    if (!cancelled) setLoaded({ topology, data });
+                    if (!cancelled) setChartData({ topology, data });
                 }
             )
             .catch((error) => console.error(error));
@@ -39,13 +39,13 @@ export default function MapBubbleChart() {
         };
     }, []);
 
-    if (!loaded) return null;
+    if (!chartData) return null;
 
     return (
         <MapsChart
             options={{
                 chart: {
-                    map: loaded.topology
+                    map: chartData.topology
                 },
                 mapNavigation: {
                     enabled: true,
@@ -90,7 +90,7 @@ export default function MapBubbleChart() {
             />
             <MapBubbleSeries
                 name="Population 2016"
-                data={loaded.data}
+                data={chartData.data}
                 options={{
                     joinBy: ['iso-a3', 'code3'],
                     minSize: 4,

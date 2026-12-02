@@ -24,7 +24,7 @@ import { Accessibility } from '@highcharts/react/modules/Accessibility';
 import 'highcharts/es-modules/masters/modules/drag-panes.src.js';
 
 export default function SmaVolumeByPriceChart() {
-    const [series, setSeries] = useState<{
+    const [chartData, setChartData] = useState<{
         ohlc: NonNullable<CandlestickSeriesProps['data']>;
         volume: NonNullable<ColumnSeriesProps['data']>;
     } | null>(null);
@@ -57,7 +57,7 @@ export default function SmaVolumeByPriceChart() {
                     ]);
                 }
 
-                setSeries({ ohlc, volume });
+                setChartData({ ohlc, volume });
             })
             .catch((error) => console.error(error));
         return () => {
@@ -65,7 +65,7 @@ export default function SmaVolumeByPriceChart() {
         };
     }, []);
 
-    if (!series) return null;
+    if (!chartData) return null;
 
     return (
         <StockChart
@@ -126,7 +126,7 @@ export default function SmaVolumeByPriceChart() {
             <CandlestickSeries
                 name="AAPL"
                 id="aapl"
-                data={series.ohlc}
+                data={chartData.ohlc}
                 options={{
                     zIndex: 2
                 }}
@@ -134,7 +134,7 @@ export default function SmaVolumeByPriceChart() {
             <ColumnSeries
                 name="Volume"
                 id="volume"
-                data={series.volume}
+                data={chartData.volume}
                 options={{
                     yAxis: 1
                 }}

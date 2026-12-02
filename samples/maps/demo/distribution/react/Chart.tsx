@@ -6,7 +6,7 @@ import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 
 export default function DistributionChart() {
-    const [maps, setMaps] = useState<{
+    const [chartData, setChartData] = useState<{
         world: Highcharts.TopoJSON;
         provinces: Highcharts.GeoJSON;
     } | null>(null);
@@ -28,7 +28,7 @@ export default function DistributionChart() {
                     Highcharts.TopoJSON,
                     Highcharts.GeoJSON
                 ]) => {
-                    if (!cancelled) setMaps({ world, provinces });
+                    if (!cancelled) setChartData({ world, provinces });
                 }
             )
             .catch((error) => console.error(error));
@@ -37,14 +37,14 @@ export default function DistributionChart() {
         };
     }, []);
 
-    if (!maps) return null;
+    if (!chartData) return null;
 
     return (
         <MapsChart
             margin={0}
             options={{
                 chart: {
-                    map: maps.provinces
+                    map: chartData.provinces
                 },
                 mapNavigation: {
                     enabled: true,
@@ -79,7 +79,7 @@ export default function DistributionChart() {
                 data={[]}
                 options={{
                     affectsMapView: false,
-                    mapData: maps.world,
+                    mapData: chartData.world,
                     borderColor: 'var(--highcharts-background-color, white)',
                     nullColor: '#6a63',
                     accessibility: {
