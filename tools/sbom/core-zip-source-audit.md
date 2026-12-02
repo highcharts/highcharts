@@ -197,7 +197,9 @@ regions. The complete UMD replays establish which source was built.
   [February 2017 customfonts.js](https://github.com/sphilee/jsPDF-CustomFonts-support/blob/82a3a9ac4b13c5b18314797d0ddcbbde4ea24938/customfonts.js)
   and [September jsPDF import](https://github.com/parallax/jsPDF/blob/fe0abfba74487891fda8ae697ec6ff4a65c76ffd/plugins/customfonts.js)
   are identical (77,136 bytes, SHA-256 `4a17162fd853e4c61b2d51d6796e9bcdacfc199a6e43ca536a3ab522eb0548a4`).
-  An upstream import revision or patch from
+  The [first public TextBuilder commit](https://github.com/sphilee/jsPDF-CustomFonts-support/commit/d80fec9b935630fd3d0e642ef5a0faa2146d7c88)
+  already contains the parser. All fifteen comparison files are identical
+  across PDFKit 0.1.9, 0.2.0, 0.2.2 through 0.2.8, and 0.3.0. An upstream import revision or patch from
   the jsPDF contributor or supplier would determine the adopted PDFKit
   release and any additional inherited code.
 - The TCPDF release originally used remains unresolved. Matching
@@ -255,7 +257,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/modules/cell.js` | Exact Git content | Supplier source |
 | `src/libs/fontFace.js` | Exact Git content | Supplier source |
 | `src/modules/context2d.js` | Exact Git content | Both mapped arc methods adapt the recovered CC BY 3.0 PathArcUtils attachment |
-| `fflate@0.8.1/esm/browser.js` | Exact lock-pinned npm content | Two mapped UZIP.js-derived Huffman tree regions and the separately credited bit-reversal region with unresolved origin and terms |
+| `fflate@0.8.1/esm/browser.js` | Exact lock-pinned npm content | Two mapped UZIP.js-derived Huffman tree regions and ZER0’s CC BY-SA 4.0 bit-reversal adaptation |
 | `src/modules/filters.js` | Exact Git content | Supplier source |
 | `src/modules/fileloading.js` | UMD preprocessor branches differ | Supplier source |
 | `src/modules/html.js` | UMD preprocessor branches differ | Observed optional html2canvas and DOMPurify routes |

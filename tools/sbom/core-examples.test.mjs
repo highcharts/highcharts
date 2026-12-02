@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { pinnedExampleReferences } from './core-example-urls.mjs';
 import { addCoreDocumentGraph, analyzePublishedCoreExamples, publishedCoreExampleMember } from './core-examples.mjs';
 
 function sha256(bytes) {
@@ -295,4 +296,95 @@ test('records external package versions selected by exact example URLs without a
     }
     assert(!graph.has('highcharts:example:' + unverified.path));
     assert(graph.get('product').every(ref => ref.startsWith('highcharts:example:')));
+});
+
+test('records finite ZIP example URLs only for matching callers, leaving runtime overrides and templates visible', () => {
+    const meteogram = 'examples/combo-meteogram/index.html';
+    const meteogramDigest = '347cc10bc3a891b639d9f1fb22f0f09e5cd69ac6f329e51216fe5073156cb7a9';
+    const violin = 'examples/violin-plot/index.html';
+    const violinDigest = '7fc2045eebe3fd9b811835786e8e32eebd2385c240b18fe2473911d7c14f7573';
+    const locales = 'examples/i18n/index.html';
+    const localesDigest = '54e614c834c4d9621ace99f628cc7a68e32f8c0dc9c53ccc76959c40748c86af';
+    const treemap = 'examples/treemap-large-dataset/index.html';
+    const treemapDigest = '3eaf35134e474db15eee2eccfa9bb8dd7c2088f2f76b2ac7dd08661c78c2b464';
+    function dynamic(source, kind, expression) {
+        return {
+            source,
+            kind,
+            expression,
+            status: 'dynamic',
+            scope: 'optional-runtime',
+            script: 1
+        };
+    }
+    const ajax = dynamic(meteogram, 'ajax', 'url');
+    const icon = dynamic(meteogram, 'chart-image',
+        '\'https://cdn.jsdelivr.net/gh/nrkno/yr-weather-symbols\' +\n' +
+        '                            `@8.0.1/dist/svg/${icon}.svg`');
+    const references = [ajax, icon];
+    assert.equal(pinnedExampleReferences(meteogram, '0'.repeat(64), references), references);
+    assert.equal(pinnedExampleReferences('examples/fake/index.html', meteogramDigest, references), references);
+    const changedExpression = { ...ajax, expression: 'otherUrl' };
+    assert.deepEqual(pinnedExampleReferences(meteogram, meteogramDigest, [changedExpression]), [changedExpression]);
+    const changedScript = { ...ajax, script: 2 };
+    assert.deepEqual(pinnedExampleReferences(meteogram, meteogramDigest, [changedScript]), [changedScript]);
+
+    const [defaultRoute, override, image] = pinnedExampleReferences(meteogram, meteogramDigest, references);
+    assert.equal(defaultRoute.status, 'external');
+    assert.equal(defaultRoute.resolution, 'default');
+    assert.equal(defaultRoute.url, 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=51.50853&lon=-0.12574&altitude=25');
+    assert.match(defaultRoute.activation, /location\.hash is empty/u);
+    assert.equal(override.status, 'dynamic');
+    assert.match(override.activation, /overrides/u);
+    assert.equal(image.status, 'dynamic');
+    assert.equal(image.urlTemplate, 'https://cdn.jsdelivr.net/gh/nrkno/yr-weather-symbols@8.0.1/dist/svg/{icon}.svg');
+    assert(!image.url);
+
+    const [violinRoute, ...surplus] = pinnedExampleReferences(violin, violinDigest, [dynamic(violin, 'fetch', 'dataURL')]);
+    assert.deepEqual(surplus, []);
+    assert.equal(violinRoute.resolution, 'inline-constant');
+    assert.match(violinRoute.url, /highcharts@ef9afb0d0\/samples\/data\/olympic-female-heights-2024\.csv$/u);
+    const treemapRoutes = pinnedExampleReferences(treemap, treemapDigest, [dynamic(treemap, 'fetch', 'url')]);
+    assert.deepEqual(treemapRoutes.map(({ url }) => /@([a-z0-9]+)\//u.exec(url)[1]), ['67dd99e', '9f63bc5']);
+    const localeRoutes = pinnedExampleReferences(locales, localesDigest, [dynamic(locales, 'fetch', 'src')]);
+    assert.deepEqual(localeRoutes.filter(({ status }) => status === 'external').map(({ url }) => url),
+        ['zh-CN', 'lang', 'fr-FR', 'nb-NO'].map(locale => 'https://code.highcharts.com/i18n/' + locale + '.json'));
+    assert.equal(localeRoutes.at(-1).status, 'dynamic');
+    const liveData = 'examples/live-data/index.html';
+    const [initialCsv, editedCsv] = pinnedExampleReferences(liveData,
+        'a80f43c247785888f2c42eb17845727a9f6bef7188cbe968fe2c6d1327df39f5',
+        [dynamic(liveData, 'csv-source', 'urlInput.value')]);
+    assert.equal(initialCsv.url, 'https://demo-live-data.highcharts.com/time-data.csv');
+    assert.equal(initialCsv.resolution, 'default');
+    assert.equal(editedCsv.expression, 'urlInput.value');
+    assert.equal(editedCsv.status, 'dynamic');
+    assert(!editedCsv.url);
+    const timeline = 'examples/combo-timeline/index.html';
+    const [photo] = pinnedExampleReferences(timeline, 'fc0aa88b260a0f24aad4e2e788bcb6c0ee5e2720230d562ddbc84c36c989521f', [
+        dynamic(timeline, 'chart-image', '\'https://www.highcharts.com/images/employees2014/\' +\n' +
+            '                            point.image +\n                            \'.jpg\'')
+    ]);
+    assert.equal(photo.status, 'dynamic');
+    assert.equal(photo.urlTemplate, 'https://www.highcharts.com/images/employees2014/{point.image}.jpg');
+    assert(!photo.url);
+
+    const details = { components: [], dependencies: [] };
+    const files = [[meteogram, meteogramDigest]];
+    addCoreDocumentGraph(details, {
+        files,
+        pages: [{
+            path: meteogram,
+            sha256: meteogramDigest,
+            inlineScripts: [],
+            references: [defaultRoute, override, image]
+        }],
+        stylesheets: []
+    });
+    const [page] = details.components;
+    assert.equal(details.components.length, 1);
+    assert.deepEqual(page.externalReferences.map(({ url }) => url), [defaultRoute.url]);
+    assert(page.externalReferences.every(reference => !Object.hasOwn(reference, 'hashes')));
+    assert.deepEqual(page.evidence.occurrences, [{ location: meteogram }]);
+    assert.deepEqual(details.dependencies, [{ ref: 'product', dependsOn: [page['bom-ref']] }]);
+    assert(!page.properties.some(({ value }) => value.includes('\"componentRef\"')));
 });

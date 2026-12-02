@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { parseSync } from '@swc/core';
 // eslint-disable-next-line node/no-unpublished-import
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { pinnedExampleReferences } from './core-example-urls.mjs';
 
 const archiveRoot = new URL('https://example.invalid/archive/');
 const scriptMime = /^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/u;
@@ -338,7 +339,8 @@ function inspectExample(path, html, digests, stylesheets) {
                 ...reference, source: target
             })));
         }
-        return { path, sha256: digests.get(path), inlineScripts, references };
+        const digest = digests.get(path);
+        return { path, sha256: digest, inlineScripts, references: pinnedExampleReferences(path, digest, references) };
     } finally {
         window.close();
     }
