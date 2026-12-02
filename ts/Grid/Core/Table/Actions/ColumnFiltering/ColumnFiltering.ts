@@ -740,7 +740,10 @@ class ColumnFiltering {
      * Focuses the first filter control in tab order for inline filtering.
      */
     public async focusFirstControl(): Promise<void> {
-        await this.valueList?.loading;
+        // Without the operator select, the value list comes first.
+        if (!this.filterSelect) {
+            await this.valueList?.loading;
+        }
         this.getFocusableControls()[0]?.focus();
     }
 

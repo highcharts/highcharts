@@ -153,9 +153,7 @@ class ValueListFilter implements Button {
             !column.viewport.grid.columnPolicy
                 .isColumnInlineFilteringEnabled(column.id)
         ) {
-            delete this.toggleButton;
-            this.renderList(container);
-            return;
+            return this.renderList(container);
         }
 
         // The list does not fit the filter row, so it opens in a popup.
@@ -189,6 +187,9 @@ class ValueListFilter implements Button {
             className: classNames.items
         }, container);
 
+        this.itemInputs = [];
+        delete this.selectAllInput;
+
         this.loading = this.getUniqueValues().then((values): void => {
             // A newer list replaced this one while the values were loading.
             if (this.itemsElement !== items) {
@@ -198,7 +199,6 @@ class ValueListFilter implements Button {
             this.values = values;
             this.loadSelection();
 
-            this.itemInputs = [];
             this.selectAllInput = this.renderItem(
                 items,
                 this.getLang().selectAll || '',
@@ -214,6 +214,11 @@ class ValueListFilter implements Button {
             }
 
             this.refreshChecked();
+
+            // The popup holding the list was positioned while it was empty.
+            this.filtering.column.viewport.grid.popups.forEach(
+                (popup): void => popup.reflow()
+            );
         });
     }
 
@@ -398,15 +403,15 @@ class ValueListFilter implements Button {
             return optionValues;
         }
 
-        const grid = column.viewport.grid;
-        const sourceColumnId = grid.columnPolicy.getColumnSourceId(column.id);
-        if (!grid.dataProvider || !sourceColumnId) {
+        const { columnPolicy, dataProvider } = column.viewport.grid;
+        const sourceColumnId = columnPolicy.getColumnSourceId(column.id);
+        if (!dataProvider || !sourceColumnId) {
             return [];
         }
 
         // The provider lists the values regardless of the filters, so that
         // excluding a value does not remove it from the list.
-        const data = await grid.dataProvider.getUniqueValues(sourceColumnId);
+        const data = await dataProvider.getUniqueValues(sourceColumnId);
         const values: FilteringRuleItem[] = [];
         let hasBlanks = false;
 
