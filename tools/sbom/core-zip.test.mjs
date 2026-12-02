@@ -5,20 +5,23 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import gulp from 'gulp';
 import zip from 'gulp-zip';
-import { readZip, verifyMappedSource } from './core-zip.mjs';
+import { productDefinitions, readZip, verifyMappedSource } from './core-zip.mjs';
 import { analyzeRelease } from './published.mjs';
 
 const require = createRequire(import.meta.url);
 const vendor = require('./core-zip-vendor.json');
 const fileSaverName = 'FileSaver.js';
 const fileSaverRef = 'highcharts:copied-source:jspdf:FileSaver.js';
+const releaseVersion = '13.1.1';
+const products = ['core', 'stock', 'maps', 'gantt'];
 
 test('records embedded PDF occurrences only for members with matching bytes', async t => {
     const root = await mkdtemp(join(tmpdir(), 'sbom-zip-'));
@@ -27,9 +30,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const vendorDir = join(root, 'code', 'lib');
     await mkdir(vendorDir, { recursive: true });
     const entry = join(root, 'code', 'highcharts.js');
-    async function inventory(version = '13.1.1', product = 'core') {
-        const [entryName, title] = product === 'core' ?
-            ['highcharts.js', 'Highcharts JS'] : ['highstock.js', 'Highcharts Stock'];
+    async function inventory(version = releaseVersion, product = 'core') {
+        const { entry: entryName, banners: [title] } = productDefinitions[product];
         await writeFile(join(root, 'code', entryName), `!/**\n * ${title} v${version} (2026-09-20)\n */`);
         await pipeline(
             gulp.src([`code/${entryName}`, 'code/lib/**'], { cwd: root, base: root }),
@@ -58,7 +60,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const archive = await readFile(join(root, 'core.zip'));
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
-    assert.equal(verified.version, '13.1.1');
+    assert.equal(verified.version, releaseVersion);
     const fileSaver = verified.components.find(component => component['bom-ref'] === fileSaverRef);
     assert.equal(fileSaver.name, fileSaverName);
     assert.equal(fileSaver.type, 'library');
@@ -98,43 +100,85 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const output = join(root, 'reports');
     const downloads = join(root, 'downloads');
     await Promise.all([mkdir(output), mkdir(downloads)]);
-    t.mock.method(globalThis, 'fetch', async () => new Response(archive));
-    const record = { artifacts: [] };
+    const archives = new Map();
+    const files = [];
+    for (const product of products) {
+        const definition = productDefinitions[product];
+        const result = product === 'core' ? verified : await inventory(releaseVersion, product);
+        const zipName = product === 'core' ? 'Highcharts' : definition.name.replaceAll(' ', '-');
+        const bytes = product === 'core' ? archive : await readFile(join(root, 'core.zip'));
+        archives.set(`/zips/${zipName}-${releaseVersion}.zip`, bytes);
+        files.push([definition.entry, result.entrySha256]);
+        assert.deepEqual(result.components, verified.components);
+        assert.deepEqual(result.dependencies, verified.dependencies);
+
+        for (const version of ['13.1.0', `${releaseVersion}-modified`]) {
+            const otherVersion = await inventory(version, product);
+            assert.equal(otherVersion.version, version);
+            assert(!otherVersion.components.some(component => component['bom-ref'] === fileSaverRef));
+            assert.deepEqual(locations(otherVersion, 'fflate'), locations(verified, 'fflate'));
+        }
+    }
+    t.mock.method(globalThis, 'fetch', async url => new Response(archives.get(new URL(url).pathname)));
+    const records = Object.fromEntries(products.map(product => [product, { artifacts: [] }]));
     const npm = {
         manifest: { name: 'highcharts', version: verified.version },
         version: verified.version,
-        files: [['highcharts.js', verified.entrySha256]],
+        files,
         sha256: 'a'.repeat(64)
     };
-    await analyzeRelease(['core'], { npm }, downloads, output, { core: record });
-    assert(!Object.hasOwn(record, 'error'));
-    assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
-    const [npmBom, zipBom] = await Promise.all(record.artifacts.map(async artifact =>
-        JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'))));
+    await analyzeRelease(products, { npm }, downloads, output, records);
+    const [npmArtifact] = records.core.artifacts;
+    const npmBom = JSON.parse(await readFile(join(output, npmArtifact.sbom), 'utf8'));
     assert(!npmBom.components.some(component => component['bom-ref'] === fileSaverRef));
     assert(!npmBom.dependencies.some(node => node.ref === fileSaverRef || node.dependsOn.includes(fileSaverRef)));
-    assert.deepEqual(locations(zipBom, fileSaverName), locations(verified, fileSaverName));
-
-    const otherVersion = await inventory('13.1.1-modified');
-    assert.equal(otherVersion.version, '13.1.1-modified');
-    assert(!otherVersion.components.some(component => component['bom-ref'] === fileSaverRef));
-    assert.deepEqual(locations(otherVersion, 'fflate'), locations(verified, 'fflate'));
-    const stock = await inventory('13.1.1', 'stock');
-    assert(!stock.components.some(component => component['bom-ref'] === fileSaverRef));
-    assert.deepEqual(locations(stock, 'fflate'), locations(verified, 'fflate'));
+    for (const record of Object.values(records)) {
+        assert(!Object.hasOwn(record, 'error'));
+        assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
+        assert.equal(record.artifacts[0], npmArtifact);
+        const zipBom = JSON.parse(await readFile(join(output, record.artifacts[1].sbom), 'utf8'));
+        assert.deepEqual(locations(zipBom, fileSaverName), locations(verified, fileSaverName));
+    }
 
     const jsPdfMembers = ['jspdf.js', 'jspdf.src.js'];
     for (const [changed, retained] of [jsPdfMembers, [...jsPdfMembers].reverse()]) {
         const changedPath = join(vendorDir, changed);
         const original = await readFile(changedPath);
         await writeFile(changedPath, 'changed vendor bytes');
-        const partial = await inventory();
-        assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
-        assert.deepEqual(locations(partial, 'fflate'), ['code/lib/' + retained]);
-        assert.deepEqual(locations(partial, 'tslib'), locations(verified, 'tslib'));
-        assert(partial.notes.some(note => note.includes(`code/lib/${changed} SHA-256 differs`) &&
-            /Expected [a-f0-9]{64}, observed [a-f0-9]{64}/u.test(note)));
+        for (const product of products) {
+            const partial = await inventory(releaseVersion, product);
+            assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
+            assert.deepEqual(locations(partial, 'fflate'), ['code/lib/' + retained]);
+            assert.deepEqual(locations(partial, 'tslib'), locations(verified, 'tslib'));
+            assert(partial.notes.some(note => note.includes(`code/lib/${changed} SHA-256 differs`) &&
+                /Expected [a-f0-9]{64}, observed [a-f0-9]{64}/u.test(note)));
+        }
         await writeFile(changedPath, original);
+
+        const location = 'code/lib/' + changed;
+        const { supplierFile } = vendor.copiedFileSaver.files[location];
+        const mapPath = join(dirname(require.resolve('jspdf')), supplierFile + '.map');
+        const mapUrl = pathToFileURL(mapPath).href;
+        const stale = JSON.parse(await readFile(mapPath));
+        stale.mappings = 'A';
+        const staleBytes = Buffer.from(JSON.stringify(stale));
+        const originalReadFile = readFile;
+        const mockedReadFile = t.mock.method(require('node:fs/promises'), 'readFile', (path, ...args) => (
+            String(path) === mapUrl || path === mapPath ? Promise.resolve(staleBytes) : originalReadFile(path, ...args)
+        ));
+        syncBuiltinESMExports();
+        try {
+            for (const product of products) {
+                const partial = await inventory(releaseVersion, product);
+                assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
+                assert.deepEqual(locations(partial, 'fflate'), locations(verified, 'fflate'));
+                assert(partial.notes.some(note => note.includes(`FileSaver.js attribution unavailable for ${location}`) &&
+                    note.includes('Supplier map SHA-256 differs')));
+            }
+        } finally {
+            mockedReadFile.mock.restore();
+            syncBuiltinESMExports();
+        }
     }
 });
 

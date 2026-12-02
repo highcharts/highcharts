@@ -136,8 +136,9 @@ and its [release lock](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd9
 and [svg2pdf.js 2.7.0](https://registry.npmjs.org/svg2pdf.js/2.7.0)
 and its [release lock](https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de05db4e92d2afc264e51b1d6a16/package-lock.json).
 
-For the Core 13.1.1 ZIP, the reader checks each jsPDF file against its own
-supplier map from the locked jsPDF installation. It records a FileSaver.js
+For the Core, Stock, Maps and Gantt 13.1.1 ZIPs, the reader checks each
+archive's jsPDF files against their respective supplier maps from the
+locked jsPDF installation. It records a FileSaver.js
 occurrence only when the shipped file and map match their pinned hashes and
 the map ties generated code to the
 [copied FileSaver.js source](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/FileSaver.js).

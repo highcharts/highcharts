@@ -232,7 +232,7 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
         entrySha256: digests.get(mainEntry),
         ...inventoryVendors(digests)
     };
-    if (productId === 'core' && version === vendor.copiedFileSaver.releaseVersion) {
+    if (version === vendor.copiedFileSaver.releaseVersion) {
         await addCopiedFileSaver(result, digests);
     }
     if (bundle) {
