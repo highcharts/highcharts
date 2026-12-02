@@ -21,6 +21,10 @@ const sourceEntry = 'grid-lite.src.js';
 const mapEntry = 'grid-lite.js.map';
 const globals = 'es-modules/Grid/Core/Globals.js';
 const utilities = 'es-modules/Core/Utilities.js';
+const layoutEntry = 'modules/layout.js';
+const layoutModule = 'es-modules/Dashboards/Layout/Layout.js';
+const mathModule = 'es-modules/Data/Modifiers/MathModifier.js';
+const externalLiteral = 'external-layout-fixture'.repeat(12);
 const products = {
     'grid-lite': { title: 'Highcharts Grid', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
     'grid-pro': { title: 'Highcharts Grid Pro', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
@@ -35,6 +39,13 @@ const products = {
 
 function sha256(value) {
     return createHash('sha256').update(value).digest('hex');
+}
+
+function staleMappings(mapText) {
+    const map = JSON.parse(mapText);
+    // Preserve the embedded source and change only the generated mapping.
+    map.mappings = map.mappings.slice(0, map.mappings.lastIndexOf(','));
+    return JSON.stringify(map);
 }
 
 async function fixture(t, version, { product = 'grid-lite', changeNpm = () => {} } = {}) {
@@ -100,6 +111,43 @@ globalThis.gridEmbed = '<script src="false-example.js"></script>';
         return analyzeGridDashboards({ name, version, npm, zipPath: await writeZip(changes) });
     }
     return { root, npm, analyze, writeZip };
+}
+
+async function dashboardsModulesFixture(t, changeNpm = () => {}) {
+    const sources = {
+        'modules/layout': `
+;// ./code/dashboards/${products.dashboards.modulePath}
+globalThis.boardFixture = globalThis.boardFixture + 1;
+// EXTERNAL MODULE: external {"commonjs":["fixture-external"]}
+globalThis.externalFixture('${externalLiteral}');
+globalThis.externalFixture('external-end');
+;// ./code/dashboards/${layoutModule}
+globalThis.layoutFixture = globalThis.layoutFixture + 1;
+/******/`,
+        'modules/math-modifier': `
+;// ./code/dashboards/${mathModule}
+globalThis.mathFixture = globalThis.mathFixture + 1;
+/******/`
+    };
+    const files = new Map([
+        [layoutModule, 'export const layoutFixture = 1;'],
+        [mathModule, 'export const mathFixture = 1;']
+    ]);
+    for (const [stem, source] of Object.entries(sources)) {
+        const compiled = await scriptsMinify(source);
+        files.set(stem + '.src.js', source);
+        files.set(stem + '.js', compiled.code);
+        files.set(stem + '.js.map', compiled.map);
+    }
+    changeNpm(files);
+    return fixture(t, products.dashboards.unpinned, {
+        product: 'dashboards',
+        changeNpm(contents) {
+            for (const [path, bytes] of files) {
+                contents.set(path, bytes);
+            }
+        }
+    });
 }
 
 test('attributes matched Grid source and records shipped example scripts', async t => {
@@ -182,12 +230,8 @@ for (const [product, { group, pinned, unpinned, modulePath }] of Object.entries(
     for (const [scenario, changeNpm, npmError, zipError] of [
         ['changed entry', (contents, entryPath) => contents.set(entryPath, contents.get(entryPath) + 'void 0;'),
             /entry differs from SWC replay/u, /matching npm inputs have no verified replay/u],
-        ['stale mappings', (contents, entryPath, mapPath) => {
-            const map = JSON.parse(contents.get(mapPath));
-            // Preserve the embedded source and change only the generated mapping.
-            map.mappings = map.mappings.slice(0, map.mappings.lastIndexOf(','));
-            contents.set(mapPath, JSON.stringify(map));
-        }, /source map differs from SWC replay/u, /matching npm inputs have no verified replay/u],
+        ['stale mappings', (contents, entryPath, mapPath) => contents.set(mapPath, staleMappings(contents.get(mapPath))),
+            /source map differs from SWC replay/u, /matching npm inputs have no verified replay/u],
         ['missing map', (contents, entryPath, mapPath) => contents.delete(mapPath),
             /missing .*\.js\.map/iu, /missing .*\.js\.map/iu]
     ]) {
@@ -237,39 +281,91 @@ for (const [product, { group, pinned, unpinned, modulePath }] of Object.entries(
     }
 }
 
-test('keeps Dashboards module entries in the inventory without crediting their minified bytes', async t => {
-    const modulePath = 'es-modules/Dashboards/Layout/Layout.js';
-    const moduleSource = `
-;// ./code/dashboards/${modulePath}
-globalThis.layoutFixture = globalThis.layoutFixture + 1;
-/******/`;
-    const compiled = await scriptsMinify(moduleSource);
-    const siblingEntries = ['modules/layout', 'modules/math-modifier'];
-    const { analyze } = await fixture(t, products.dashboards.unpinned, {
-        product: 'dashboards',
-        changeNpm(contents) {
-            contents.set(modulePath, 'export const layoutFixture = 1;');
-            for (const sibling of siblingEntries) {
-                contents.set(sibling + '.src.js', moduleSource);
-                contents.set(sibling + '.js', compiled.code);
-                contents.set(sibling + '.js.map', compiled.map);
+test('writes independent Dashboards layout evidence and merges module occurrences in both reports', async t => {
+    const { root, npm, writeZip } = await dashboardsModulesFixture(t);
+    const output = join(root, 'reports');
+    const zipBytes = await readFile(await writeZip());
+    await mkdir(output);
+    t.mock.method(globalThis, 'fetch', async () => new Response(zipBytes));
+    const record = { artifacts: [] };
+    await analyzeRelease(['dashboards'], { npm }, root, output, { dashboards: record });
+
+    assert(!Object.hasOwn(record, 'error'));
+    assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
+    const digests = new Map(npm.files);
+    const sharedModule = products.dashboards.modulePath;
+    for (const artifact of record.artifacts) {
+        const prefix = artifact.channel === 'zip' ? 'code/' : '';
+        const { bundleEvidence, additionalBundleEvidence } = artifact;
+        assert.equal(artifact.coverage, 'partial');
+        assert.equal(bundleEvidence.entrySha256, digests.get('dashboards.js'));
+        assert.deepEqual(Object.keys(additionalBundleEvidence), [layoutEntry]);
+        const layout = additionalBundleEvidence[layoutEntry];
+        assert.equal(layout.entrySha256, digests.get(layoutEntry));
+        assert.equal(layout.mapSha256, digests.get(layoutEntry + '.map'));
+        assert.equal(layout.sourceSha256, digests.get('modules/layout.src.js'));
+        assert(layout.attributedBytes > 0);
+        assert(npm.entryText.get(layoutEntry).includes(externalLiteral));
+        assert(layout.unattributedBytes >= Buffer.byteLength(externalLiteral));
+        assert.equal(layout.attributedBytes + layout.unattributedBytes, layout.bundleBytes);
+        assert.deepEqual(layout.modules.map(module => [module.path, module.packedSha256]),
+            [sharedModule, layoutModule].map(path => [path, digests.get(path)]));
+
+        const bom = JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'));
+        const refs = bom.components.map(component => component['bom-ref']);
+        const [{ ref, dependsOn }] = bom.dependencies;
+        assert.equal(ref, 'product');
+        assert.equal(new Set(refs).size, refs.length);
+        assert.equal(dependsOn.length, refs.length);
+        assert.deepEqual(new Set(dependsOn), new Set(refs));
+        const shared = bom.components.find(component => component.name === sharedModule);
+        assert.deepEqual(shared.evidence.occurrences,
+            ['dashboards.js', layoutEntry].map(path => ({ location: prefix + path })));
+        const layoutOnly = bom.components.find(component => component.name === layoutModule);
+        assert.deepEqual(layoutOnly.evidence.occurrences, [{ location: prefix + layoutEntry }]);
+        assert(!bom.components.some(component => component.type === 'file' && component.name === mathModule));
+        const math = artifact.bundles.find(bundle => bundle.path === prefix + 'modules/math-modifier.src.js');
+        assert.equal(math.minifiedSourceMap, prefix + 'modules/math-modifier.js.map');
+        assert.deepEqual(math.modules, [prefix + mathModule]);
+    }
+});
+
+for (const [scenario, changeNpm, error] of [
+    ['changed layout entry', files => files.set(layoutEntry, files.get(layoutEntry) + 'void 0;'),
+        /modules\/layout\.js.*entry differs from SWC replay/u],
+    ['stale layout mapping', files => files.set(layoutEntry + '.map', staleMappings(files.get(layoutEntry + '.map'))),
+        /modules\/layout\.js.*source map differs from SWC replay/u]
+]) {
+    test(`preserves main Dashboards attribution with a ${scenario}`, async t => {
+        const { analyze, npm } = await dashboardsModulesFixture(t, changeNpm);
+        const { npmDetails, zip } = await analyze();
+        assert.deepEqual(zip.npmComparison.changedCode, []);
+        assert.match(npmDetails.notes.join('\n'), error);
+        assert.match(zip.notes.join('\n'), /code\/modules\/layout\.js.*matching npm inputs have no verified replay/u);
+        for (const [prefix, details] of [['', npmDetails], ['code/', zip]]) {
+            assert.equal(details.bundleEvidence.entrySha256, new Map(npm.files).get('dashboards.js'));
+            assert(details.bundleEvidence.attributedBytes > 0);
+            assert(!details.additionalBundleEvidence?.[layoutEntry]);
+            for (const component of details.components.filter(item => item.type === 'file')) {
+                assert.deepEqual(component.evidence.occurrences, [{ location: prefix + 'dashboards.js' }]);
             }
         }
     });
-    const { npmDetails, zip } = await analyze();
-    for (const [prefix, details] of [['', npmDetails], ['code/', zip]]) {
-        for (const sibling of siblingEntries) {
-            const bundle = details.bundles.find(item => item.path === prefix + sibling + '.src.js');
-            assert.equal(bundle.minifiedSourceMap, prefix + sibling + '.js.map');
-            assert.deepEqual(bundle.modules, [prefix + modulePath]);
-        }
-        assert(details.bundleEvidence.attributedBytes > 0);
-        assert(!details.bundleEvidence.modules.some(module => module.path === modulePath));
-        for (const component of details.components.filter(item => item.type === 'file')) {
-            assert.deepEqual(component.evidence.occurrences, [{ location: prefix + 'dashboards.js' }]);
-        }
-    }
-});
+}
+
+for (const path of [layoutEntry, layoutEntry + '.map']) {
+    test(`limits changes to ZIP ${path} to that bundle and channel`, async t => {
+        const { analyze } = await dashboardsModulesFixture(t);
+        const zipPath = 'code/' + path;
+        const { npmDetails, zip } = await analyze({ [zipPath]: 'different bytes' });
+        assert.deepEqual(zip.npmComparison.changedCode, [zipPath]);
+        assert.deepEqual(zip.bundleEvidence, npmDetails.bundleEvidence);
+        assert(npmDetails.additionalBundleEvidence[layoutEntry].attributedBytes > 0);
+        assert(!zip.additionalBundleEvidence?.[layoutEntry]);
+        assert(zip.notes.some(note => note.includes('unmatched ' + zipPath)));
+        assert(!zip.components.some(component => component.type === 'file' && component.name === layoutModule));
+    });
+}
 
 test('recognizes older Dashboards release banners and checks any module tag', async () => {
     const name = '@highcharts/dashboards';

@@ -22,7 +22,7 @@ function moduleLines(lines, files, sourceRoot) {
     let current;
 
     for (const [line, text] of lines.entries()) {
-        const marker = text.startsWith(';//');
+        const marker = text.startsWith(';//') || text.startsWith('// EXTERNAL MODULE: ');
         const runtime = text.startsWith('/******/') ||
             text.startsWith('__webpack_exports__ =');
         if (!marker && !runtime) {

@@ -20,6 +20,7 @@ const products = {
         module: 'dashboards/dashboards',
         legacyModuleTagOptional: true,
         entries: ['dashboards', 'modules/layout', 'modules/math-modifier'],
+        additionalReplayEntries: ['modules/layout'],
         sourceRoot: './code/dashboards/',
         digests: { '4.2.3': 'b6478a2f5ce7df63ae9b912c40b518484095e51786374fff12457c1261dc43c8' }
     },
@@ -53,9 +54,17 @@ function bundleSourcePaths(entry) {
     return [entry + '.src.js', entry + '.js.map'];
 }
 
+function replayBundles({ entries: [main], additionalReplayEntries = [] }) {
+    return [main, ...additionalReplayEntries].map(stem => {
+        const entry = stem + '.js';
+        return { entry, inputs: [entry, ...bundleSourcePaths(stem)], isMain: stem === main };
+    });
+}
+
 export function gridDashboardsEntryPaths(name) {
-    const { entries } = products[name];
-    return [entries[0] + '.js', ...entries.flatMap(bundleSourcePaths)];
+    const product = products[name];
+    const [main, ...additional] = replayBundles(product).map(bundle => bundle.entry);
+    return [main, ...product.entries.flatMap(bundleSourcePaths), ...additional];
 }
 
 function verifyEntry({ title, module, legacyModuleTagOptional, entries, digests }, version, npm) {
@@ -179,19 +188,34 @@ function inventoryCode(product, npm, files, prefix) {
     return { components, dependencies, bundles, externalModules };
 }
 
-function recordReplay(details, { components }, summary, location) {
-    details.components.push(...components);
-    details.dependencies = [{ ref: 'product', dependsOn: details.components.map(component => component['bom-ref']) }];
-    details.bundleEvidence = { ...summary, swcVersion: scriptsMinify.swcVersion };
-    details.notes.push(`Verified SWC attribution covers ${location}. Other entries and unattributed bytes remain partial.`);
+function recordReplay(details, { components }, summary, { entry, isMain }, prefix = '') {
+    const byRef = new Map(details.components.map(component => [component['bom-ref'], component]));
+    for (const component of components) {
+        const ref = component['bom-ref'];
+        const existing = byRef.get(ref);
+        if (existing) {
+            existing.evidence.occurrences.push(...component.evidence.occurrences);
+        } else {
+            byRef.set(ref, component);
+        }
+    }
+    details.components = [...byRef.values()];
+    details.dependencies = [{ ref: 'product', dependsOn: [...byRef.keys()] }];
+    const bundleEvidence = { ...summary, swcVersion: scriptsMinify.swcVersion };
+    if (isMain) {
+        details.bundleEvidence = bundleEvidence;
+    } else {
+        (details.additionalBundleEvidence ??= {})[entry] = bundleEvidence;
+    }
+    details.notes.push(`Verified SWC attribution covers ${prefix}${entry}. Other entries and unattributed bytes remain partial.`);
 }
 
-async function addNpmReplay(details, npm, version, { entries: [main], sourceRoot }) {
+async function addNpmReplay(details, npm, version, sourceRoot, replay) {
     const digests = new Map(npm.files);
-    const entry = main + '.js';
+    const { entry, inputs } = replay;
     let evidence;
     try {
-        const [bundle, source, map] = [entry, ...bundleSourcePaths(main)].map(path => {
+        const [bundle, source, map] = inputs.map(path => {
             const input = npm.entryText.get(path);
             assert(input !== undefined && digests.has(path), `Missing ${path}`);
             const bytes = Buffer.from(input);
@@ -207,19 +231,19 @@ async function addNpmReplay(details, npm, version, { entries: [main], sourceRoot
         details.notes.push(`Module attribution unavailable for ${entry}. ${error.message}`);
         return;
     }
-    recordReplay(details, evidence.npm, evidence.summary, entry);
+    recordReplay(details, evidence.npm, evidence.summary, replay);
 }
 
-function addZipReplay(zip, npmDetails, matchingCode, main) {
-    const entry = main + '.js';
+function addZipReplay(zip, npmDetails, matchingCode, replay) {
+    const { entry, inputs, isMain } = replay;
     const location = 'code/' + entry;
-    const missing = [entry, ...bundleSourcePaths(main)].find(path => !matchingCode.has(path));
+    const missing = inputs.find(path => !matchingCode.has(path));
     const unavailable = `Module attribution unavailable for ${location}.`;
     if (missing) {
         zip.notes.push(`${unavailable} Missing or unmatched code/${missing}`);
         return;
     }
-    const { bundleEvidence } = npmDetails;
+    const bundleEvidence = isMain ? npmDetails.bundleEvidence : npmDetails.additionalBundleEvidence?.[entry];
     if (!bundleEvidence) {
         zip.notes.push(`${unavailable} The matching npm inputs have no verified replay.`);
         return;
@@ -235,7 +259,7 @@ function addZipReplay(zip, npmDetails, matchingCode, main) {
     const attributedBytes = modules.reduce((total, module) => total + module.attributedBytes, 0);
     recordReplay(zip, bundleInventory(modules, zip.version, location), {
         ...bundleEvidence, modules, attributedBytes, unattributedBytes: bundleEvidence.bundleBytes - attributedBytes
-    }, location);
+    }, replay, 'code/');
 }
 
 function exampleScripts(zip) {
@@ -283,7 +307,9 @@ export async function analyzeGridDashboardsNpm({ name, version, npm }) {
         ...inventoryCode(product, npm, files, ''),
         notes: [...inventoryNotes]
     };
-    await addNpmReplay(details, npm, version, product);
+    for (const bundle of replayBundles(product)) {
+        await addNpmReplay(details, npm, version, product.sourceRoot, bundle);
+    }
     return details;
 }
 
@@ -319,6 +345,8 @@ export async function analyzeGridDashboards({
             'Example script evidence covers static script elements in shipped HTML. External scripts were not downloaded or inventoried.'
         ]
     };
-    addZipReplay(zip, npmDetails, matchingCode, entry);
+    for (const bundle of replayBundles(product)) {
+        addZipReplay(zip, npmDetails, matchingCode, bundle);
+    }
     return { npmDetails, zip };
 }
