@@ -99,6 +99,65 @@ describe('buildUrl', () => {
         );
     });
 
+    it('nests the groups with another logic than their parent', () => {
+        const city = (value: unknown): AnyRecord => ({
+            operator: '===',
+            columnId: 'city',
+            value
+        });
+        const url = buildUrl(
+            { urlTemplate: TEMPLATE } as AnyRecord,
+            stateWithCondition({
+                operator: 'and',
+                conditions: [{
+                    operator: 'and',
+                    conditions: [city('Oslo'), {
+                        operator: 'or',
+                        conditions: [city('Bergen')]
+                    }]
+                }, {
+                    operator: 'or',
+                    conditions: [{
+                        operator: 'in',
+                        columnId: 'city',
+                        value: ['Oslo']
+                    }, {
+                        operator: 'and',
+                        conditions: [city('Bergen'), city(null)]
+                    }, {
+                        operator: 'or',
+                        conditions: []
+                    }]
+                }]
+            })
+        );
+
+        deepStrictEqual(
+            JSON.parse(new URL(url).searchParams.get('q') || '{}').columns,
+            [
+                { id: 'city', condition: 'equals', value: 'Oslo' },
+                { id: 'city', condition: 'equals', value: 'Bergen' },
+                {
+                    logic: 'or',
+                    columns: [
+                        { id: 'city', condition: 'anyOf', value: ['Oslo'] },
+                        {
+                            logic: 'and',
+                            columns: [
+                                {
+                                    id: 'city',
+                                    condition: 'equals',
+                                    value: 'Bergen'
+                                },
+                                { id: 'city', condition: 'equals', value: null }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        );
+    });
+
     it('omits an empty parameter, and keeps it when asked to', () => {
         const noFilter = {
             offset: 0,

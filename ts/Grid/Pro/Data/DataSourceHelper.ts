@@ -62,7 +62,9 @@ const filterOperatorMap: Record<string, string> = {
 
 /**
  * Recursively extracts filter conditions from the Grid's FilterCondition
- * structure into a flat array of API filter conditions.
+ * structure into an array of API filter conditions. A group with another
+ * logic than its parent becomes a nested entry, so that the array stays flat
+ * when all the conditions are combined with `and`.
  *
  * @param condition
  * The filter condition from the Grid's filtering modifier.
@@ -70,22 +72,34 @@ const filterOperatorMap: Record<string, string> = {
  * @param filterColumns
  * The array to accumulate filter conditions into.
  *
+ * @param logic
+ * The logic combining the conditions of the array.
+ *
  * @returns
  * The accumulated filter conditions array.
  */
 function extractFilterConditions(
     condition: FilterConditionLike | undefined,
-    filterColumns: ApiFilterCondition[] = []
-): ApiFilterCondition[] {
+    filterColumns: ApiFilterItem[] = [],
+    logic = 'and'
+): ApiFilterItem[] {
     if (!condition) {
         return filterColumns;
     }
 
-    if (condition.operator === 'and' || condition.operator === 'or') {
-        if (condition.conditions) {
-            for (const subCondition of condition.conditions) {
-                extractFilterConditions(subCondition, filterColumns);
-            }
+    const { operator } = condition;
+
+    if (operator === 'and' || operator === 'or') {
+        const columns = operator === logic ? filterColumns : [];
+
+        for (const subCondition of condition.conditions || []) {
+            extractFilterConditions(subCondition, columns, operator);
+        }
+
+        if (columns !== filterColumns && columns.length) {
+            filterColumns.push(
+                columns.length > 1 ? { logic: operator, columns } : columns[0]
+            );
         }
     } else if (condition.columnId || condition.condition?.columnId) {
         const conditionToUse = condition.columnId ?
@@ -140,7 +154,7 @@ const defaultTemplateVariables: Record<
     limit: (state: QueryState): string => state.limit.toFixed(),
     format: (): string => 'js',
     filter: (state: QueryState): string => {
-        const filterColumns: ApiFilterCondition[] = [];
+        const filterColumns: ApiFilterItem[] = [];
         type ModifierWithCondition = {
             options?: { condition?: FilterConditionLike }
         };
@@ -390,7 +404,9 @@ export interface DataSourceOptions {
      * - `pageSize` - The current page size.
      * - `offset` - The current offset ((page - 1) * pageSize).
      * - `limit` - Alias to `pageSize`.
-     * - `filter` - The filter conditions.
+     * - `filter` - The filter conditions, as JSON with the `columns` array
+     *   combined with `and`. Conditions combined with `or` are an entry with
+     *   the `logic` and its own `columns` array.
      * - `sortBy` - The sort by conditions.
      * - `sortOrder` - The sort order.
      *
@@ -469,6 +485,19 @@ interface ApiFilterCondition {
     condition: string;
     value: unknown;
 }
+
+/**
+ * A group of filter conditions for the API, combined with its logic.
+ */
+interface ApiFilterGroup {
+    logic: string;
+    columns: ApiFilterItem[];
+}
+
+/**
+ * A filter condition or a group of them for the API.
+ */
+type ApiFilterItem = ApiFilterCondition | ApiFilterGroup;
 
 /**
  * Internal interface for filter condition structure.
