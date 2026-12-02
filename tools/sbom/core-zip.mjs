@@ -8,8 +8,9 @@ import { readFile } from 'node:fs/promises';
 import { decode } from '@jridgewell/sourcemap-codec';
 import scriptsMinify from '../libs/scripts-minify.js';
 import { attributeBundle } from './core-bundle.mjs';
-import { coreCompilerHelperMember, inventoryCoreCompilerHelpers } from './core-compiler-helpers.mjs';
+import { addMinifiedCompilerHelpers, coreCompilerHelperMember, inventoryCoreCompilerHelpers } from './core-compiler-helpers.mjs';
 import { analyzePublishedCoreExamples, publishedCoreExampleMember } from './core-examples.mjs';
+import { addCoreEsmGraph, observeCoreEsm } from './core-esm-graph.mjs';
 import { analyzePublishedCoreBundles, publishedCoreBundleMember } from './core-published-bundles.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
@@ -55,7 +56,7 @@ function versionFrom(member, product, mainEntry) {
     return version;
 }
 
-function inventoryVendors(digests) {
+function inventoryVendors(digests, includePedigree) {
     const locations = new Map();
     const shipped = new Set();
     const notes = [];
@@ -101,6 +102,7 @@ function inventoryVendors(digests) {
                 url: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
                 hashes: [{ alg: 'SHA-512', content: pkg.sha512 }]
             }],
+            ...(includePedigree && pkg.pedigree && { pedigree: pkg.pedigree }),
             evidence: { occurrences }
         });
         if (pkg.dependencies) {
@@ -149,15 +151,17 @@ function spansInSourceLines(generatedLines, index, [first, last]) {
     return spans;
 }
 
-function verifySource({ map, spansBySource, generatedLines }, { sourcePath, sourceSha256, sourceLines }) {
+function verifySource({ map, spansBySource, generatedLines }, { sourcePath, sourceSha256, sourceLines, sourceRegions }) {
     const index = map.sources.indexOf(sourcePath);
     const source = map.sourcesContent[index];
     assert(index >= 0 && index === map.sources.lastIndexOf(sourcePath) && typeof source === 'string' &&
         sha256(source) === sourceSha256, `Supplier map source does not match ${sourcePath}.`);
-    const spans = sourceLines ? spansInSourceLines(generatedLines, index, sourceLines) :
-        (spansBySource.get(index) ?? 0);
-    assert(spans > 0, `Supplier map has no generated spans for ${sourcePath}.`);
-    return spans;
+    const regions = sourceRegions ?? (sourceLines && [sourceLines]);
+    const counts = regions ? regions.map(lines => spansInSourceLines(generatedLines, index, lines)) :
+        [spansBySource.get(index) ?? 0];
+    assert(counts.length && counts.every(count => count > 0),
+        `Supplier map has no generated spans for ${sourcePath} in one or more evidence regions.`);
+    return counts.reduce((total, count) => total + count, 0);
 }
 
 export function verifyMappedSource(mapBytes, evidence) {
@@ -166,11 +170,13 @@ export function verifyMappedSource(mapBytes, evidence) {
 
 function recordCopiedSource(result, { package: packageId, revision, repository }, {
     name, id = name, type = 'library', version, licenses = [], licenseNotice, licenseReferences = [],
-    originReferences = [], sourcePath, sourceSha256, sourceLines, builds, properties = []
+    originReferences = [], sourcePath, sourceSha256, sourceLines, sourceRegions, sourceReferencePath, sourceReference,
+    builds, properties = []
 }) {
     const packageName = packageId.slice(0, packageId.lastIndexOf('@'));
     const ref = `highcharts:copied-source:${packageName}:${id}`;
     const sourceAnchor = sourceLines ? `#L${sourceLines[0]}-L${sourceLines[1]}` : '';
+    const sourceFile = sourceReferencePath ?? sourcePath.slice('../'.length);
     result.components.push({
         type,
         'bom-ref': ref,
@@ -178,9 +184,9 @@ function recordCopiedSource(result, { package: packageId, revision, repository }
         ...(version && { version }),
         ...(licenses.length && { licenses: licenses.map(license => ({ license })) }),
         externalReferences: [
-            {
+            sourceReference ?? {
                 type: 'vcs',
-                url: `${repository}/blob/${revision}/${sourcePath.slice('../'.length)}${sourceAnchor}`,
+                url: `${repository}/blob/${revision}/${sourceFile}${sourceAnchor}`,
                 hashes: [{ alg: 'SHA-256', content: sourceSha256 }]
             },
             ...originReferences,
@@ -189,6 +195,12 @@ function recordCopiedSource(result, { package: packageId, revision, repository }
         ],
         properties: [
             { name: 'highcharts:copied-source:revision', value: revision },
+            ...(sourceReference ? [
+                { name: 'highcharts:copied-source:source-path', value: sourcePath },
+                { name: 'highcharts:copied-source:source-sha256', value: sourceSha256 }
+            ] : []),
+            ...(sourceRegions ?? (sourceLines ? [sourceLines] : [])).map(lines =>
+                ({ name: 'highcharts:copied-source:source-lines', value: lines.join('-') })),
             ...properties,
             ...(licenseNotice ? [
                 { name: 'highcharts:copied-source:license-status', value: 'unresolved' },
@@ -206,20 +218,20 @@ function recordCopiedSource(result, { package: packageId, revision, repository }
     result.dependencies.push({ ref, dependsOn: [] });
 }
 
-async function addCopiedJsPdfSources(result, digests, productId) {
-    const { files, sources } = vendor.copiedJsPdf;
-    const copiedSources = Object.values(sources)
-        .filter(({ product }) => !product || product === productId)
+async function addCopiedSources(result, digests, productId, supplier, resolvePackage, sources) {
+    const { files } = supplier;
+    const copiedSources = sources.filter(({ product }) => !product || product === productId)
         .map(source => ({ ...source, builds: [] }));
     for (const [location, evidence] of Object.entries(files)) {
-        if (digests.get(location) !== vendor.files[location].sha256) {
+        const expectedDigest = vendor.files[location].sha256;
+        if (digests.get(location) !== expectedDigest || (evidence.sha256 && evidence.sha256 !== expectedDigest)) {
             continue;
         }
         let map;
         try {
             // The release ZIP omits supplier maps. Use the pinned local npm
             // install and verify each map against the upstream tarball evidence.
-            const url = new URL(evidence.supplierFile + '.map', import.meta.resolve('jspdf'));
+            const url = new URL(evidence.supplierFile + '.map', import.meta.resolve(resolvePackage));
             map = readSupplierMap(await readFile(url), evidence);
         } catch (error) {
             for (const { name } of copiedSources) {
@@ -229,7 +241,7 @@ async function addCopiedJsPdfSources(result, digests, productId) {
         }
         for (const source of copiedSources) {
             try {
-                const spans = verifySource(map, source);
+                const spans = source.replay ? verifyReplayedSource(map, source, evidence.spans) : verifySource(map, source);
                 source.builds.push({ location, mapSha256: evidence.mapSha256, spans });
             } catch (error) {
                 result.notes.push(`${source.name} attribution unavailable for ${location}. ${error.message}`);
@@ -238,47 +250,30 @@ async function addCopiedJsPdfSources(result, digests, productId) {
     }
     for (const source of copiedSources) {
         if (source.builds.length) {
-            recordCopiedSource(result, vendor.copiedJsPdf, source);
+            const { builds, replay } = source;
+            recordCopiedSource(result, source.owner ?? supplier, {
+                ...source,
+                properties: replay ? [
+                    { name: 'highcharts:copied-source:typescript-version', value: replay.typescriptVersion },
+                    { name: 'highcharts:copied-source:generated-ast-sha256', value: replay.generatedAstSha256 },
+                    ...(builds.some(({ location }) => location === 'code/lib/svg2pdf.js') ? [
+                        { name: 'highcharts:copied-source:terser-version', value: replay.terserVersion },
+                        { name: 'highcharts:copied-source:replay-sha256', value: replay.normalizedSha256 }
+                    ] : [])
+                ] : source.properties
+            });
         }
     }
 }
 
-async function addCopiedSvg2PdfSource(result, digests) {
-    const supplier = vendor.copiedSvg2Pdf;
-    const { files, source, replay } = supplier;
-    const builds = [];
-    for (const [location, evidence] of Object.entries(files)) {
-        if (digests.get(location) !== evidence.sha256 || vendor.files[location].sha256 !== evidence.sha256) {
-            continue;
-        }
-        try {
-            const url = new URL(evidence.supplierFile + '.map', import.meta.resolve('svg2pdf.js'));
-            const { map, spansBySource } = readSupplierMap(await readFile(url), evidence);
-            const index = map.sources.indexOf(source.sourcePath);
-            // These supplier maps omit their TypeScript contents. The pinned
-            // compiler and minifier replays were verified against the exact UMDs.
-            assert(index >= 0 && index === map.sources.lastIndexOf(source.sourcePath) &&
-                map.sourcesContent[index] === null && evidence.spans > 0 && spansBySource.get(index) === evidence.spans,
-                `Supplier map spans do not match the replay evidence for ${source.sourcePath}.`);
-            builds.push({ location, mapSha256: evidence.mapSha256, spans: evidence.spans });
-        } catch (error) {
-            result.notes.push(`${source.name} attribution unavailable for ${location}. ${error.message}`);
-        }
-    }
-    if (builds.length) {
-        recordCopiedSource(result, supplier, {
-            ...source,
-            builds,
-            properties: [
-                { name: 'highcharts:copied-source:typescript-version', value: replay.typescriptVersion },
-                { name: 'highcharts:copied-source:generated-ast-sha256', value: replay.generatedAstSha256 },
-                ...(builds.some(({ location }) => location === 'code/lib/svg2pdf.js') ? [
-                    { name: 'highcharts:copied-source:terser-version', value: replay.terserVersion },
-                    { name: 'highcharts:copied-source:replay-sha256', value: replay.normalizedSha256 }
-                ] : [])
-            ]
-        });
-    }
+function verifyReplayedSource({ map, spansBySource }, { sourcePath }, expectedSpans) {
+    const index = map.sources.indexOf(sourcePath);
+    // These supplier maps omit their TypeScript contents. The pinned
+    // compiler and minifier replays were verified against the exact UMDs.
+    assert(index >= 0 && index === map.sources.lastIndexOf(sourcePath) &&
+        map.sourcesContent[index] === null && expectedSpans > 0 && spansBySource.get(index) === expectedSpans,
+        `Supplier map spans do not match the replay evidence for ${sourcePath}.`);
+    return expectedSpans;
 }
 
 function addGeneratedJsPdfHelpers(result, digests) {
@@ -392,9 +387,11 @@ function addComponents(result, inventory) {
     }
 }
 
-async function addArchiveBundleEvidence(result, archive, entry, npmFiles) {
-    const { summary, zip, npm, webpackRuntime } =
-        await analyzePublishedCoreBundles({ zip: archive, npmFiles, version: result.version });
+async function addArchiveBundleEvidence(result, archive, entry, npmFiles, compilerHelpers) {
+    const { summary, zip, npm, webpackRuntime, minifiedCompilerHelpers } = await analyzePublishedCoreBundles({
+        zip: archive, npmFiles, version: result.version, compilerHelperRanges: compilerHelpers.sourceRanges
+    });
+    addMinifiedCompilerHelpers(compilerHelpers, minifiedCompilerHelpers);
     addComponents(result, zip);
     result.archiveBundleEvidence = summary;
     result.webpackRuntimeEvidence = webpackRuntime;
@@ -429,10 +426,12 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
         inputs.add('code/' + sourceEntry);
         inputs.add('code/' + mapEntry);
     }
+    const esm = replayArchiveBundles ? observeCoreEsm('code/') : undefined;
     const archive = await inspectZip(filePath, {
         include: path => indexFiles || inputs.has(path) || Object.hasOwn(vendor.files, path),
         read: path => inputs.has(path) || (replayArchiveBundles &&
-            (publishedCoreBundleMember(path) || publishedCoreExampleMember(path) || coreCompilerHelperMember(path)))
+            (publishedCoreBundleMember(path) || publishedCoreExampleMember(path) || coreCompilerHelperMember(path))),
+        observer: esm
     });
     const { sha256, files, members, names, directories } = archive;
     assertProductEntries(product, names, directories);
@@ -442,17 +441,23 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
         sha256, version,
         entrySha256: digests.get(mainEntry),
         ...(indexFiles && { files }),
-        ...inventoryVendors(digests)
+        ...inventoryVendors(digests, productId === 'core' && version === vendor.copiedJsPdf.releaseVersion)
     };
     if (version === vendor.copiedJsPdf.releaseVersion) {
-        await addCopiedJsPdfSources(result, digests, productId);
+        const jsPdf = vendor.copiedJsPdf;
+        await addCopiedSources(result, digests, productId, jsPdf, 'jspdf', Object.values(jsPdf.sources));
         if (productId === 'core') {
             addGeneratedJsPdfHelpers(result, digests);
-            await addCopiedSvg2PdfSource(result, digests);
+            const svg2pdf = vendor.copiedSvg2Pdf;
+            await addCopiedSources(result, digests, productId, svg2pdf, 'svg2pdf.js', [
+                { ...svg2pdf.source, replay: svg2pdf.replay },
+                ...svg2pdf.nestedSources
+            ]);
         }
     }
     if (replayArchiveBundles) {
-        await addArchiveBundleEvidence(result, archive, entry, bundle.files);
+        const compilerHelpers = inventoryCoreCompilerHelpers({ version, members });
+        await addArchiveBundleEvidence(result, archive, entry, bundle.files, compilerHelpers);
         if (productId === 'core' && version === vendor.copiedJsPdf.releaseVersion) {
             addSupplierRuntimeRequirements(result, digests);
             result.notes.push('Unresolved PDF supplier source origins are listed in tools/sbom/core-zip-source-audit.md.');
@@ -462,11 +467,11 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
         result.exampleEvidence = examples.summary;
         result.notes.push('Example evidence records executable inline script text and static script and stylesheet references. ' +
             'External resources and dynamically loaded dependencies require separate evidence.');
-        const compilerHelpers = inventoryCoreCompilerHelpers({ version, members });
         addComponents(result, compilerHelpers);
         result.compilerHelperEvidence = compilerHelpers.summary;
-        result.notes.push('Compiler helper evidence covers matching bodies in shipped standalone or unminified ES5 JavaScript. ' +
-            'Minified compiler helper occurrences require separate evidence.');
+        result.notes.push('Compiler helper evidence covers matching bodies in shipped standalone or unminified ES5 JavaScript ' +
+            'and positive source-map ranges in the corresponding verified minified files.');
+        addCoreEsmGraph(result, { files, members: esm.members, version, prefix: 'code/' });
         return result;
     }
     if (bundle) {

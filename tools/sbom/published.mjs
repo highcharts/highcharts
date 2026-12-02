@@ -11,7 +11,9 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
 import { addCoreFonts } from './core-fonts.mjs';
+import { addCoreEsmGraph, observeCoreEsm } from './core-esm-graph.mjs';
 import { additionalCoreNpmPaths, analyzeAdditionalCoreNpmBundles } from './core-npm-bundles.mjs';
 import { coreFileProvenance } from './core-provenance.mjs';
 import { productDefinitions, readZip } from './core-zip.mjs';
@@ -53,14 +55,15 @@ async function download(url, path) {
     }, createWriteStream(path, { flags: 'wx' }));
 }
 
-export async function readPublishedTarball({ file, name, version, integrity, entryPaths }) {
+export async function readPublishedTarball({ file, name, version, integrity, entryPaths, scanCoreEsm = false }) {
     const bytes = await readFile(file);
     assert.equal(integrity, 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
         `npm integrity mismatch: ${name}@${version}`);
-    const contents = await inspectNpmTar(bytes, { entryPaths });
+    const observer = scanCoreEsm ? observeCoreEsm() : undefined;
+    const contents = await inspectNpmTar(bytes, { entryPaths, observer });
     assert.equal(contents.manifest.name, name, 'Packed npm name mismatch');
     assert.equal(contents.manifest.version, version, 'Packed npm version mismatch');
-    return { ...contents, version, sha256: sha256(bytes) };
+    return { ...contents, version, sha256: sha256(bytes), ...(observer && { esmMembers: observer.members }) };
 }
 
 async function readRelease(name, requestedVersion, temp, entryPaths, includeCore) {
@@ -79,8 +82,9 @@ async function readRelease(name, requestedVersion, temp, entryPaths, includeCore
     assert.equal(url.origin, 'https://registry.npmjs.org', 'Unexpected npm tarball origin');
     const file = join(temp, name.split('/').pop() + '.tgz');
     await download(url, file);
-    const paths = includeCore && version === indexedCoreVersion ? [...entryPaths, ...additionalCoreNpmPaths] : entryPaths;
-    const npm = await readPublishedTarball({ file, name, version, integrity: dist.integrity, entryPaths: paths });
+    const scanCoreEsm = includeCore && version === indexedCoreVersion;
+    const paths = scanCoreEsm ? [...entryPaths, ...additionalCoreNpmPaths] : entryPaths;
+    const npm = await readPublishedTarball({ file, name, version, integrity: dist.integrity, entryPaths: paths, scanCoreEsm });
     return { npm, integrity: dist.integrity, url: url.href };
 }
 
@@ -164,7 +168,7 @@ function addCoreReleaseMetadata(component, source, files) {
     }
 }
 
-async function writeArtifact(output, stem, name, artifact, details, source, summarizeFiles = false) {
+async function writeArtifact(output, stem, name, artifact, details, source, summarizeFiles = false, replayedEntries = []) {
     const { components = [], dependencies = [], notes = [], files, ...extra } = details;
     const bom = inventory(name, artifact, components, dependencies);
     if (files) {
@@ -175,12 +179,56 @@ async function writeArtifact(output, stem, name, artifact, details, source, summ
         extra.fileIndex = fileIndex;
         if (summarizeFiles) {
             extra.fileSummary = chartFileSummary(files, components);
-            const { summary, externalReferences } = coreFileProvenance(source.channel, files);
-            extra.fileProvenance = summary;
+            const { summary, externalReferences, verifiedMembers } = coreFileProvenance(source.channel, files);
+            const memberDigests = new Map(files);
+            for (const { entry, entrySha256, sourceSha256, mapSha256 } of replayedEntries) {
+                const member = 'code/' + entry;
+                for (const [path, hash] of [
+                    [member, entrySha256], [member.replace(/\.js$/u, '.src.js'), sourceSha256], [member + '.map', mapSha256]
+                ]) {
+                    if (memberDigests.get(path) === hash && hash) {
+                        verifiedMembers.add(path);
+                    }
+                }
+            }
+            if (source.channel === 'zip') {
+                for (const component of components) {
+                    if (component.purl === 'pkg:npm/jspdf@4.2.1' || component.purl === 'pkg:npm/svg2pdf.js@2.7.0') {
+                        for (const { location } of component.evidence.occurrences) {
+                            verifiedMembers.add(location);
+                        }
+                    }
+                }
+            }
+            extra.fileProvenance = {
+                ...summary,
+                filesWithEvidence: files.filter(([path]) => verifiedMembers.has(path)).length,
+                filesWithoutEvidence: files.map(([path]) => path).filter(path => !verifiedMembers.has(path))
+            };
             if (externalReferences.length) {
                 bom.metadata.component.externalReferences = externalReferences;
             }
-            addCoreReleaseMetadata(bom.metadata.component, source, files);
+            for (const component of components) {
+                const digest = component.properties?.find(property => property.name === 'highcharts:packed-esm:sha256')?.value;
+                if (digest === '3040e55f1bb8b41bd8c0de9fe59cff4b1d18a75ad332127302c1c44c0c595644' ||
+                    digest === '2fce1ff90ce935e30795e36563e32a8d19b1ae4de34ff9e5ce16c839a01bed86') {
+                    (component.externalReferences ??= []).push({
+                        type: 'documentation',
+                        url: 'https://www.benfrederickson.com/better-venn-diagrams/',
+                        comment: 'The shipped Venn module credits Ben Frederickson for its layout algorithm.'
+                    });
+                }
+            }
+            const root = bom.metadata.component;
+            addCoreReleaseMetadata(root, source, files);
+            const runtimeRequirements = coreRuntimeRequirements(source.channel, files);
+            if (runtimeRequirements.length) {
+                extra.runtimeRequirements = runtimeRequirements;
+                (root.properties ??= []).push(...runtimeRequirements.map(requirement => ({
+                    name: 'highcharts:conditional-runtime-requirement',
+                    value: JSON.stringify(requirement)
+                })));
+            }
         }
     }
     const content = JSON.stringify(bom, null, 2) + '\n';
@@ -251,7 +299,7 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
         addCoreFonts(details, details.files);
     }
     record.artifacts.push(await writeArtifact(output, key + '-zip', chart?.name ?? title.replaceAll('-', ' '),
-        { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }, indexFiles));
+        { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }, indexFiles, archiveBundleEvidence?.entries));
     if (bundleEvidence?.summary) {
         record.bundleEvidence = bundleEvidence.summary;
     }
@@ -309,6 +357,10 @@ export async function analyzeRelease(keys, release, temp, output, records) {
         records.core.additionalNpmBundleEvidence = additional.summary;
     }
     const details = combinedNpmDetails(productDefinitions[firstKey], npmEvidence);
+    if (summarizeFiles && release.npm.esmMembers) {
+        const { files, esmMembers: members, version } = release.npm;
+        addCoreEsmGraph(details, { files, members, version });
+    }
     const artifact = await writeNpm(output, packages[firstKey], release, details, summarizeFiles);
     for (const key of keys) {
         records[key].artifacts.unshift(artifact);

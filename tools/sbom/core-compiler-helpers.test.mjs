@@ -3,9 +3,12 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 
-import { coreCompilerHelperMember, inventoryCoreCompilerHelpers } from './core-compiler-helpers.mjs';
+import scriptsMinify from '../libs/scripts-minify.js';
+import { attributeBundle } from './core-bundle.mjs';
+import { addMinifiedCompilerHelpers, coreCompilerHelperMember, inventoryCoreCompilerHelpers } from './core-compiler-helpers.mjs';
 
 const standalone = 'code/es5/es-modules/Series/Example.js';
 const bundle = 'code/es5/modules/example.src.js';
@@ -109,4 +112,51 @@ test('matches the renamed assignment helper through its own binding', () => {
         files: [{ path: bundle, helpers: ['__assign'] }],
         unavailable: [{ path: standalone, reason: 'Unmatched compiler helpers: __assign.' }]
     });
+});
+
+test('maps retained helper fallback bytes without changing the surrounding first-party module', async () => {
+    const path = 'es5/es-modules/Series/Example.js';
+    const source = `;// ./code/${path}
+globalThis.keep('🙂'); ${spreadHelper}
+globalThis.keep(__spreadArray);
+/******/ globalThis.keep('entry');`;
+    const archive = inventoryCoreCompilerHelpers({ version: '13.1.1', members: members([[bundle, source]]) });
+    const { code, map } = await scriptsMinify(source);
+    const artifact = {
+        entry: 'es5/modules/example.js',
+        source,
+        bundle: code,
+        map,
+        files: [[path, createHash('sha256').update(source).digest('hex')]],
+        version: '13.1.1'
+    };
+    const baseline = await attributeBundle(artifact);
+    const evidence = await attributeBundle({ ...artifact, sourceByteRanges: archive.sourceRanges.get(bundle) });
+    assert.deepEqual(evidence.summary, baseline.summary);
+    assert.equal(evidence.sourceByteRanges.length, 1);
+    const [helper] = evidence.sourceByteRanges;
+    assert.equal(helper.name, '__spreadArray');
+    assert(helper.attributedBytes > 0 && helper.attributedBytes < evidence.summary.attributedBytes);
+    assert(helper.rangeCount > 0);
+    const minified = { path: 'code/' + artifact.entry, helpers: evidence.sourceByteRanges };
+    addMinifiedCompilerHelpers(archive, [minified]);
+    assert.deepEqual(archive.summary.minifiedFiles, [minified]);
+    assert.deepEqual(archive.components[0].evidence.occurrences, [{ location: bundle }, { location: minified.path }]);
+    await assert.rejects(attributeBundle({
+        ...artifact, map: map + ' ', sourceByteRanges: archive.sourceRanges.get(bundle)
+    }), /source map differs/u);
+});
+
+test('does not carry a tree-shaken compiler helper into the minified file', async () => {
+    const source = `(function() {
+${spreadHelper}
+})();\nglobalThis.keep('visible');`;
+    const archive = inventoryCoreCompilerHelpers({ version: '13.1.1', members: members([[bundle, source]]) });
+    const { code, map } = await scriptsMinify(source);
+    const evidence = await attributeBundle({
+        entry: 'es5/modules/example.js', source, bundle: code, map, files: [], version: '13.1.1',
+        sourceByteRanges: archive.sourceRanges.get(bundle)
+    });
+    assert(archive.sourceRanges.get(bundle).length > 0);
+    assert(!Object.hasOwn(evidence, 'sourceByteRanges'));
 });

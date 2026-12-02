@@ -36,7 +36,7 @@ function inventory(components) {
  * Replay the published ZIP's chart bundles. npm only inherits evidence for
  * byte-identical bundle inputs and packed module files from the same paths.
  */
-export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
+export async function analyzePublishedCoreBundles({ zip, npmFiles, version, compilerHelperRanges }) {
     const zipFiles = new Map(zip.files.filter(([path]) => path.startsWith(codePrefix))
         .map(([path, digest]) => [path.slice(codePrefix.length), digest]));
     const npmDigests = new Map(npmFiles);
@@ -50,6 +50,7 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
     const unavailable = [];
     const zipRuntime = [];
     const npmRuntime = [];
+    const minifiedCompilerHelpers = [];
 
     for (const entry of candidates) {
         const sourcePath = entry.slice(0, -'.js'.length) + '.src.js';
@@ -58,11 +59,11 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
         const source = get(sourcePath);
         const bundle = get(entry);
         const map = get(mapPath);
-        const sourceRegions = source && version === '13.1.1' ? webpackRuntimeRegions(source.toString('utf8')) : [];
+        const sourceRegions = source && version === '13.1.1' ? webpackRuntimeRegions(source) : [];
         if (sourceRegions.length) {
             const helpers = sourceRegions.map(({ name }) => ({ name }));
             zipRuntime.push({ path: codePrefix + sourcePath, helpers });
-            if (npmDigests.get(sourcePath) === zipFiles.get(sourcePath)) {
+            if (npmDigests.has(sourcePath) && npmDigests.get(sourcePath) === zipFiles.get(sourcePath)) {
                 npmRuntime.push({ path: sourcePath, helpers });
             }
         }
@@ -72,12 +73,18 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
         }
         let evidence;
         try {
-            evidence = await attributeBundle({ entry, source, bundle, map, files: zipFiles, version, sourceRegions });
+            evidence = await attributeBundle({
+                entry, source, bundle, map, files: zipFiles, version, sourceRegions,
+                sourceByteRanges: compilerHelperRanges?.get(codePrefix + sourcePath)
+            });
         } catch (error) {
             unavailable.push({ entry, reason: error.message });
             continue;
         }
         mergeOccurrences(zipComponents, evidence.zip);
+        if (evidence.sourceByteRanges?.length) {
+            minifiedCompilerHelpers.push({ path: codePrefix + entry, helpers: evidence.sourceByteRanges });
+        }
         const runtime = evidence.sourceRegions?.filter(({ attributedBytes }) => attributedBytes > 0);
         if (runtime?.length) {
             zipRuntime.push({ path: codePrefix + entry, helpers: runtime });
@@ -104,6 +111,7 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
         zip: inventory(zipComponents),
         npm: inventory(npmComponents),
         webpackRuntime: { zip: zipRuntime, npm: npmRuntime },
+        minifiedCompilerHelpers,
         summary: {
             swcVersion: scriptsMinify.swcVersion,
             candidates: candidates.length,

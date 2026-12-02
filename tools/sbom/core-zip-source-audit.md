@@ -41,6 +41,75 @@ open below.
   beside the MIT plugin code. The 1,046 source-build and 267 minified mapped
   spans refer to that metrics object. The upstream package revision is
   unresolved.
+- All 242 values under 76 base characters in the
+  [Arabic substitution table](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/arabic.js#L24-L101)
+  agree with the isolated, final, initial and medial decomposition fields
+  in [UnicodeData 8.0.0](https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt).
+  The source does not name a Unicode release or data notice. The component
+  records the table and leaves the release and applicable data license
+  unresolved. Its 4,653 source-build and 1,835 minified spans cover the
+  substitution table. Other ligature and shaping code falls outside it.
+- The 258 names in the jsPDF [PostScript glyph table](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/ttffont.js#L1172-L1174)
+  match Apple's [standard Macintosh glyph order](https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6post.html)
+  and the literal in early PDFKit. The table has no generated spans and
+  its entries `nonmarkingreturn` and `dcroat` are absent from both UMDs.
+
+## Reviewed source adaptations
+
+| Source and region | Upstream comparison | Positive spans, source / minified |
+| --- | --- | ---: |
+| jsPDF `jpeg_support.js` 34–53 | The [64lines C example](https://web.archive.org/web/20131016210645id_/http://www.64lines.com/jpeg-width-height) by Michael Petrov uses the same marker scan, offsets for width and height, and segment-length progression. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js) carries the attribution. The archive preserves the copyright notice. The reuse terms and copied revision are unresolved. | 697 / 312 |
+| jsPDF `ttffont.js` 512–531 and 1467–1526 | `HeadTable.parse` and the `GlyfTable.glyphFor` and `encode` assignment bodies correspond to the MIT-licensed JavaScript in `js/font/tables/head.js` and `js/font/tables/glyf.js` from [PDFKit 0.2.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz) and [0.3.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz). Both integrity-verified comparison packages carry identical bytes for those two files. The adopted release remains unresolved. | 1,755 / 1,078 |
+| `pako@2.1.0/dist/pako.esm.mjs` 1212–1234 | [pako port notice](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/README) names zlib 1.2.8 and distinguishes the Zlib license and JavaScript contributions under MIT. Its [JavaScript checksum](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/adler32.js) adapts the upstream [C code](https://github.com/madler/zlib/blob/50893291621658f355bc5b4d450a8d06a563053d/adler32.c). The mapped witness covers Adler-32. | 437 / 128 |
+| `fflate@0.8.1/esm/browser.js` 428–443 and 457–485 | [fflate](https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L431-L489) credits UZIP.js in the Huffman tree builder. Both the three-index queue merge and the code-length debt adjustment correspond to the historical [Photopea implementation](https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/UZIP.js#L510-L544), whose [MIT notice](https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/LICENSE) is preserved. The adopted revision remains unresolved. | 1,325 / 431 |
+| `svgpath@2.5.0/lib/path_parse.js` 114–173 | The file credits Esprima in the digit scan, decimal and exponent branches. The distinctive leading-zero comment and sequence agree with [historical Esprima](https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/esprima.js#L839-L898), under [BSD-2-Clause](https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/LICENSE.BSD). The adopted release remains unresolved. | 1,330 / 147 |
+| `svgpath@2.5.0/lib/path_parse.js` 185–207 | The file credits Raphaël in command grouping. The repeated moveto, Catmull–Rom and ordinary command branches agree with [historical Raphaël](https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L946-L982), under [MIT](https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L1-L19). The adopted release remains unresolved. | 527 / 63 |
+
+The nested source audit checked the embedded module files, manifests and
+distributed notices in the nine lock-pinned npm packages. The embedded
+`font-family-papandreou` parser differs from integrity-verified
+[`font-family@0.2.0`](https://registry.npmjs.org/font-family/-/font-family-0.2.0.tgz)
+in its whitespace handling for unquoted family names. The report records
+the parent package under CycloneDX pedigree. No separate origin notice was
+identified in the embedded files of `fast-png`, `iobuffer`, `tslib`,
+`cssesc` or `specificity`. The PNG and SVG arc specification references
+describe formats and algorithms implemented in those modules.
+
+## Remaining provenance gaps
+
+- The [`putImage` comment and body](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/addimage.js#L200-L319)
+  declare an image writer port from `pdf.js`. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js)
+  carries the same attribution. The function has 3,258 source-build and 1,645
+  minified spans. An upstream repository, revision and applicable license
+  for this writer are unresolved. Mozilla's contemporaneous [PDF.js
+  announcement](https://andreasgal.com/2011/06/15/pdf-js/) describes its reader
+  and supplies no match for this PDF image stream writer.
+- The [jsPDF auto-print plugin](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/autoprint.js)
+  cites a [PDF.js compatibility commit](https://github.com/Rob--W/pdf.js/commit/c676ecb5a0f54677b9f3340c3ef2cf42225453bb).
+  It writes named or JavaScript actions that the viewer detects. The
+  matching `print({});` literal is a compatibility input. The referenced
+  viewer code reads the action, while jsPDF separately implements writing it.
+- The [MIT jsPDF encryption wrapper](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/pdfsecurity.js)
+  uses separate MD5 and FPDF-derived RC4 source components. The examined
+  [PDFKit encryption implementation](https://github.com/foliojs/pdfkit/blob/v0.11.0/lib/security.js)
+  uses CryptoJS words and its own security handler. The
+  [FPDF extension](https://www.fpdf.org/en/script/script37.php) and
+  jsPDF share standard PDF password padding and permission bits. The review
+  confirmed the FPDF RC4 copy. The wrapper has no further verified copy.
+- [`createSmallArc`](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/context2d.js#L2535-L2566)
+  implements Riškus's published circular-arc formula. The
+  [cited Hans Muller article](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html)
+  discusses the same intermediate values and grants CC BY 3.0 for its
+  ActionScript example. The example source could not be recovered for a
+  direct comparison, so the extent of any software adaptation and any
+  applicable example terms remain unresolved.
+
+The PDF vendors' composition remains partial. A complete claim needs the
+image-writer provenance, the arc example comparison, and a reproducible
+source pairing for the remaining svg2pdf TypeScript paths or equivalent
+supplier evidence for code retained in each wrapper. The original data
+release and adaptations' license gaps stay visible with their matched
+shipped regions.
 
 ## UMD runtime requirements
 
@@ -79,28 +148,28 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/libs/AtobBtoa.js` | Git content with CRLF map normalization | Supplier source |
 | `src/libs/md5.js` | Exact Git content | Joseph Myers and Owen Leong adaptation, license unresolved |
 | `src/libs/rc4.js` | Exact Git content | Adapted FPDF Protection code, named FPDF license |
-| `src/libs/pdfsecurity.js` | Exact Git content | MIT supplier implementation. Exact PDFKit or FPDF copied regions unresolved |
+| `src/libs/pdfsecurity.js` | Exact Git content | MIT supplier encryption wrapper around separately attributed MD5 and FPDF-derived RC4 |
 | `src/libs/pdfname.js` | Exact Git content | Supplier source |
 | `src/jspdf.js` | UMD preprocessor branches differ | Supplier source |
 | `src/modules/acroform.js` | Exact Git content | Supplier source |
-| `src/modules/addimage.js` | Exact Git content | The image writer cites a pdf.js port. Original repository, revision and region unresolved |
+| `src/modules/addimage.js` | Exact Git content | Image writer 201–319 declares a pdf.js port. Original repository, revision and license unresolved |
 | `src/modules/annotations.js` | Exact Git content | Supplier source |
-| `src/modules/arabic.js` | Exact Git content | Arabic forms data. Exact data release and transformation unresolved |
-| `src/modules/autoprint.js` | Exact Git content | Cites a specific PDF.js change. Copied region unresolved |
+| `src/modules/arabic.js` | Exact Git content | Matched Arabic presentation forms data in 24–101. Exact data release and license unresolved |
+| `src/modules/autoprint.js` | Exact Git content | Supplier action writer with PDF.js viewer compatibility requirement |
 | `src/modules/canvas.js` | Exact Git content | Supplier source |
 | `src/modules/cell.js` | Exact Git content | Supplier source |
 | `src/libs/fontFace.js` | Exact Git content | Supplier source |
-| `src/modules/context2d.js` | Exact Git content | References Canvas behavior and published arc approximation. Exact external code origin unresolved |
-| `fflate@0.8.1/esm/browser.js` | Exact lock-pinned npm content | Embedded npm dependency |
+| `src/modules/context2d.js` | Exact Git content | Formula and cited arc example verified. Example code comparison unresolved |
+| `fflate@0.8.1/esm/browser.js` | Exact lock-pinned npm content | Two mapped UZIP.js-derived Huffman tree regions |
 | `src/modules/filters.js` | Exact Git content | Supplier source |
 | `src/modules/fileloading.js` | UMD preprocessor branches differ | Supplier source |
 | `src/modules/html.js` | UMD preprocessor branches differ | Observed optional html2canvas and DOMPurify routes |
 | `src/modules/javascript.js` | Exact Git content | Supplier source |
 | `src/modules/outline.js` | Exact Git content | Supplier source |
-| `src/modules/jpeg_support.js` | Exact Git content | JPEG dimensions algorithm credits 64lines. Exact source and license unresolved |
+| `src/modules/jpeg_support.js` | Exact Git content | Matched adaptation of 64lines JPEG dimensions algorithm. License unresolved |
 | `iobuffer@5.4.0/lib-esm/text.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `iobuffer@5.4.0/lib-esm/IOBuffer.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `pako@2.1.0/dist/pako.esm.mjs` | Exact lock-pinned npm content | Embedded npm dependency |
+| `pako@2.1.0/dist/pako.esm.mjs` | Exact lock-pinned npm content | Declared zlib port with mapped Adler-32 adaptation |
 | `fast-png@6.4.0/lib-esm/helpers/crc.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `fast-png@6.4.0/lib-esm/helpers/unfilter.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `fast-png@6.4.0/lib-esm/helpers/applyUnfilter.js` | Exact lock-pinned npm content | Embedded npm dependency |
@@ -132,7 +201,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/modules/utf8.js` | Exact Git content | Supplier source |
 | `src/modules/vfs.js` | Exact Git content | Supplier source |
 | `src/libs/bidiEngine.js` | Exact Git content | Adapted MIT Bidi engine and exact Unicode 8.0.0 bidi class data, verified |
-| `src/libs/ttffont.js` | Exact Git content | Contains standard PostScript glyph ordering. Exact data source and license unresolved |
+| `src/libs/ttffont.js` | Exact Git content | Mapped early PDFKit TrueType methods. Macintosh glyph vocabulary removed from shipped UMDs |
 
 ### svg2pdf
 
@@ -152,7 +221,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/utils/constants.ts` | Pinned Git path, absent map content | Supplier source |
 | `src/utils/misc.ts` | Pinned Git path, absent map content | Supplier source |
 | `src/utils/parsing.ts` | Pinned Git path, absent map content | Supplier source |
-| `font-family-papandreou@0.2.0-patch1/index.js` | Exact lock-pinned npm content | Embedded npm dependency |
+| `font-family-papandreou@0.2.0-patch1/index.js` | Exact lock-pinned npm content | Fork of font-family 0.2.0, recorded as pedigree |
 | `src/utils/fonts.ts` | Pinned Git path, absent map content | Supplier source |
 | `src/utils/bbox.ts` | Pinned Git path, absent map content | Supplier source |
 | `src/utils/transform.ts` | Pinned Git path, absent map content | Supplier source |
@@ -180,7 +249,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/utils/text.ts` | Pinned Git path, absent map content | Supplier source |
 | `src/textchunk.ts` | Pinned Git path, absent map content | Supplier source |
 | `src/nodes/text.ts` | Pinned Git path, absent map content | Supplier source |
-| `svgpath@2.5.0/lib/path_parse.js` | Exact lock-pinned npm content | Embedded npm dependency |
+| `svgpath@2.5.0/lib/path_parse.js` | Exact lock-pinned npm content | Esprima and Raphaël adaptations in two separate mapped regions |
 | `svgpath@2.5.0/lib/matrix.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `svgpath@2.5.0/lib/transform_parse.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `svgpath@2.5.0/lib/a2c.js` | Exact lock-pinned npm content | Embedded npm dependency |

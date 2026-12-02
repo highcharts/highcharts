@@ -13,6 +13,9 @@ const easingPageSha256 = '221f2ccc15f9c02a7cb72a99e13f0cb162f10be902c7718a9cdcdc
 const easingRevision = '4f5e7edbde7f7200a1baf08e357377896c0d207e';
 const easingSource = `https://github.com/danro/easing-js/blob/${easingRevision}/`;
 const easingAssignmentSha256 = '42cac603ea4bcc86ea5619a515bb30f85ebda802d6682bf0fa019a50b95fb6c8';
+const cssString = String.raw`(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')`;
+const cssUrl = String.raw`\burl\(\s*(?:${cssString}|[^)]*)\s*\)`;
+const cssTokens = new RegExp(String.raw`/\*[\s\S]*?\*/|@import\s*(${cssUrl}|${cssString})|(${cssUrl})|${cssString}`, 'giu');
 
 function sha256(data) {
     return createHash('sha256').update(data).digest('hex');
@@ -30,9 +33,12 @@ function archiveUrl(path) {
     return new URL(path.split('/').map(encodeURIComponent).join('/'), archiveRoot);
 }
 
-function referenceEvidence(reference, base, digests) {
+function referenceEvidence(reference, base, digests, kind) {
     try {
         const url = new URL(reference, base);
+        if (kind === 'css-asset' && url.protocol === 'data:') {
+            return { status: 'embedded-data' };
+        }
         if (url.protocol !== 'http:' && url.protocol !== 'https:') {
             return { status: 'unsupported-scheme' };
         }
@@ -50,32 +56,24 @@ function referenceEvidence(reference, base, digests) {
     }
 }
 
-function stylesheetImports(sheet) {
-    // CSSRule.IMPORT_RULE is 3. Accessing the parsed rule does not load it.
-    return Array.from(sheet?.cssRules ?? []).filter(rule => rule.type === 3).map(rule => rule.href);
-}
-
 function cssUrls(value) {
     return Array.from(value.matchAll(/\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/giu),
         match => match[1] ?? match[2] ?? match[3]).filter(url => !url.startsWith('#'));
 }
 
-function styleUrls(style) {
-    return Array.from(style ?? []).flatMap(property => cssUrls(style.getPropertyValue(property)));
-}
-
-function stylesheetUrls(sheet) {
-    const rules = Array.from(sheet?.cssRules ?? []);
-    return rules.flatMap(rule => (rule.cssRules ? stylesheetUrls(rule) : styleUrls(rule.style)));
-}
-
-function inspectStylesheet(document, bytes) {
-    const style = document.createElement('style');
-    style.textContent = bytes.toString('utf8');
-    document.head.append(style);
-    const evidence = { imports: stylesheetImports(style.sheet), assets: stylesheetUrls(style.sheet) };
-    style.remove();
-    return evidence;
+function inspectStylesheet(text) {
+    const imports = [];
+    const assets = [];
+    // Capture literal dependency tokens even in CSS with modern rules that
+    // the DOM parser does not implement. Skip comments and other strings.
+    for (const [, imported, asset] of text.matchAll(cssTokens)) {
+        if (imported) {
+            imports.push(...(/^["']/u.test(imported) ? [imported.slice(1, -1)] : cssUrls(imported)));
+        } else if (asset) {
+            assets.push(...cssUrls(asset));
+        }
+    }
+    return { imports, assets };
 }
 
 function *scriptNodes(ast) {
@@ -142,6 +140,9 @@ function inspectScript(text, type, record) {
                 const url = argument?.properties?.find(candidate => candidate.key?.value === 'url' ||
                     (candidate.type === 'Identifier' && candidate.value === 'url'));
                 record('ajax', url?.type === 'Identifier' ? url : url?.value ?? argument);
+            } else if (callee.property?.value === 'image' &&
+                (callee.object?.value === 'renderer' || callee.object?.property?.value === 'renderer')) {
+                record('chart-image', argument);
             }
         }
     }
@@ -160,7 +161,7 @@ function inspectExample(path, bytes, digests, members) {
     function recordReference(kind, value, source, base, extra = {}) {
         const reference = value.trim();
         if (reference) {
-            const evidence = referenceEvidence(reference, base, digests);
+            const evidence = referenceEvidence(reference, base, digests, kind);
             references.push({ kind, source, reference, scope: 'optional-runtime', ...evidence, ...extra });
         }
     }
@@ -203,15 +204,16 @@ function inspectExample(path, bytes, digests, members) {
             }
         }
         for (const style of document.querySelectorAll('style')) {
-            for (const imported of stylesheetImports(style.sheet)) {
+            const { imports, assets } = inspectStylesheet(style.textContent);
+            for (const imported of imports) {
                 recordReference('stylesheet-import', imported, path, document.baseURI);
             }
-            for (const asset of stylesheetUrls(style.sheet)) {
+            for (const asset of assets) {
                 recordReference('css-asset', asset, path, document.baseURI);
             }
         }
         for (const element of document.querySelectorAll('[style]')) {
-            for (const asset of styleUrls(element.style)) {
+            for (const asset of inspectStylesheet(element.getAttribute('style')).assets) {
                 recordReference('css-asset', asset, path, document.baseURI);
             }
         }
@@ -221,7 +223,7 @@ function inspectExample(path, bytes, digests, members) {
                 continue;
             }
             visitedStylesheets.add(target);
-            const { imports, assets } = inspectStylesheet(document, members.get(target));
+            const { imports, assets } = inspectStylesheet(members.get(target).toString('utf8'));
             for (const imported of imports) {
                 recordReference('stylesheet-import', imported, target, archiveUrl(target));
             }
@@ -236,22 +238,17 @@ function inspectExample(path, bytes, digests, members) {
 }
 
 function inspectArchiveStylesheets(files, digests, members) {
-    const { window } = new JSDOM('', { virtualConsole: new VirtualConsole() });
-    try {
-        return files.filter(([path]) => path.endsWith('.css')).map(([path, digest]) => {
-            const { imports, assets } = inspectStylesheet(window.document, members.get(path));
-            const base = archiveUrl(path);
-            const references = [
-                ...imports.map(reference => ({ kind: 'stylesheet-import', reference })),
-                ...assets.map(reference => ({ kind: 'css-asset', reference }))
-            ].map(({ kind, reference }) => ({
-                kind, reference, scope: 'optional-runtime', ...referenceEvidence(reference, base, digests)
-            }));
-            return { path, sha256: digest, references };
-        });
-    } finally {
-        window.close();
-    }
+    return files.filter(([path]) => path.endsWith('.css')).map(([path, digest]) => {
+        const { imports, assets } = inspectStylesheet(members.get(path).toString('utf8'));
+        const base = archiveUrl(path);
+        const references = [
+            ...imports.map(reference => ({ kind: 'stylesheet-import', reference })),
+            ...assets.map(reference => ({ kind: 'css-asset', reference }))
+        ].map(({ kind, reference }) => ({
+            kind, reference, scope: 'optional-runtime', ...referenceEvidence(reference, base, digests, kind)
+        }));
+        return { path, sha256: digest, references };
+    });
 }
 
 function easingComponent(page) {
@@ -290,7 +287,7 @@ export function analyzePublishedCoreExamples({ files, members }) {
         for (const { status } of page.references) {
             totals.shippedReferences += Number(status === 'shipped');
             totals.externalReferences += Number(status === 'external');
-            totals.unresolvedReferences += Number(status !== 'shipped' && status !== 'external');
+            totals.unresolvedReferences += Number(status !== 'shipped' && status !== 'external' && status !== 'embedded-data');
         }
         if (page.inlineScripts.length) {
             const ref = 'highcharts:example:' + path;

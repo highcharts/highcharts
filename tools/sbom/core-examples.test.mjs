@@ -95,7 +95,10 @@ Highcharts.chart({ csvURL: 'https://data.example.net/data.csv',
 Math.easeOutBounce = function () { return 0; };
 </script>
 <script>const broken = '</script>
-<style>@media screen { div { background-image: url('../../gfx/icon.svg') } }</style>
+<style>/* url(ignored-comment.png) */ @layer states { div {
+    content: "url(ignored-content.png)";
+    background-image: url('../../gfx/icon.svg');
+} }</style>
 <div style="background-image: url(https://assets.example.net/chart.png)"></div>`;
     const files = [[path, sha256(html)], ['data/report.json', 'a'.repeat(64)], ['gfx/icon.svg', 'b'.repeat(64)]];
     const { summary, components, dependencies } = analyzePublishedCoreExamples({

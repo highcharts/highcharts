@@ -2,6 +2,8 @@
  * Copyright (C) Highsoft AS
  */
 
+import { coreWebpackCohorts } from './core-webpack-provenance.mjs';
+
 const repository = 'https://github.com/highcharts/highcharts';
 const revision = '81b13135ebaf3a2bedc9383b7f4aa84bde77eda6';
 const localeBundle = /^(?:(?:es5|esm)\/)?i18n\/(?:fr-FR|nb-NO|zh-CN)(?:\.src)?\.js(?:\.map)?$/u;
@@ -21,19 +23,25 @@ const pins = {
     }
 };
 
-/** Cohorts witnessed against the release tag's compiler and exact map replays. */
+/**
+ * Cohorts witnessed against the release tag's compiler and exact map replays.
+ * @param {string} channel Published archive channel.
+ * @return {Array<object>} Release code cohort definitions.
+ */
 export function coreReleaseCodeCohorts(channel) {
     const prefix = channel === 'zip' ? 'code/' : '';
-    const releaseCohort = (id, pin, indexedPrefix, sourcePrefix, transform, matches) => ({
-        id,
-        repository,
-        revision,
-        paths: [{ indexedPrefix: prefix + indexedPrefix, sourcePrefix }],
-        transform,
-        files: pin[0],
-        sha256: pin[1],
-        matches: path => path.startsWith(prefix) && matches(path.slice(prefix.length))
-    });
+    function releaseCohort(id, pin, indexedPrefix, sourcePrefix, transform, matches) {
+        return {
+            id,
+            repository,
+            revision,
+            paths: [{ indexedPrefix: prefix + indexedPrefix, sourcePrefix }],
+            transform,
+            files: pin[0],
+            sha256: pin[1],
+            matches: path => path.startsWith(prefix) && matches(path.slice(prefix.length))
+        };
+    }
     const pin = pins[channel];
     return [
         releaseCohort('compiled-modern-esm', pin.modern, 'es-modules/', 'ts/',
@@ -52,6 +60,7 @@ export function coreReleaseCodeCohorts(channel) {
         },
         releaseCohort('esm-product-shims', pin.shims, 'esm/', 'ts/masters/',
             'Release ESM product shims import the expected sibling chart files. SWC replay matches emitted JavaScript and shipped maps.',
-            path => esmShim.test(path))
+            path => esmShim.test(path)),
+        ...coreWebpackCohorts(channel)
     ];
 }

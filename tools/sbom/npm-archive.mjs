@@ -16,7 +16,7 @@ export function isPackagePath(path) {
         path.split('/').every(part => part && part !== '.' && part !== '..');
 }
 
-async function readMembers(archive, expected, entryPaths) {
+async function readMembers(archive, expected, entryPaths, observer) {
     const files = [];
     const entryText = new Map();
     const seen = new Set();
@@ -37,7 +37,9 @@ async function readMembers(archive, expected, entryPaths) {
             assert.equal(size, packed.size, `Candidate tar member size mismatch: ${name}`);
         }
         const hash = createHash('sha256');
-        const chunks = entryPaths.has(path) || path === 'package.json' ? [] : null;
+        const retain = entryPaths.has(path) || path === 'package.json';
+        const observe = observer?.matches(path);
+        const chunks = retain || observe ? [] : null;
         if (chunks) {
             assert(size <= 16 * 1024 * 1024, `npm evidence member too large: ${name}`);
         }
@@ -51,7 +53,13 @@ async function readMembers(archive, expected, entryPaths) {
             expected.delete(path);
         }
         if (chunks) {
-            entryText.set(path, Buffer.concat(chunks).toString('utf8'));
+            const bytes = Buffer.concat(chunks);
+            if (retain) {
+                entryText.set(path, bytes.toString('utf8'));
+            }
+            if (observe) {
+                observer.visit(path, bytes, digest);
+            }
         }
         files.push([path, digest]);
     }
@@ -64,10 +72,10 @@ async function readMembers(archive, expected, entryPaths) {
     return { files: files.sort(([left], [right]) => (left < right ? -1 : Number(left > right))), manifest, entryText };
 }
 
-export async function inspectNpmTar(bytes, { expected, entryPaths = [] } = {}) {
+export async function inspectNpmTar(bytes, { expected, entryPaths = [], observer } = {}) {
     const archive = tar.extract();
     const [contents] = await Promise.all([
-        readMembers(archive, expected, new Set(entryPaths)),
+        readMembers(archive, expected, new Set(entryPaths), observer),
         pipeline(Readable.from([bytes]), createGunzip(), archive)
     ]);
     return contents;

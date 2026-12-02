@@ -72,6 +72,7 @@ temporary directories without bundling. The compiler package in the release
 lock is TypeScript 5.9.3.
 
 ```sh
+WORK=$(mktemp -d)
 cd "$CORE_SOURCE"
 node node_modules/typescript/lib/tsc.js -p ts --outDir "$WORK/modern" --tsBuildInfoFile "$WORK/modern.tsbuildinfo"
 node node_modules/typescript/lib/tsc.js -p ts/masters-es5 --outDir "$WORK/es5"
@@ -95,3 +96,48 @@ node node_modules/typescript/lib/tsc.js -p ts/masters-es5 --outDir "$WORK/es5"
   Compare the replayed JavaScript byte for byte with the shipped `.js` and
   compare any shipped `.js.map` with the replayed map. Recalculate each
   selected cohort's sorted path-and-hash digest from the verified files.
+
+## Reproduce compiler and bundler helper evidence
+
+- Verify the TypeScript tarballs against npm integrity. Use TypeScript 5.9.3
+  to emit ES5 for a class that extends another class, an async function, an
+  object rest and spread, and an array spread. Compile the subclass again with
+  the verified TypeScript 3.9.10 tarball for the older `__extends` body.
+  Extract each initializer's fallback function. Normalize its formatting
+  with SWC with compression and mangling disabled. Compare that complete
+  function with the released declarations. The older template is a reference
+  match. It does not identify the compiler used for the complete UMD bundle.
+  For minified files, replay the unminified bundle and require matching
+  minified bytes and source map. Count positive generated ranges only when
+  both adjacent map points fall within the same verified fallback body.
+  These ranges can overlap first-party module attribution.
+- Verify the webpack 5.110.2 tarball against npm integrity and match the
+  installed generator files with the tar members. Instantiate the runtime
+  template with both modern and ES5 output features. Generate the four
+  named helper modules using their `generate()` methods and the require
+  function using `JavascriptModulesPlugin.renderRequire()`. Match the
+  resulting blocks, including the require scope and module cache
+  declarations, in the unminified files. The reader uses the raw source-map
+  mappings from an exact SWC replay to record which helper bytes survive
+  in each minified file.
+
+
+## Reproduce the ZIP examples and release data
+
+In a checkout of the pinned source revision, install the release lock with
+`npm ci` and run `npx gulp dist-examples --product Highcharts`. Compare
+`build/dist/highcharts/index.html` and every `examples/<slug>/index.html` under
+that directory with the same paths in the ZIP. All 171 pages match byte for
+byte, including the three samples where the template truncated a script.
+The four JSON members under `code/i18n/` match `i18n/highcharts/` in that
+checkout. Its `SECURITY.md` matches the same path in the ZIP.
+
+The release Venn utility credits Ben Frederickson for its layout algorithm.
+The Highcharts author introduced the label optimizer in
+[the Venn implementation commit](https://github.com/highcharts/highcharts/commit/fcf00a4cababde621c5510fba8f84832f8f67332).
+The implementation shares the simplex initialization constants and reflection
+and contraction steps with fmin. Its iteration bound, convergence behavior,
+centroid computation, and simplex updates differ. The shipped source credits
+the algorithm and imports Highcharts geometry and utilities. The inventory
+retains that source credit on the matching Venn components. There is no
+verified fmin package version or separately identifiable packaged fmin module.

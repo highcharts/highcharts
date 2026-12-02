@@ -110,6 +110,122 @@
           "url": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/standard_fonts_metrics.js#L29-L42"
         }]
       },
+      "arabicPresentationData": {
+        "id": "unicode-arabic-presentation-data",
+        "name": "Unicode Arabic presentation forms data",
+        "type": "data",
+        "product": "core",
+        "sourcePath": "../src/modules/arabic.js",
+        "sourceSha256": "20c53d28d75973a87129064ba7174e6b2943057d2e768ff8e24fd66dba3756e9",
+        "sourceLines": [24, 101],
+        "licenseNotice": "All 242 mapped forms agree with UnicodeData 8.0.0. The jsPDF source does not identify a data release or applicable data notice.",
+        "originReferences": [{
+          "type": "other",
+          "url": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
+          "comment": "Comparison data. The copied data release is unresolved.",
+          "hashes": [{ "alg": "SHA-256", "content": "38b17e1118206489a7e0ab5d29d7932212d38838df7d3ec025ecb58e8798ec20" }]
+        }]
+      },
+      "jpegDimensions": {
+        "id": "64lines-jpeg-dimensions",
+        "name": "64lines JPEG dimensions adaptation",
+        "product": "core",
+        "sourcePath": "../src/modules/jpeg_support.js",
+        "sourceSha256": "025ade62c151db8c3de1e12770d632ddad190fa1fa0d26005f0353b8fe4d8e5b",
+        "sourceLines": [34, 53],
+        "licenseNotice": "The archived 64lines page carries Michael Petrov's copyright. A reuse grant for its C example was not located.",
+        "originReferences": [{
+          "type": "website",
+          "url": "https://web.archive.org/web/20131016210645id_/http://www.64lines.com/jpeg-width-height"
+        }]
+      },
+      "pdfkitTrueType": {
+        "id": "pdfkit-truetype",
+        "name": "PDFKit TrueType font parsing adaptations",
+        "product": "core",
+        "sourcePath": "../src/libs/ttffont.js",
+        "sourceSha256": "e1f6c408efef81bd66dabb9e5d9897a01cb74aeb60f9f4cd4bc3582d5469e6e5",
+        "sourceRegions": [[512, 531], [1467, 1526]],
+        "licenses": [{ "id": "MIT" }],
+        "originReferences": [
+          {
+            "type": "distribution",
+            "url": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz",
+            "comment": "Comparison release with matching glyph and font header methods. The adopted release is unresolved.",
+            "hashes": [{ "alg": "SHA-512", "content": "6eba1dbe1c5f3a5e74e7c8430055073561731223585e840d442db27ccacd4f9f1f212f69a3d6d68924a8af29767bcfe63ef3f5d0b300cd4cae01163c24c7a40a" }]
+          },
+          {
+            "type": "distribution",
+            "url": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz",
+            "comment": "Independent comparison release with identical implementations for both reviewed files.",
+            "hashes": [{ "alg": "SHA-512", "content": "0968010ca911789cdde347f2e4052a3ee463274252445d29d82e54d92b7fe076518b21c72a70518440569482d8467d1bd69e1ca58727aeaaddd48c0cde5bc65a" }]
+          }
+        ]
+      },
+      "zlibAdler32": {
+        "id": "zlib-adler32",
+        "name": "zlib Adler-32 JavaScript adaptation",
+        "product": "core",
+        "owner": {
+          "package": "pako@2.1.0",
+          "revision": "3c06216518c259b569a5168dee867e6dabbe5160"
+        },
+        "sourcePath": "../node_modules/pako/dist/pako.esm.mjs",
+        "sourceSha256": "94d300905740b5f3d1200df0bc79348319d080bce8e6474ed852bda4c22690ee",
+        "sourceLines": [1212, 1234],
+        "sourceReference": {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/pako/-/pako-2.1.0.tgz",
+          "hashes": [{ "alg": "SHA-512", "content": "c3e7ae7e26755ae25880f5db57f3cedcd08c11cdf1ab2964287ce9f1bc69d6e5b8a9a48d41493098b2c473790ab1fcfc96957517c1eddd4d429bef52ae8836ba" }]
+        },
+        "licenses": [
+          { "id": "Zlib", "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/README" },
+          { "id": "MIT", "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/LICENSE" }
+        ],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/adler32.js"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/madler/zlib/blob/50893291621658f355bc5b4d450a8d06a563053d/adler32.c"
+          }
+        ],
+        "properties": [{ "name": "highcharts:copied-source:upstream-base-version", "value": "1.2.8" }]
+      },
+      "uzipHuffman": {
+        "id": "uzip-huffman",
+        "name": "UZIP.js Huffman tree adaptations",
+        "product": "core",
+        "owner": {
+          "package": "fflate@0.8.1",
+          "revision": "9febd5eba1351de9ac2a1713a916cdb696f891ee"
+        },
+        "sourcePath": "../node_modules/fflate/esm/browser.js",
+        "sourceSha256": "e59862d5bcb86641632b0d2ba0b9771d401f47363e303ba57ad0734924b5145a",
+        "sourceRegions": [[428, 443], [457, 485]],
+        "sourceReference": {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.1.tgz",
+          "hashes": [{ "alg": "SHA-512", "content": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d" }]
+        },
+        "licenses": [{
+          "id": "MIT",
+          "url": "https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/LICENSE"
+        }],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L431-L489"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/UZIP.js#L510-L544",
+            "comment": "Historical comparison. The adapted release is unresolved."
+          }
+        ]
+      },
       "webpDecoder": {
         "name": "WebPDecoder.js",
         "sourcePath": "../src/libs/WebPDecoder.js",
@@ -152,6 +268,52 @@
       "sourceSha256": "b5fa17b954f820daabae284c36eb50bf23b0b6b9fba9ddb3cd2ea734e1a1400a",
       "licenseNotice": "The implementation shares the parser comments and color table of Stoyan Stefanov's rgbcolor. The original notice says ‘Use it if you like it’. Its license identifier is unresolved."
     },
+    "nestedSources": [
+      {
+        "id": "esprima-numeric-scanner",
+        "name": "Esprima numeric scanning adaptation",
+        "owner": {
+          "package": "svgpath@2.5.0",
+          "repository": "https://github.com/fontello/svgpath",
+          "revision": "287c612ad84c00e0604fcfa6ffa6557da423868d"
+        },
+        "sourcePath": "../node_modules/svgpath/lib/path_parse.js",
+        "sourceReferencePath": "lib/path_parse.js",
+        "sourceSha256": "e0c146b9e7953d6fe044f7f5acb0b952daa6bb4d909dc7f0449b8648fdaa965c",
+        "sourceLines": [114, 173],
+        "licenses": [{
+          "id": "BSD-2-Clause",
+          "url": "https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/LICENSE.BSD"
+        }],
+        "originReferences": [{
+          "type": "vcs",
+          "url": "https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/esprima.js#L839-L898",
+          "comment": "Historical comparison. The adapted release is unresolved."
+        }]
+      },
+      {
+        "id": "raphael-path-command-grouping",
+        "name": "Raphaël repeated SVG command adaptation",
+        "owner": {
+          "package": "svgpath@2.5.0",
+          "repository": "https://github.com/fontello/svgpath",
+          "revision": "287c612ad84c00e0604fcfa6ffa6557da423868d"
+        },
+        "sourcePath": "../node_modules/svgpath/lib/path_parse.js",
+        "sourceReferencePath": "lib/path_parse.js",
+        "sourceSha256": "e0c146b9e7953d6fe044f7f5acb0b952daa6bb4d909dc7f0449b8648fdaa965c",
+        "sourceLines": [185, 207],
+        "licenses": [{
+          "id": "MIT",
+          "url": "https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L1-L19"
+        }],
+        "originReferences": [{
+          "type": "vcs",
+          "url": "https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L946-L982",
+          "comment": "Historical comparison. The adapted release is unresolved."
+        }]
+      }
+    ],
     "replay": {
       "typescriptVersion": "5.6.2",
       "typescriptSha512": "356f01ca874248d0b065e8218cdde8f895f93851f43a383ab1a76310a63886e679d93a9b2532670e8e7e4f0f7c952cbadcd66f8b89fe7b3e66daee5de0f919cb",
@@ -322,7 +484,22 @@
     "font-family-papandreou@0.2.0-patch1": {
       "license": "MIT",
       "dependencies": [],
-      "sha512": "97a58c6de87bf997784d3bb7c9450f47928e7a98ae18b77f4003df4c8a17f22a53928d0817b3d4e9db0ce18336cc20d3a043c83d2c8204a1099ca95275832068"
+      "sha512": "97a58c6de87bf997784d3bb7c9450f47928e7a98ae18b77f4003df4c8a17f22a53928d0817b3d4e9db0ce18336cc20d3a043c83d2c8204a1099ca95275832068",
+      "pedigree": {
+        "notes": "The embedded parser is the font-family 0.2.0 code with a patch adding a state for whitespace in unquoted multiword family names.",
+        "ancestors": [{
+          "type": "library",
+          "name": "font-family",
+          "version": "0.2.0",
+          "purl": "pkg:npm/font-family@0.2.0",
+          "licenses": [{ "license": { "id": "MIT" } }],
+          "externalReferences": [{
+            "type": "distribution",
+            "url": "https://registry.npmjs.org/font-family/-/font-family-0.2.0.tgz",
+            "hashes": [{ "alg": "SHA-512", "content": "4e850c94f710562c2f5c056c2b672ff8bcb6a81dc1d10b79c77afb8c0e28c03a154c05ba7f229be267f69a63dd06c81e7bb6968fa3209ec3ed457018c9601daa" }]
+          }]
+        }]
+      }
     },
     "svgpath@2.5.0": {
       "license": "MIT",

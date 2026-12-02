@@ -88,14 +88,14 @@ function splitsSurrogatePair(code, offset) {
     return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
 }
 
-function countMappedBytes(sourceMap, source, origins, rawCode, code) {
+function countMappedBytes(decoded, source, originAt, rawCode, code) {
     const generatedLines = rawCode.split('\n');
     const project = generatedProjection(rawCode, code);
 
     let generatedOffset = 0;
     let attributedBytes = 0;
 
-    for (const [line, mappings] of decode(sourceMap.mappings).entries()) {
+    for (const [line, mappings] of decoded.entries()) {
         assert(line < generatedLines.length, 'SWC map points past generated lines');
         const length = generatedLines[line].length;
         const points = [];
@@ -108,7 +108,7 @@ function countMappedBytes(sourceMap, source, origins, rawCode, code) {
                     originalColumn <= (source[originalLine]?.length ?? -1),
                     'SWC map points past its original source');
                 if (!splitsSurrogatePair(code, offset)) {
-                    module = origins[originalLine];
+                    module = originAt(originalLine, originalColumn);
                 }
             }
 
@@ -142,6 +142,44 @@ function countMappedBytes(sourceMap, source, origins, rawCode, code) {
     return attributedBytes;
 }
 
+function byteRangeOrigins(ranges, lines, bytes) {
+    const byLine = new Map();
+    let offset = 0;
+    let line = 0;
+    const mapped = [];
+    let previousEnd = 0;
+    const isUtf8Boundary = index => index === bytes.length || (bytes[index] & 0xc0) !== 0x80;
+    for (const { name, start, end } of ranges.slice().sort((left, right) => left.start - right.start)) {
+        assert(
+            Number.isInteger(start) && Number.isInteger(end) && previousEnd <= start &&
+                start < end && end <= bytes.length && isUtf8Boundary(start) && isUtf8Boundary(end),
+            'Overlapping or invalid source byte range'
+        );
+        previousEnd = end;
+        const region = { name, attributedBytes: 0, rangeCount: 0 };
+        mapped.push(region);
+        while (offset < end) {
+            const contentEnd = offset + Buffer.byteLength(lines[line]);
+            if (contentEnd > start) {
+                const from = bytes.subarray(offset, Math.max(offset, start)).toString('utf8').length;
+                const to = bytes.subarray(offset, Math.min(contentEnd, end)).toString('utf8').length;
+                const columns = byLine.get(line) ?? [];
+                columns.push({ from, to, region });
+                byLine.set(line, columns);
+            }
+            if (contentEnd >= end) {
+                break;
+            }
+            offset = contentEnd + 1;
+            ++line;
+        }
+    }
+    return {
+        mapped,
+        originAt: (line, column) => byLine.get(line)?.find(({ from, to }) => from <= column && column < to)?.region
+    };
+}
+
 export function bundleInventory(modules, version, location) {
     const components = modules.map(({ path, packedSha256 }) => ({
         type: 'file',
@@ -162,7 +200,8 @@ export function bundleInventory(modules, version, location) {
 }
 
 export async function attributeBundle({
-    entry, source, bundle, map, expectedMapSha256, files, version, sourceRoot = './code/', sourceRegions = []
+    entry, source, bundle, map, expectedMapSha256, files, version, sourceRoot = './code/', sourceRegions = [],
+    sourceByteRanges = []
 }) {
     const sourceBytes = Buffer.from(source);
     const bundleBytes = Buffer.from(bundle);
@@ -190,17 +229,28 @@ export async function attributeBundle({
         origins.fill(region, start, end);
         return region;
     });
-    const allAttributedBytes = countMappedBytes(sourceMap, lines, origins, replay.raw.code, replay.code);
+    const decoded = decode(sourceMap.mappings);
+    const allAttributedBytes = countMappedBytes(decoded, lines, line => origins[line], replay.raw.code, replay.code);
     const attributedBytes = allAttributedBytes - regions.reduce((sum, region) => sum + region.attributedBytes, 0);
     assert(allAttributedBytes <= bundleBytes.length, `SWC attributed more bytes than shipped in ${entry}`);
     const included = [...modules.values()]
         .filter(module => module.attributedBytes)
         .sort((left, right) => (left.path < right.path ? -1 : Number(left.path > right.path)));
 
+    // Byte ranges can be inside a first-party module. Calculate this evidence
+    // independently so they do not change the first-party byte summary.
+    let mappedSourceByteRanges;
+    if (sourceByteRanges.length) {
+        const { mapped, originAt } = byteRangeOrigins(sourceByteRanges, lines, sourceBytes);
+        countMappedBytes(decoded, lines, originAt, replay.raw.code, replay.code);
+        mappedSourceByteRanges = mapped.filter(({ attributedBytes }) => attributedBytes > 0);
+    }
+
     return {
         npm: bundleInventory(included, version, entry),
         zip: bundleInventory(included, version, 'code/' + entry),
         ...(regions.length && { sourceRegions: regions }),
+        ...(mappedSourceByteRanges?.length && { sourceByteRanges: mappedSourceByteRanges }),
         summary: {
             entrySha256: sha256(bundleBytes),
             sourceSha256: sha256(sourceBytes),

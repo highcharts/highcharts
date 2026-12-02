@@ -30,9 +30,29 @@ const babelHelpersRef = 'pkg:npm/%40babel/helpers@7.28.3';
 const svgRgbColorRef = 'highcharts:copied-source:svg2pdf.js:rgbcolor.ts';
 const unicodeDataRef = 'highcharts:copied-source:jspdf:unicode-bidi-data';
 const adobeMetricsRef = 'highcharts:copied-source:jspdf:adobe-core14-font-metrics';
-const dataRefs = [unicodeDataRef, adobeMetricsRef];
-const scopedJsPdfSources = [webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics'];
-const coreCopiedRefs = [webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs];
+const arabicDataRef = 'highcharts:copied-source:jspdf:unicode-arabic-presentation-data';
+const arabicDataName = 'Unicode Arabic presentation forms data';
+const dataRefs = [unicodeDataRef, adobeMetricsRef, arabicDataRef];
+const jpegDimensionsRef = 'highcharts:copied-source:jspdf:64lines-jpeg-dimensions';
+const jpegDimensionsName = '64lines JPEG dimensions adaptation';
+const pdfkitRef = 'highcharts:copied-source:jspdf:pdfkit-truetype';
+const pdfkitName = 'PDFKit TrueType font parsing adaptations';
+const zlibRef = 'highcharts:copied-source:pako:zlib-adler32';
+const zlibName = 'zlib Adler-32 JavaScript adaptation';
+const uzipRef = 'highcharts:copied-source:fflate:uzip-huffman';
+const uzipName = 'UZIP.js Huffman tree adaptations';
+const esprimaRef = 'highcharts:copied-source:svgpath:esprima-numeric-scanner';
+const esprimaName = 'Esprima numeric scanning adaptation';
+const raphaelRef = 'highcharts:copied-source:svgpath:raphael-path-command-grouping';
+const raphaelName = 'Raphaël repeated SVG command adaptation';
+const scopedJsPdfSources = [
+    webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
+    arabicDataName, jpegDimensionsName, pdfkitName, zlibName, uzipName
+];
+const coreCopiedRefs = [
+    webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
+    jpegDimensionsRef, pdfkitRef, zlibRef, uzipRef, esprimaRef, raphaelRef
+];
 const releaseVersion = '13.1.1';
 const products = ['core', 'stock', 'maps', 'gantt'];
 const jsPdfLocations = ['code/lib/jspdf.js', 'code/lib/jspdf.src.js'];
@@ -88,7 +108,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
     assert.equal(verified.version, releaseVersion);
-    assert.equal(verified.components.length, 24);
+    assert.equal(verified.components.length, 31);
     assert(!Object.hasOwn(verified, 'supplierRuntimeRequirements'));
     const { revision, files: variants, sources } = vendor.copiedJsPdf;
     const jsPdf = verified.dependencies.find(node => node.ref === 'pkg:npm/jspdf@4.2.1');
@@ -182,7 +202,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         ['pkg:npm/svg2pdf.js@2.7.0']);
     for (const [ref, name, version, sourceSpans, minifiedSpans] of [
         [unicodeDataRef, 'Unicode bidi class data', '8.0.0', '11546', '9175'],
-        [adobeMetricsRef, 'Adobe PDF Core 14 font metrics', undefined, '1046', '267']
+        [adobeMetricsRef, 'Adobe PDF Core 14 font metrics', undefined, '1046', '267'],
+        [arabicDataRef, arabicDataName, undefined, '4653', '1835']
     ]) {
         const data = verified.components.find(component => component['bom-ref'] === ref);
         assert.equal(data.name, name);
@@ -196,6 +217,52 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.js'), minifiedSpans);
         assert(jsPdf.dependsOn.includes(ref));
     }
+    for (const [ref, name, parentRef, [minFile, sourceFile], lines, sourceSpans, minifiedSpans, licenses] of [
+        [jpegDimensionsRef, jpegDimensionsName, jsPdf.ref, jsPdfLocations, '34-53', '697', '312', []],
+        [zlibRef, zlibName, 'pkg:npm/pako@2.1.0', jsPdfLocations, '1212-1234', '437', '128', ['Zlib', 'MIT']],
+        [esprimaRef, esprimaName, 'pkg:npm/svgpath@2.5.0', svgLocations, '114-173', '1330', '147', ['BSD-2-Clause']],
+        [raphaelRef, raphaelName, 'pkg:npm/svgpath@2.5.0', svgLocations, '185-207', '527', '63', ['MIT']]
+    ]) {
+        const component = verified.components.find(candidate => candidate['bom-ref'] === ref);
+        assert.equal(component.type, 'library');
+        assert.equal(component.name, name);
+        assert(!Object.hasOwn(component, 'version'));
+        assert(!Object.hasOwn(component, 'purl'));
+        assert.deepEqual(component.licenses?.map(({ license }) => license.id) ?? [], licenses);
+        assert.deepEqual(locations(verified, name), [minFile, sourceFile]);
+        const properties = new Map(component.properties.map(({ name, value }) => [name, value]));
+        assert.equal(properties.get('highcharts:copied-source:source-lines'), lines);
+        assert.equal(properties.get(`highcharts:copied-source:mapped-spans:${sourceFile}`), sourceSpans);
+        assert.equal(properties.get(`highcharts:copied-source:mapped-spans:${minFile}`), minifiedSpans);
+        assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(ref)).map(node => node.ref),
+            [parentRef]);
+    }
+    const zlib = verified.components.find(component => component['bom-ref'] === zlibRef);
+    assert(zlib.properties.some(({ name, value }) =>
+        name === 'highcharts:copied-source:upstream-base-version' && value === '1.2.8'));
+    assert.equal(zlib.externalReferences[0].hashes[0].content, vendor.packages['pako@2.1.0'].sha512);
+    for (const [ref, name, parentRef, regions, sourceSpans, minifiedSpans] of [
+        [pdfkitRef, pdfkitName, jsPdf.ref, ['512-531', '1467-1526'], '1755', '1078'],
+        [uzipRef, uzipName, 'pkg:npm/fflate@0.8.1', ['428-443', '457-485'], '1325', '431']
+    ]) {
+        const component = verified.components.find(component => component['bom-ref'] === ref);
+        assert(!Object.hasOwn(component, 'version'));
+        assert(!Object.hasOwn(component, 'purl'));
+        assert.equal(component.licenses[0].license.id, 'MIT');
+        assert.deepEqual(component.properties.filter(({ name }) => name === 'highcharts:copied-source:source-lines')
+            .map(({ value }) => value), regions);
+        assert(component.properties.some(({ name, value }) =>
+            name === 'highcharts:copied-source:mapped-spans:code/lib/jspdf.src.js' && value === sourceSpans));
+        assert(component.properties.some(({ name, value }) =>
+            name === 'highcharts:copied-source:mapped-spans:code/lib/jspdf.js' && value === minifiedSpans));
+        assert.deepEqual(locations(verified, name), jsPdfLocations);
+        assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(ref)).map(node => node.ref),
+            [parentRef]);
+    }
+    const [fontFamilyAncestor] = verified.components.find(c => c.name === 'font-family-papandreou').pedigree.ancestors;
+    assert.equal(fontFamilyAncestor.purl, 'pkg:npm/font-family@0.2.0');
+    assert(!Object.hasOwn(fontFamilyAncestor, 'evidence'));
+    assertNoComponent(verified, fontFamilyAncestor.purl);
     assert.deepEqual(locations(verified, 'fflate'), jsPdfLocations);
     assert.deepEqual(locations(verified, 'tslib'), ['code/lib/svg2pdf.js', 'code/lib/svg2pdf.src.js']);
     const leaves = verified.dependencies.filter(({ dependsOn }) => dependsOn.length === 0);
@@ -207,13 +274,16 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         babelHelpersRef,
         svgRgbColorRef,
         ...dataRefs,
+        jpegDimensionsRef,
+        pdfkitRef,
+        zlibRef,
+        uzipRef,
+        esprimaRef,
+        raphaelRef,
         'pkg:npm/cssesc@3.0.0',
-        'pkg:npm/fflate@0.8.1',
         'pkg:npm/font-family-papandreou@0.2.0-patch1',
         'pkg:npm/iobuffer@5.4.0',
-        'pkg:npm/pako@2.1.0',
         'pkg:npm/specificity@0.4.1',
-        'pkg:npm/svgpath@2.5.0',
         'pkg:npm/tslib@2.4.0'
     ].sort());
 
@@ -223,6 +293,10 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const archives = new Map();
     const files = [];
     const existingEvidence = withoutComponents(verified, coreCopiedRefs);
+    existingEvidence.components = existingEvidence.components.map(component => {
+        const { pedigree, ...report } = component;
+        return report;
+    });
     for (const product of products) {
         const definition = productDefinitions[product];
         const result = product === 'core' ? verified : await inventory(releaseVersion, product);
@@ -366,7 +440,13 @@ test('records embedded PDF occurrences only for members with matching bytes', as
 
     for (const [source, omittedRef, scopedProducts] of [
         [sources.omggif, omggifRef, products], [sources.webpDecoder, webpDecoderRef, ['core']],
-        [sources.jpegEncoder, newCopiedRefs[0], ['core']]
+        [sources.jpegEncoder, newCopiedRefs[0], ['core']],
+        [sources.arabicPresentationData, arabicDataRef, ['core']],
+        [sources.jpegDimensions, jpegDimensionsRef, ['core']],
+        [sources.pdfkitTrueType, pdfkitRef, ['core']],
+        [sources.zlibAdler32, zlibRef, ['core']],
+        [sources.uzipHuffman, uzipRef, ['core']],
+        ...vendor.copiedSvg2Pdf.nestedSources.map((source, index) => [source, [esprimaRef, raphaelRef][index], ['core']])
     ]) {
         const { sourceSha256 } = source;
         source.sourceSha256 = '0'.repeat(64);
@@ -376,7 +456,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 const expected = withoutComponents(product === 'core' ? verified : existingEvidence, [omittedRef]);
                 assert.deepEqual(partial.components, expected.components);
                 assert.deepEqual(partial.dependencies, expected.dependencies);
-                for (const location of jsPdfLocations) {
+                for (const location of [esprimaRef, raphaelRef].includes(omittedRef) ? svgLocations : jsPdfLocations) {
                     assert(partial.notes.some(note =>
                         note.includes(`${source.name} attribution unavailable for ${location}`) &&
                         note.includes('Supplier map source does not match')));
@@ -405,6 +485,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     try {
         const partial = await inventory();
         assert.deepEqual(locations(partial, 'rgbcolor.ts'), [svgSource]);
+        assert.deepEqual(locations(partial, esprimaName), [svgSource]);
+        assert.deepEqual(locations(partial, raphaelName), [svgSource]);
         assert.deepEqual(locations(partial, '@babel/helpers'), jsPdfLocations);
         assert.deepEqual(locations(partial, 'JPEGEncoder.js'), jsPdfLocations);
     } finally {
@@ -421,6 +503,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     try {
         const partial = await inventory();
         assert.deepEqual(locations(partial, 'rgbcolor.ts'), [svgSource]);
+        assert.deepEqual(locations(partial, esprimaName), [svgSource]);
+        assert.deepEqual(locations(partial, raphaelName), [svgSource]);
         assert.deepEqual(locations(partial, 'tslib'), svgLocations);
         assert.deepEqual(locations(partial, 'JPEGEncoder.js'), jsPdfLocations);
         assert(partial.notes.some(note => note.includes(`rgbcolor.ts attribution unavailable for ${svgMin}`) &&
@@ -477,6 +561,19 @@ test('binds FileSaver mappings to each supplier variant and rejects stale map su
         const mapSha256 = createHash('sha256').update(staleBytes).digest('hex');
         assert.throws(() => verifyMappedSource(staleBytes, { ...evidence[index], mapSha256 }), /no generated spans/u);
     }
+});
+
+test('requires a positive generated span in every region of an adaptation', async () => {
+    const { files, sources: { uzipHuffman } } = vendor.copiedJsPdf;
+    const { supplierFile, mapSha256 } = files['code/lib/jspdf.js'];
+    const dist = dirname(require.resolve('jspdf'));
+    const map = await readFile(join(dist, supplierFile + '.map'));
+    const evidence = { ...uzipHuffman, supplierFile, mapSha256 };
+    const [firstRegion] = uzipHuffman.sourceRegions;
+    assert.equal(verifyMappedSource(map, evidence), 431);
+    assert.equal(verifyMappedSource(map, { ...evidence, sourceRegions: [firstRegion] }), 198);
+    assert.throws(() => verifyMappedSource(map, { ...evidence, sourceRegions: [firstRegion, [1, 1]] }),
+        /no generated spans/u);
 });
 
 test('recognizes historical Stock and Maps banners only for the matching product', async t => {

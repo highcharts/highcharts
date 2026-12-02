@@ -16,6 +16,7 @@ import zip from 'gulp-zip';
 import tar from 'tar-stream';
 
 import scriptsMinify from '../libs/scripts-minify.js';
+import { observeCoreEsm } from './core-esm-graph.mjs';
 import { analyzeRelease, readPublishedTarball } from './published.mjs';
 
 function sha256(bytes) {
@@ -131,12 +132,12 @@ for (const [scenario, expectedNote] of [
         await mkdir(join(root, 'code'));
         const version = '13.1.1';
         const path = 'es-modules/Core/Fixture.js';
-        const moduleBytes = 'published standalone module';
+        const moduleBytes = 'export const fixture = 1;';
         const zipFiles = {
             ['code/' + path]: moduleBytes,
             'code/es5/highcharts.js': 'legacy JS',
             'code/es5/es-modules/stale.js': 'var __assign = (this && this.__assign) || function () { return 42; };',
-            'code/esm/highcharts.js': 'bundled ESM',
+            'code/esm/highcharts.js': 'not valid JavaScript syntax',
             'code/lib/other.js': 'unmatched supplier JS',
             'examples/demo/index.html': '<script src="../../code/highcharts.js"></script>',
             'graphics/icon.svg': '<svg/>'
@@ -172,12 +173,12 @@ for (const [scenario, expectedNote] of [
             const { categories, indexedFiles, filesWithComponentOccurrences } = artifact.fileSummary;
             assert.equal(indexedFiles, files.length);
             assert.equal(categories.reduce((sum, category) => sum + category.indexedFiles, 0), files.length);
-            assert.equal(filesWithComponentOccurrences, occurrenceFiles);
+            assert.equal(filesWithComponentOccurrences, occurrenceFiles + (artifact.channel === 'zip' ? 2 : 0));
             assert.deepEqual(categories.find(category => category.category === 'entry-javascript'), {
                 category: 'entry-javascript', indexedFiles: 1, filesWithComponentOccurrences: occurrenceFiles
             });
             assert.deepEqual(categories.find(category => category.category === 'standalone-esm'), {
-                category: 'standalone-esm', indexedFiles: 1, filesWithComponentOccurrences: 0
+                category: 'standalone-esm', indexedFiles: 1, filesWithComponentOccurrences: Number(artifact.channel === 'zip')
             });
             assert.equal(bom.compositions[0].aggregate, 'incomplete');
         }
@@ -194,21 +195,25 @@ for (const [scenario, expectedNote] of [
             files: [],
             unavailable: [{ path: 'code/es5/es-modules/stale.js', reason: 'Unmatched compiler helpers: __assign.' }]
         });
+        assert.deepEqual(zipArtifact.esmDependencyEvidence.unavailable, [{
+            path: 'code/esm/highcharts.js', reason: 'Could not parse the shipped module.'
+        }]);
         assert.equal(npmArtifact.fileSummary.categories.find(category => category.category === 'typescript-declarations').indexedFiles, 1);
+        const zipModule = zipBom.components.find(component => component.name === path);
+        assert.deepEqual(zipModule.evidence.occurrences, [
+            ...(expectedNote ? [] : [{ location: 'code/highcharts.js' }]), { location: 'code/' + path }
+        ]);
         if (expectedNote) {
             assert.match(zipArtifact.notes.join('\n'), expectedNote);
             assert(!Object.hasOwn(record, 'bundleEvidence'));
             assert.deepEqual(npmBom.components, []);
-            assert.deepEqual(zipBom.components, []);
         } else {
             assert.equal(record.bundleEvidence.mapSha256, fixture.mapSha256);
             assert(record.bundleEvidence.attributedBytes > 0);
-            for (const [bom, location] of [[npmBom, 'highcharts.js'], [zipBom, 'code/highcharts.js']]) {
-                assert.equal(bom.components.length, 1);
-                assert.equal(bom.components[0].name, path);
-                assert.deepEqual(bom.components[0].evidence.occurrences, [{ location }]);
-                assert.deepEqual(bom.dependencies, [{ ref: 'product', dependsOn: [bom.components[0]['bom-ref']] }]);
-            }
+            assert.equal(npmBom.components.length, 1);
+            assert.equal(npmBom.components[0].name, path);
+            assert.deepEqual(npmBom.components[0].evidence.occurrences, [{ location: 'highcharts.js' }]);
+            assert.deepEqual(npmBom.dependencies, [{ ref: 'product', dependsOn: [npmBom.components[0]['bom-ref']] }]);
         }
     });
 }
@@ -276,7 +281,7 @@ test('a shared chart npm report combines verified sibling modules and preserves 
     assert.equal(records.gantt.artifacts.length, 1);
 });
 
-test('Core archive replay merges with sibling chart evidence in the shared npm report', async t => {
+test('Core archive replay merges static ESM edges with sibling bundle evidence in the shared npm report', async t => {
     const root = await mkdtemp(join(tmpdir(), 'published-all-charts-sbom-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const output = join(root, 'reports');
@@ -284,10 +289,13 @@ test('Core archive replay merges with sibling chart evidence in the shared npm r
     await mkdir(join(root, 'code'));
     const version = '13.1.1';
     const shared = 'es-modules/Core/Shared.js';
+    const leaf = 'es-modules/Core/Leaf.js';
+    const source = 'export { leaf } from "./Leaf.js";';
+    const leafSource = 'export const leaf = 1;';
     const modules = [shared];
     const extraEntry = 'highcharts-more.js';
     const extraBundle = await chartFixture(root, { entry: extraEntry, title: 'Highcharts JS', version, modules });
-    const zipFiles = { ['code/' + shared]: shared };
+    const zipFiles = { ['code/' + shared]: source, ['code/' + leaf]: leafSource };
     for (const path of [extraEntry, 'highcharts-more.src.js', extraEntry + '.map']) {
         zipFiles['code/' + path] = await readFile(join(root, 'code', path));
     }
@@ -299,7 +307,7 @@ test('Core archive replay merges with sibling chart evidence in the shared npm r
         ['gantt', 'highcharts-gantt.js', 'Highcharts Gantt JS', 'Highcharts-Gantt']
     ];
     const archives = new Map();
-    const npmFiles = [...extraBundle.files, [shared, sha256(shared)]];
+    const npmFiles = [...extraBundle.files, [shared, sha256(source)], [leaf, sha256(leafSource)]];
     for (const [product, entry, title, zipName] of chartEntries) {
         const fixture = await chartFixture(root, { entry, title, version, modules, ...(product === 'core' && { zipFiles }) });
         archives.set(`/zips/${zipName}-${version}.zip`, fixture.archive);
@@ -308,7 +316,12 @@ test('Core archive replay merges with sibling chart evidence in the shared npm r
     t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(join(root, archives.get(new URL(url).pathname)))));
     const keys = chartEntries.map(([product]) => product);
     const records = Object.fromEntries(keys.map(key => [key, { artifacts: [] }]));
-    await analyzeRelease(keys, chartRelease(version, npmFiles), root, output, records);
+    const release = chartRelease(version, npmFiles);
+    const observer = observeCoreEsm();
+    observer.visit(shared, Buffer.from(source), sha256(source));
+    observer.visit(leaf, Buffer.from(leafSource), sha256(leafSource));
+    release.npm.esmMembers = observer.members;
+    await analyzeRelease(keys, release, root, output, records);
 
     const [npmArtifact, coreZip] = records.core.artifacts;
     for (const record of Object.values(records)) {
@@ -321,16 +334,21 @@ test('Core archive replay merges with sibling chart evidence in the shared npm r
     assert.equal(archiveBundleEvidence.mappedNpmEntries, 2);
     assert.equal(archiveBundleEvidence.mappedZipEntries, 2);
     assert.equal(archiveBundleEvidence.entries.filter(({ entry }) => entry === 'highcharts.js').length, 1);
-    const expected = [extraEntry, ...chartEntries.map(([, entry]) => entry)].sort();
+    const expected = [extraEntry, shared, ...chartEntries.map(([, entry]) => entry)].sort();
     const npmBom = await readBom(output, npmArtifact);
     const zipBom = await readBom(output, coreZip);
-    for (const [bom, locations] of [[npmBom, expected], [zipBom, ['code/highcharts-more.js', 'code/highcharts.js']]]) {
-        assert.equal(bom.components.length, 1);
-        const [component] = bom.components;
-        assert.equal(component.name, shared);
+    for (const [bom, locations] of [[npmBom, expected], [zipBom, ['code/' + shared, 'code/highcharts-more.js', 'code/highcharts.js']]]) {
+        assert.equal(bom.components.length, 2);
+        const component = bom.components.find(item => item.name === shared);
+        const leafComponent = bom.components.find(item => item.name === leaf);
         assert.deepEqual(component.evidence.occurrences.map(({ location }) => location).sort(), locations);
-        assert.deepEqual(bom.dependencies, [{ ref: 'product', dependsOn: [component['bom-ref']] }]);
+        const graph = new Map(bom.dependencies.map(({ ref, dependsOn }) => [ref, dependsOn]));
+        assert.deepEqual(new Set(graph.get('product')), new Set([component['bom-ref'], leafComponent['bom-ref']]));
+        assert.deepEqual(graph.get(component['bom-ref']), [leafComponent['bom-ref']]);
+        assert.deepEqual(graph.get(leafComponent['bom-ref']), []);
     }
-    assert.equal(npmArtifact.fileSummary.filesWithComponentOccurrences, 5);
-    assert.equal(coreZip.fileSummary.filesWithComponentOccurrences, 2);
+    assert.equal(npmArtifact.fileSummary.filesWithComponentOccurrences, 7);
+    assert.equal(coreZip.fileSummary.filesWithComponentOccurrences, 4);
+    assert.equal(npmArtifact.esmDependencyEvidence.totals.runtimeReferences, 1);
+    assert.equal(coreZip.esmDependencyEvidence.totals.runtimeReferences, 1);
 });

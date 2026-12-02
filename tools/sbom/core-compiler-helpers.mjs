@@ -42,6 +42,7 @@ function memberHelpers(bytes, source) {
     const matching = new Set();
     const different = new Set();
     let legacyExtends = false;
+    const ranges = [];
     const stack = [parseSync(source, { syntax: 'ecmascript' })];
     while (stack.length) {
         const node = stack.pop();
@@ -63,12 +64,18 @@ function memberHelpers(bytes, source) {
                         .replace(`return ${binding}.apply(this,arguments)`, 'return __assign.apply(this,arguments)');
                 }
                 const digest = createHash('sha256').update(code).digest('hex');
+                let name;
                 if (digest === helperDigests.get(helper)) {
                     matching.add(helper);
+                    name = helper;
                 } else if (helper === '__extends' && digest === legacyExtendsSha256) {
                     legacyExtends = true;
+                    name = 'legacy-extends';
                 } else {
                     different.add(helper);
+                }
+                if (name) {
+                    ranges.push({ name, start: start - 1 + match[0].length, end: end - 1 });
                 }
             }
         }
@@ -78,17 +85,18 @@ function memberHelpers(bytes, source) {
             }
         }
     }
-    return { matching: [...matching].sort(), different: [...different].sort(), legacyExtends };
+    return { matching: [...matching].sort(), different: [...different].sort(), legacyExtends, ranges };
 }
 
 /**
- * Inventory copied compiler helpers in the Core ZIP's standalone ES5 modules
- * and unminified entry points. Minified occurrences require separate evidence.
+ * Inventory verified helpers in the Core ZIP's standalone ES5 modules and
+ * unminified entry points, and return the fallback ranges for SWC replay.
  */
 export function inventoryCoreCompilerHelpers({ version, members }) {
     const files = [];
     const unavailable = [];
     const helpers = new Set();
+    const sourceRanges = new Map();
     if (version === versionPin) {
         for (const path of [...members.keys()].filter(coreCompilerHelperMember).sort()) {
             const bytes = members.get(path);
@@ -100,11 +108,14 @@ export function inventoryCoreCompilerHelpers({ version, members }) {
                 if (!Buffer.from(source).equals(bytes)) {
                     throw new Error('JavaScript is not valid UTF-8.');
                 }
-                const { matching, different, legacyExtends } = memberHelpers(bytes, source);
+                const { matching, different, legacyExtends, ranges } = memberHelpers(bytes, source);
                 if (matching.length || legacyExtends) {
                     files.push({ path, helpers: matching, ...(legacyExtends && { legacyExtends }) });
                     for (const helper of matching) {
                         helpers.add(helper);
+                    }
+                    if (path.endsWith('.src.js') && !path.startsWith('code/es5/es-modules/')) {
+                        sourceRanges.set(path, ranges);
                     }
                 }
                 if (different.length) {
@@ -123,6 +134,7 @@ export function inventoryCoreCompilerHelpers({ version, members }) {
     const ref = 'highcharts:generated-source:typescript:emit-helpers';
     const includesLegacy = files.some(({ legacyExtends }) => legacyExtends);
     return {
+        sourceRanges,
         components: [{
             type: 'library',
             'bom-ref': ref,
@@ -150,4 +162,12 @@ export function inventoryCoreCompilerHelpers({ version, members }) {
         dependencies: [{ ref: 'product', dependsOn: [ref] }],
         summary
     };
+}
+
+export function addMinifiedCompilerHelpers(inventory, files) {
+    if (!files.length) {
+        return;
+    }
+    inventory.summary.minifiedFiles = files;
+    inventory.components[0].evidence.occurrences.push(...files.map(({ path }) => ({ location: path })));
 }

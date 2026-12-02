@@ -28,7 +28,7 @@ async function readArchive(path) {
     }
 }
 
-export async function inspectZip(filePath, { include = () => true, read = () => false } = {}) {
+export async function inspectZip(filePath, { include = () => true, read = () => false, observer } = {}) {
     const bytes = await readArchive(filePath);
     const archive = await yauzl.fromBufferPromise(bytes, { strictFileNames: true });
     const names = new Set();
@@ -62,16 +62,25 @@ export async function inspectZip(filePath, { include = () => true, read = () => 
             unpackedBytes += entry.uncompressedSize;
             assert(unpackedBytes <= maxUnpackedBytes, 'ZIP inventory exceeds 512 MiB unpacked');
 
-            const chunks = read(path) ? [] : null;
+            const retain = read(path);
+            const observe = observer?.matches(path);
+            const chunks = retain || observe ? [] : null;
             const hash = createHash('sha256');
             for await (const chunk of await archive.openReadStreamPromise(entry)) {
                 hash.update(chunk);
                 chunks?.push(chunk);
             }
+            const digest = hash.digest('hex');
             if (chunks) {
-                members.set(path, Buffer.concat(chunks));
+                const member = Buffer.concat(chunks);
+                if (retain) {
+                    members.set(path, member);
+                }
+                if (observe) {
+                    observer.visit(path, member, digest);
+                }
             }
-            files.push([path, hash.digest('hex')]);
+            files.push([path, digest]);
         }
     } finally {
         archive.close();

@@ -34,3 +34,10 @@ test('rejects a changed runtime or an exact block embedded in a string', () => {
     assert.deepEqual(webpackRuntimeRegions(source.replace('obj, prop));', 'obj, "other"));')), []);
     assert.deepEqual(webpackRuntimeRegions('const example = `\n' + block + '\n`;'), []);
 });
+
+test('verifies an emitted bootstrap declaration only with its exact supplier body', () => {
+    const bootstrap = `/******/ \t// The require scope
+/******/ \tvar __webpack_require__ = {};`;
+    assert.deepEqual(webpackRuntimeRegions(bootstrap), [{ name: 'require scope', start: 0, end: 2 }]);
+    assert.deepEqual(webpackRuntimeRegions(bootstrap.replace('{}', '{ change: true }')), []);
+});

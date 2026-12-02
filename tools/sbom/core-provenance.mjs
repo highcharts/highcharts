@@ -58,6 +58,28 @@ const cohorts = {
         files: 8,
         sha256: '3f36844f6862b7099ce3f35bafe0f7fb6a29cb08d2295393872eeb8b7ab17565',
         matches: path => graphics.test(path) && /\.woff2?$/u.test(path)
+    }, {
+        ...release,
+        id: 'generated-examples',
+        paths: [
+            { indexedPrefix: 'examples/', sourcePrefix: 'samples/highcharts/demo/' },
+            { indexedPrefix: 'index.html', sourcePrefix: 'tools/gulptasks/dist-examples.js' }
+        ],
+        transform: 'Generate the example pages and catalogue with the release dist-examples task and Babel 7.29.7.',
+        files: 171,
+        sha256: 'c84b58bea2b07098e50457ee9caa490918a78b9b9de4816136ad371a5689908e',
+        matches: path => path === 'index.html' || (path.startsWith('examples/') && path.endsWith('/index.html'))
+    }, {
+        ...release,
+        id: 'locale-data-and-security-policy',
+        paths: [
+            { indexedPrefix: 'code/i18n/', sourcePrefix: 'i18n/highcharts/' },
+            { indexedPrefix: 'SECURITY.md', sourcePrefix: 'SECURITY.md' }
+        ],
+        transform: 'Identity',
+        files: 5,
+        sha256: 'a1274ea37b6d6a1503c4eba2ce9c4d24cdf0d90e0f1e7fb1676c11488dddda4d',
+        matches: path => path === 'SECURITY.md' || (path.startsWith('code/i18n/') && path.endsWith('.json'))
     }]
 };
 
@@ -83,7 +105,12 @@ export function verifyFileCohorts(files, definitions) {
 }
 
 export function coreFileProvenance(channel, files) {
-    const summary = verifyFileCohorts(files, [...cohorts[channel], ...coreReleaseCodeCohorts(channel)]);
+    const definitions = [...cohorts[channel], ...coreReleaseCodeCohorts(channel)];
+    const summary = verifyFileCohorts(files, definitions);
+    const ids = new Set(summary.verified.map(({ id }) => id));
+    const verifiedDefinitions = definitions.filter(({ id }) => ids.has(id));
+    const verifiedMembers = new Set(files.map(([path]) => path)
+        .filter(path => verifiedDefinitions.some(({ matches }) => matches(path))));
     const externalReferences = summary.verified.map(evidence => {
         const paths = evidence.paths.map(({ indexedPrefix, sourcePrefix }) =>
             `${indexedPrefix || '(root)'} -> ${sourcePrefix || '(root)'}`).join(', ');
@@ -95,5 +122,5 @@ export function coreFileProvenance(channel, files) {
                 `Output cohort SHA-256 ${evidence.sha256}.`
         };
     });
-    return { summary, externalReferences };
+    return { summary, externalReferences, verifiedMembers };
 }
