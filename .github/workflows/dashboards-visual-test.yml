@@ -5,12 +5,17 @@ on:
       - 'master'
       - 'dash/**'
     paths:
+      - '.github/scripts/dashboardsVisualResults.js'
       - '.github/workflows/dashboards-visual-test.yml'
-      - 'css/dashboards*'
+      - 'css/dashboards/**'
+      - 'css/grid/**'
+      - 'playwright.config.ts'
       - 'samples/dashboards/**'
-      - 'test/cypress/dashboards/**'
+      - 'tests/dashboards/visual/**'
+      - 'tests/fixtures.ts'
       - 'ts/Dashboards/**'
       - 'ts/Data/**'
+      - 'ts/Grid/**'
 
 permissions:
   contents: read # to fetch code (actions/checkout)
@@ -21,138 +26,123 @@ concurrency:
 
 jobs:
   cypress_visual_test:
-    timeout-minutes: 10
+    timeout-minutes: 25
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [lts/*]
+    env:
+      SNAPSHOTS: tests/dashboards/visual/demos.spec.ts-snapshots
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: master
-          path: highcharts
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-          cache-dependency-path: highcharts/package-lock.json
-
-      - name: Install Highcharts dependencies
-        run: |
-          cd highcharts
-          npm ci
-
-      - name: Build Highcharts
-        run: |
-          cd highcharts
-          npx gulp scripts
-
-      - name: Build Grid
-        run: |
-          cd highcharts
-          npx gulp scripts --product Grid
-
-      - name: Build Dashboards
-        run: |
-          cd highcharts
-          npx gulp scripts --product Dashboards
-
-      - name: Checkout utils
+      - name: Checkout pull request
         uses: actions/checkout@v6
         with:
-          repository: highcharts/highcharts-utils
-          path: utils
-          fetch-depth: 1
+          fetch-depth: 2
 
-      - name: Install Highcharts Utils
+      # The first parent of the merge commit is the target branch
+      - name: Resolve revisions
+        id: revisions
         run: |
-          cd utils
-          npm ci
+          {
+            echo "candidate_sha=$(git rev-parse HEAD)"
+            echo "reference_sha=$(git rev-parse HEAD^1)"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Create visual test base images
-        uses: cypress-io/github-action@v7
-        with:
-          start: node ../utils/server --localOnly
-          wait-on: 'http://localhost:3031/dashboards.js'
-          env: type=base
-          working-directory: highcharts
-          config-file: test/cypress/dashboards/visual.config.mjs
-          install: false
-
-      - name: Stop server
-        run: kill $(lsof -t -i:3030)
-
-      - name: Checkout current branch
+      - name: Checkout reference
         uses: actions/checkout@v6
         with:
-          clean: false
-          path: highcharts
+          ref: ${{ steps.revisions.outputs.reference_sha }}
 
-      - name: Use Node.js ${{ matrix.node-version }}
+      - name: Use Node.js lts/*
         uses: actions/setup-node@v6
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 'lts/*'
           cache: 'npm'
-          cache-dependency-path: highcharts/package-lock.json
 
-      - name: Install Highcharts dependencies
-        run: |
-          cd highcharts
-          npm ci
+      - name: Install reference dependencies
+        run: npm ci
 
-      - name: Build Highcharts
+      - name: Build reference
         run: |
-          cd highcharts
           npx gulp scripts
-
-      - name: Build Grid
-        run: |
-          cd highcharts
           npx gulp scripts --product Grid
-
-      - name: Build Dashboards
-        run: |
-          cd highcharts
           npx gulp scripts --product Dashboards
+          tar -czf "$RUNNER_TEMP/reference-code.tar.gz" code
 
-      - name: Run visual test
-        uses: cypress-io/github-action@v7
+      - name: Checkout pull request again
+        uses: actions/checkout@v6
         with:
-          start: node ../utils/server --localOnly
-          wait-on: 'http://localhost:3031/dashboards.js'
-          env: type=actual
-          working-directory: highcharts
-          config-file: test/cypress/dashboards/visual.config.mjs
-          install: false
+          ref: ${{ steps.revisions.outputs.candidate_sha }}
+          fetch-depth: 2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The tests of the pull request take the screenshots of the reference
+      # build and samples
+      - name: Take reference screenshots
+        env:
+          REFERENCE_SHA: ${{ steps.revisions.outputs.reference_sha }}
+        run: |
+          tar -xzf "$RUNNER_TEMP/reference-code.tar.gz"
+          git restore --source "$REFERENCE_SHA" -- samples/dashboards samples/data
+          npx playwright test --project=dashboards-visual --no-deps --update-snapshots=all --reporter=dot
+          git restore -- samples/dashboards samples/data
+          git clean -fdq -- samples/dashboards samples/data
+          rm -rf code
+
+      # Check results fails the job on errors other than differences
+      - name: Compare screenshots
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: tmp/dashboards-visual-report.json
+        run: npx playwright test --project=dashboards-visual --reporter=dot,json,html
+
+      - name: Store artifacts
+        id: artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dashboards-visual
+          if-no-files-found: ignore
+          path: |
+            playwright-report
+            test-results
+            ${{ env.SNAPSHOTS }}
+            tmp/dashboards-visual-report.json
+
+      - name: Check results
+        run: |
+          node .github/scripts/dashboardsVisualResults.js \
+            tmp/dashboards-visual-report.json \
+            tmp/dashboards-visual-diffs.json
 
       - name: Comment on PR
+        # Pull requests from forks have no access to the token
+        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v8
+        env:
+          ARTIFACT_URL: ${{ steps.artifacts.outputs.artifact-url }}
         with:
-          github-token: ${{secrets.PR_COMMENT_TOKEN}}
+          github-token: ${{ secrets.PR_COMMENT_TOKEN }}
           script: |
-            const { createOrUpdateComment } = require('./highcharts/.github/scripts/commentOnPR');
-            const { readFile } = require('node:fs/promises')
+            const { createOrUpdateComment } = require('./.github/scripts/commentOnPR');
+            const { readFile } = require('node:fs/promises');
 
-            const jsonFile = await readFile('./highcharts/tmp/dashboards-visual-results.json')
-              .catch(() => null);
+            const diffs = JSON.parse(
+              await readFile('tmp/dashboards-visual-diffs.json', 'utf8')
+            );
             const commentTitle = 'Dashboard visual diffs';
 
-            // Only exists if there are diffs
-            if (jsonFile) {
-              const tests = JSON.parse(jsonFile).map(testObj => {
-                return `\n* ${testObj.actual}`;
-              }).join('');
-
+            if (diffs.length) {
               await createOrUpdateComment(
                 github,
                 context,
                 commentTitle,
-                'Visual differences found in: ' +
-                 tests +
-                 `\n\n See artifacts in [the run summary](https://github.com/highcharts/highcharts/actions/runs/${context.runId}) for screenshots`
-                );
+                'Visual differences found in:\n' +
+                  diffs.map(name => `* ${name}`).join('\n') +
+                  `\n\nSee the expected, actual and diff screenshots in [the report](${process.env.ARTIFACT_URL}).`
+              );
             } else {
               await createOrUpdateComment(
                 github,
@@ -161,16 +151,3 @@ jobs:
                 'No differences found'
               );
             }
-
-
-      - name: Store artifacts
-        uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: post-tests
-          path: |
-            tmp/dashboards-visual-results.json
-            cypress/screenshots
-            cypress/snapshots
-            test/cypress/dashboards/cypress/snapshots/base
-
