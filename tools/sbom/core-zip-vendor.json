@@ -17,6 +17,23 @@
       "sha256": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723"
     }
   },
+  "copiedFileSaver": {
+    "releaseVersion": "13.1.1",
+    "package": "jspdf@4.2.1",
+    "revision": "4562ce8aa35bd5ecd98cd5e262e3da2af96476f6",
+    "sourcePath": "../src/libs/FileSaver.js",
+    "sourceSha256": "90f84f49f622b9be90d1fa2935b265d365a87c22b6212bc7307fdaa000d89fb9",
+    "files": {
+      "code/lib/jspdf.src.js": {
+        "supplierFile": "jspdf.umd.js",
+        "mapSha256": "715e2afc37476a04b8bad8d2000f84432bba740650d505ec6d8cf830f0590b29"
+      },
+      "code/lib/jspdf.js": {
+        "supplierFile": "jspdf.umd.min.js",
+        "mapSha256": "6a5d22093ac86a7356266e2cdbfcd87a40e3e769e4046b2a05294620dc40f1e1"
+      }
+    }
+  },
   "packages": {
     "jspdf@4.2.1": {
       "license": "MIT",

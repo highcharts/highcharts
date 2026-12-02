@@ -3,6 +3,9 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { decode } from '@jridgewell/sourcemap-codec';
 import scriptsMinify from '../libs/scripts-minify.js';
 import { attributeBundle } from './core-bundle.mjs';
 import { inspectZip } from './zip-archive.mjs';
@@ -111,6 +114,76 @@ function inventoryVendors(digests) {
     return { components, dependencies, notes };
 }
 
+export function verifyMappedSource(mapBytes, { supplierFile, mapSha256, sourcePath, sourceSha256 }) {
+    const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+    assert.equal(sha256(mapBytes), mapSha256, 'Supplier map SHA-256 differs from pinned evidence.');
+    const map = JSON.parse(mapBytes);
+    assert(map.version === 3 && map.file === supplierFile && typeof map.mappings === 'string' &&
+        Array.isArray(map.sources) && Array.isArray(map.sourcesContent),
+        `Supplier map does not describe ${supplierFile}.`);
+    const index = map.sources.indexOf(sourcePath);
+    const source = map.sourcesContent[index];
+    assert(index >= 0 && index === map.sources.lastIndexOf(sourcePath) && typeof source === 'string' &&
+        sha256(source) === sourceSha256, `Supplier map source does not match ${sourcePath}.`);
+
+    let spans = 0;
+    for (const points of decode(map.mappings)) {
+        for (let i = 1; i < points.length; ++i) {
+            const [start, startSource] = points[i - 1];
+            const [end, endSource] = points[i];
+            if (startSource === index && endSource === index && end > start) {
+                ++spans;
+            }
+        }
+    }
+    assert(spans > 0, `Supplier map has no generated spans for ${sourcePath}.`);
+    return spans;
+}
+
+async function addCopiedFileSaver(result, digests) {
+    const { files, sourcePath, sourceSha256, revision } = vendor.copiedFileSaver;
+    const occurrences = [];
+    const properties = [{ name: 'highcharts:copied-source:revision', value: revision }];
+    for (const [location, evidence] of Object.entries(files)) {
+        if (digests.get(location) !== vendor.files[location].sha256) {
+            continue;
+        }
+        try {
+            // The release ZIP omits supplier maps. Use the pinned local npm
+            // install and verify each map against the upstream tarball evidence.
+            const map = new URL(evidence.supplierFile + '.map', import.meta.resolve('jspdf'));
+            const spans = verifyMappedSource(await readFile(map), { ...evidence, sourcePath, sourceSha256 });
+            occurrences.push({ location });
+            properties.push(
+                { name: `highcharts:copied-source:map-sha256:${location}`, value: evidence.mapSha256 },
+                { name: `highcharts:copied-source:mapped-spans:${location}`, value: String(spans) }
+            );
+        } catch (error) {
+            result.notes.push(`FileSaver.js attribution unavailable for ${location}. ${error.message}`);
+        }
+    }
+    if (!occurrences.length) {
+        return;
+    }
+    const ref = 'highcharts:copied-source:jspdf:FileSaver.js';
+    result.components.push({
+        type: 'library',
+        'bom-ref': ref,
+        name: 'FileSaver.js',
+        licenses: [{ license: { id: 'MIT' } }],
+        externalReferences: [{
+            type: 'vcs',
+            url: `https://github.com/parallax/jsPDF/blob/${revision}/${sourcePath.slice(3)}`,
+            hashes: [{ alg: 'SHA-256', content: sourceSha256 }]
+        }],
+        properties,
+        evidence: { occurrences }
+    });
+    const parent = result.dependencies.find(({ ref }) => ref === `pkg:npm/${vendor.copiedFileSaver.package}`);
+    parent.dependsOn.push(ref);
+    result.dependencies.push({ ref, dependsOn: [] });
+}
+
 async function readBundle({ entry, sourceEntry, mapEntry }, { files, producer }, members, digests, version) {
     const bundle = members.get('code/' + entry);
     const source = members.get('code/' + sourceEntry);
@@ -159,6 +232,9 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
         entrySha256: digests.get(mainEntry),
         ...inventoryVendors(digests)
     };
+    if (productId === 'core' && version === vendor.copiedFileSaver.releaseVersion) {
+        await addCopiedFileSaver(result, digests);
+    }
     if (bundle) {
         let evidence;
         try {

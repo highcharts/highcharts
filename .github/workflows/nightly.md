@@ -136,6 +136,14 @@ and its [release lock](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd9
 and [svg2pdf.js 2.7.0](https://registry.npmjs.org/svg2pdf.js/2.7.0)
 and its [release lock](https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de05db4e92d2afc264e51b1d6a16/package-lock.json).
 
+For the Core 13.1.1 ZIP, the reader checks each jsPDF file against its own
+supplier map from the locked jsPDF installation. It records a FileSaver.js
+occurrence only when the shipped file and map match their pinned hashes and
+the map ties generated code to the
+[copied FileSaver.js source](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/FileSaver.js).
+The component identifies this MIT-licensed copy by its source hash and jsPDF
+revision. Its upstream FileSaver.js version is unknown.
+
 ## Published product SBOMs
 
 Run **Published product SBOMs** to inventory releases already available to
@@ -148,6 +156,7 @@ install the repository dependencies and choose a fresh output directory.
 node tools/sbom/published.mjs --output reports
 node tools/sbom/published.mjs --product dashboards --version 4.2.3 --output dashboards-report
 gh workflow run published-sbom.yml --ref "$REF" -f product=all
+gh workflow run published-sbom.yml --ref "$REF" -f product=core -f version=13.1.1
 gh workflow run published-sbom.yml --ref "$REF" -f product=grid-lite -f version=3.2.0
 gh workflow run published-sbom.yml --ref "$REF" -f product=grid-pro -f version=3.2.0
 gh workflow run published-sbom.yml --ref "$REF" -f product=dashboards -f version=4.2.3
