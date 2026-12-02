@@ -721,9 +721,10 @@ The QUnit runner loads sonification on a fresh page when a sample includes
 the module in a script tag in `demo.html` or in `demo.details` resources.
 Other samples can create and destroy charts without opening an audio context.
 
-Playwright gives each QUnit run 30 seconds, with up to five more seconds to
-recover a result. Use `assert.timeout()` to set a shorter limit for an
-individual case.
+The runner and sample viewer use QUnit’s default timeout of 3 seconds per
+case. Use `assert.timeout()` for a case that needs a different limit.
+Playwright also gives the complete sample 30 seconds, with up to five more
+seconds to recover a result. Its timeout diagnostics name the active case.
 
 Samples that declare QUnit in `demo.details` must register at least one case.
 Skipped cases count as registered cases. Chart-only demos can finish with

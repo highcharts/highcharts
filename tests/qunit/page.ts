@@ -25,6 +25,7 @@ export async function writeQUnitSetupFile(
     path: string,
     extraScripts: string[] = []
 ): Promise<void> {
+    // Loading sonification on unrelated charts opens audio contexts (#25724).
     const scripts = [
         ...(await getKarmaScripts()).filter(
             path => path !== sonificationScript
@@ -129,8 +130,7 @@ export async function initializeFreshPage(
     await initializePage(page);
     await page.evaluate(() => {
         window.QUnit = {
-            // Use the Playwright sample timeout unless a case sets its own.
-            config: { autostart: false, testTimeout: 0 }
+            config: { autostart: false }
         } as typeof window.QUnit;
     });
     await page.addScriptTag({ path: qunitScript });
@@ -279,7 +279,6 @@ export async function prepareWarmSample(
         window.QUnit = {
             config: {
                 autostart: false,
-                testTimeout: 0,
                 reporters: { perf: false }
             }
         } as typeof window.QUnit;

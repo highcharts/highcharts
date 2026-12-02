@@ -144,7 +144,7 @@ export function createTimeoutHandler(context: TimeoutContext) {
                     testsCompleted: (results?.passed || 0) 
                         + (results?.failed || 0),
                     testsTotal: results?.total || 0,
-                    currentTest: 'unknown'
+                    currentTest: window.__qunitCurrentTest__
                 };
             });
         },

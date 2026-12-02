@@ -67,6 +67,23 @@ test('QUnit fails the sample when asynchronous setup throws or rejects', async (
         .toEqual(['setup promise rejected', 'setup timer threw']);
 });
 
+test('QUnit timeouts identify the active case', async ({ qunitSetupFile, page }) => {
+    await writeQUnitSetupFile(qunitSetupFile);
+    await initializeFreshPage(page, qunitSetupFile);
+    await page.addScriptTag({ content: `
+        QUnit.module('audio');
+        QUnit.test('playback', assert => { assert.async(); });
+    ` });
+    await page.evaluate(() => window.QUnit.start());
+    await page.waitForFunction(() => window.__qunitCurrentTest__);
+    await expect(waitForQUnitWithTimeout(page, 'sample', 50)).rejects
+        .toThrow('Current Test: audio > playback');
+    const results = await waitForQUnitWithTimeout(page, 'sample', 6000);
+    expect(results).toMatchObject({ status: 'failed', failed: 1 });
+    expect(await page.evaluate(() => window.__qunitCurrentTest__))
+        .toBeUndefined();
+});
+
 test('QUnit warm samples retain their failure locations', async ({
     qunitSetupFile,
     page

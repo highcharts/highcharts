@@ -92,7 +92,12 @@ export async function setupEnhancedQUnitCallbacks(page: Page): Promise<void> {
             }
         });
 
+        qunit.on('testStart', ({ fullName }) => {
+            window.__qunitCurrentTest__ = fullName.join(' > ');
+        });
+
         qunit.on('testEnd', ({ fullName, status, errors, runtime }) => {
+            delete window.__qunitCurrentTest__;
             if (status !== 'failed') {
                 return;
             }

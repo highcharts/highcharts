@@ -75,7 +75,6 @@ interface BrowserQUnit {
     config: {
         autostart: boolean;
         failOnZeroTests?: boolean;
-        testTimeout?: number;
         reporters?: { perf: boolean };
     };
     version: string;
@@ -89,6 +88,7 @@ interface BrowserQUnit {
 
 declare global {
     interface Window {
+        __qunitCurrentTest__?: string;
         __qunitResults__?: QUnitTestCounts;
         __qunitFailedTests__?: QUnitFailedTest[];
         __qunitFailedAssertions__?: QUnitFailedAssertion[];

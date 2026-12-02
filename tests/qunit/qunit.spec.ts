@@ -140,7 +140,7 @@ const test = base.extend<{
     samplePage: process.env.QUNIT_FRESH_PAGE !== '1' ?
         async ({ browser, warmPage }, use, testInfo) => {
             const sample = readSample(testInfo.title);
-            // Earlier packed-bubble charts can leave parent nodes in the layout.
+            // Packed-bubble charts share parent nodes until #24134 is fixed.
             if (
                 sample.loadSonification ||
                 testInfo.title.endsWith(
