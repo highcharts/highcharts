@@ -228,53 +228,29 @@
         "product": "core",
         "sourcePath": "../src/modules/context2d.js",
         "sourceSha256": "cc7a117e56848c20b1ed3b2a736a34d1089de7cabb42ae95d16ed2b5a11ef98d",
-        "sourceLines": [2535, 2566],
+        "sourceRegions": [[2495, 2526], [2535, 2566]],
         "licenses": [{ "id": "CC-BY-3.0", "url": "https://creativecommons.org/licenses/by/3.0/" }],
         "originReferences": [
           {
+            "type": "distribution",
+            "url": "https://web.archive.org/web/20201018133641id_/https://sites.google.com/site/hansmuller/flex-blog/PathArcUtils.as",
+            "comment": "Hans Muller's original licensed ActionScript attachment. The createArc and createSmallArc methods are on lines 191–216 and 229–267.",
+            "hashes": [{ "alg": "SHA-256", "content": "ea2d500161d719f864a67ea1d2d06bee79f5d908e84ef553124119451912864e" }]
+          },
+          {
+            "type": "website",
+            "url": "https://web.archive.org/web/20201018133816id_/https://sites.google.com/site/hansmuller/flex-blog",
+            "comment": "The archived file cabinet records Hans Muller, October 20, 2011, revision 1 and attachment ID wuid:gx:10bf59959efdd643."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L322-L414",
+            "comment": "The initial jsPDF port preserves the two methods and changes normalization and sweep direction."
+          },
+          {
             "type": "website",
             "url": "https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html?showComment=1319145463173#c2014794967924015357",
-            "comment": "Hans Muller grants CC BY 3.0 for the example source. The original ActionScript download could not be retrieved."
-          },
-          {
-            "type": "vcs",
-            "url": "https://github.com/uq-eresearch/aorra/blob/3aed6ae8c0fe0bbd881634efecef92375410042d/app/graphics/GraphUtils.java#L324-L377",
-            "comment": "The 2013 Java comparison credits the same ActionScript example and predates the jsPDF adaptation.",
-            "hashes": [{ "alg": "SHA-256", "content": "d47096f56e96afdd4d4789adfb7360b9e5a4c93255c2069783db050911cc03a9" }]
-          },
-          {
-            "type": "vcs",
-            "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L365-L414",
-            "comment": "The 2014 jsPDF implementation shares distinctive names, comments and rotation of control points with the Java translation."
-          }
-        ]
-      },
-      "context2dArcSplitting": {
-        "id": "context2d-arc-splitting",
-        "name": "jsPDF context2d arc-splitting region",
-        "product": "core",
-        "sourcePath": "../src/modules/context2d.js",
-        "sourceSha256": "cc7a117e56848c20b1ed3b2a736a34d1089de7cabb42ae95d16ed2b5a11ef98d",
-        "sourceLines": [2495, 2526],
-        "sourceRegionSha256": "3b434f2c16bbe178091ea895c180eb12c8cc011448737d0c067d5dbfcd4bd458",
-        "originNotice": "The cited PathArcUtils article describes createArc. A later public C# implementation has matching comments and splitting logic. The original ActionScript method is unavailable, so the copied extent of this function is unresolved.",
-        "licenseNotice": "The upstream terms for this wider function could not be verified from the available source.",
-        "originReferences": [
-          {
-            "type": "website",
-            "url": "https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html",
-            "comment": "Contemporary description of PathArcUtils.createArc."
-          },
-          {
-            "type": "vcs",
-            "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L318-L363",
-            "comment": "First jsPDF version of the arc splitting method and its documentation."
-          },
-          {
-            "type": "vcs",
-            "url": "https://github.com/Simie/PrecisionEngineering/blob/1bc6666162d2770e184fba8735a01bc3cce87d55/Src/PrecisionEngineering/Utilities/BezierUtil.cs#L37-L77",
-            "comment": "Later C# comparator, not used to identify the origin or license.",
-            "hashes": [{ "alg": "SHA-256", "content": "0b55259b2027748ec8d80b73933d9a33f351061c2147269ff3284c660a306578" }]
+            "comment": "Muller's public grant of CC BY 3.0 for the example code corroborates the original file notice."
           }
         ]
       },

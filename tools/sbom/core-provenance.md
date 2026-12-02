@@ -26,6 +26,12 @@ The CycloneDX composition separately describes knowledge of components and
 their dependencies. For example, a verified jsPDF bundle can still contain
 copied code whose original supplier is unresolved.
 
+Each Core report records its generation time in UTC. In the Highcharts GitHub
+Actions workflow, the report also identifies Highsoft AS as its producer and
+links to the generator at the workflow commit. A fresh run generates a new
+document timestamp and SHA-256, even when the archive and component evidence
+are identical.
+
 Use local checkouts of the source and distribution repositories with the pinned commits available. From the Highcharts checkout, generate the report with the published reader, then compare its file index with the pinned Git blobs. The reader verifies npm tarball integrity and records SHA-256 for each regular archive member.
 
 ```sh

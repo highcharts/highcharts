@@ -21,6 +21,7 @@ const { copiedJsPdf, copiedSvg2Pdf, generatedJsPdfHelpers } = vendor;
 const usage = `Usage: node tools/sbom/core-zip-replay.mjs --zip CORE_ZIP --inputs DIRECTORY
        [--jspdf-rebuild SUPPLIER_CHECKOUT]
        [--svg2pdf-rebuild SUPPLIER_CHECKOUT]
+       [--path-arc-utils PATH_ARC_UTILS_AS]
 Input filenames:
   jspdf.tgz, svg2pdf.tgz, babel-helpers.tgz, terser-5.43.1.tgz, terser-5.33.0.tgz,
   typescript-5.6.2.tgz, jspdf-lock.json, svg2pdf-lock.json, rgbcolor.ts.
@@ -73,6 +74,42 @@ function countSpans(mappings, identify) {
         }
     }
     return counts;
+}
+
+function sourceLines(text, [first, last]) {
+    return text.split('\n').slice(first - 1, last).join('\n');
+}
+
+async function verifyPathArcUtils(filename, builds) {
+    const { sourcePath, sourceSha256, sourceRegions, originReferences } = copiedJsPdf.sources.pathArcUtils;
+    const original = await readFile(filename);
+    assert.equal(sha256(original), originReferences[0].hashes[0].content, 'PathArcUtils ActionScript SHA-256 differs.');
+    function actionScript(range) {
+        return parse(sourceLines(original.toString('utf8'), range)
+            .replace(/(?:public|private) static /gu, '')
+            .replace(/:(?:Number|Array|Object)\b/gu, '')
+            .replace(/\bconst\b/gu, 'var'), { ecmaVersion: 'latest' }).body[0];
+    }
+    const originalSmallArc = actionScript([229, 267]);
+    const originalArc = actionScript([191, 216]);
+    const originalLoop = originalArc.body.body.find(node => node.type === 'ForStatement');
+    for (const { map } of builds) {
+        const index = map.sources.indexOf(sourcePath);
+        const mapped = map.sourcesContent[index];
+        assert.equal(sha256(mapped), sourceSha256, sourcePath);
+        const [arc, smallArc] = sourceRegions.map(range => parse(sourceLines(mapped, range)
+            .replace('createSmallArc.call(this, ', 'createSmallArc('), { ecmaVersion: 'latest' }).body[0].declarations[0].init);
+        assert.deepEqual(canonical(smallArc.body), canonical(originalSmallArc.body));
+        assert.deepEqual(canonical(arc.body.body[0]), canonical(actionScript([24, 24])));
+        const loop = arc.body.body.find(node => node.type === 'ForStatement');
+        assert.deepEqual(canonical(loop.test), canonical(originalLoop.test));
+        assert.deepEqual(canonical(loop.body.body.slice(-3)), canonical(originalLoop.body.body.slice(-3)));
+        assert.deepEqual(canonical(arc.body.body.at(-1)), canonical(originalArc.body.body.at(-1)));
+        const regions = countSpans(map.mappings, ([, source, line]) => source === index ?
+            sourceRegions.findIndex(([first, last]) => line + 1 >= first && line + 1 <= last) : undefined);
+        assert(sourceRegions.every((_, region) => regions.get(region) > 0));
+    }
+    console.log('Verified original PathArcUtils source and both mapped jsPDF arc adaptations.');
 }
 
 async function readPackage(inputs, filename, { name, version, sha512 }, entryPaths) {
@@ -255,6 +292,7 @@ async function run() {
             inputs: { type: 'string' },
             'jspdf-rebuild': { type: 'string' },
             'svg2pdf-rebuild': { type: 'string' },
+            'path-arc-utils': { type: 'string' },
             help: { type: 'boolean' }
         }
     });
@@ -279,6 +317,9 @@ async function run() {
         const svg2PdfLock = await lock('svg2pdf-lock.json', copiedSvg2Pdf.lockSha256);
         const jsPdfBuilds = await readSupplier(inputs, 'jspdf.tgz', copiedJsPdf, digests);
         await verifyBabel(inputs, temp, jsPdfLock, jsPdfBuilds);
+        if (values['path-arc-utils']) {
+            await verifyPathArcUtils(values['path-arc-utils'], jsPdfBuilds);
+        }
         const svg2pdfBuilds = await readSupplier(inputs, 'svg2pdf.tgz', copiedSvg2Pdf, digests);
         await verifySvg2Pdf(inputs, temp, svg2PdfLock, svg2pdfBuilds);
         if (values['jspdf-rebuild']) {

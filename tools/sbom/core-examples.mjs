@@ -3,7 +3,9 @@
  */
 
 import { createHash } from 'node:crypto';
+// eslint-disable-next-line node/no-unpublished-import
 import { parseSync } from '@swc/core';
+// eslint-disable-next-line node/no-unpublished-import
 import { JSDOM, VirtualConsole } from 'jsdom';
 
 const archiveRoot = new URL('https://example.invalid/archive/');
@@ -13,6 +15,90 @@ const easingPageSha256 = '221f2ccc15f9c02a7cb72a99e13f0cb162f10be902c7718a9cdcdc
 const easingRevision = '4f5e7edbde7f7200a1baf08e357377896c0d207e';
 const easingSource = `https://github.com/danro/easing-js/blob/${easingRevision}/`;
 const easingAssignmentSha256 = '42cac603ea4bcc86ea5619a515bb30f85ebda802d6682bf0fa019a50b95fb6c8';
+const mathUrl = 'https://cdnjs.cloudflare.com/ajax/libs/mathjs/14.5.2/math.js';
+const controlsUrl = 'https://cdn.jsdelivr.net/npm/@highcharts/controls@0.8.0';
+
+function fontAwesomePackage(version, revision, file, digest, kind, callers) {
+    const url = `https://netdna.bootstrapcdn.com/font-awesome/${version}/css/${file}`;
+    return [url, {
+        name: 'Font Awesome',
+        purl: `pkg:github/fortawesome/font-awesome@v${version}`,
+        version,
+        kind,
+        callers,
+        licenses: ['MIT', 'OFL-1.1'],
+        externalReferences: [{
+            type: 'distribution',
+            url,
+            comment: 'Version selected by the example URL.'
+        }, {
+            type: 'vcs',
+            url: `https://github.com/FortAwesome/Font-Awesome/blob/${revision}/css/${file}`,
+            comment: 'Pinned author stylesheet matching the CDN stylesheet at verification.',
+            hashes: [{ alg: 'SHA-256', content: digest }]
+        }]
+    }];
+}
+
+const externalPackages = new Map([
+    [mathUrl, {
+        name: 'mathjs',
+        purl: 'pkg:npm/mathjs@14.5.2',
+        version: '14.5.2',
+        kind: 'script',
+        integrity: 'sha512-5hEtzdapTmMV7yRGaMfgiw/LQDg/XFzj732lqeuMhvoofnXRIr6h+C/Qt4M61UrkiT3LwbusfC1+uohWyEYFKg==',
+        callers: { 'examples/combo-regression/index.html': 'de9acd275cac37bc5765885b565a193a7a1485235c01874ef7be3860b873a668' },
+        licenses: ['Apache-2.0'],
+        externalReferences: [{
+            type: 'distribution',
+            url: mathUrl,
+            comment: 'Browser build matching the example subresource integrity and lib/browser/math.js in the npm tarball.',
+            hashes: [{ alg: 'SHA-256', content: '34ad0035836e0ee1cf5afebd0682e1719366fd4b44ffe4379ce015dd090514d6' }]
+        }, {
+            type: 'distribution',
+            url: 'https://registry.npmjs.org/mathjs/-/mathjs-14.5.2.tgz',
+            hashes: [{
+                alg: 'SHA-512',
+                content: 'e7553a869ee3e0ce118fe97eab629b997015f44850550cd4770d7013aed19d490a2aae626f176b97d2b2d9891250421cdbe554f3f22c4e164dbba4121d4a324c'
+            }]
+        }]
+    }],
+    [controlsUrl, {
+        name: '@highcharts/controls',
+        purl: 'pkg:npm/%40highcharts/controls@0.8.0',
+        version: '0.8.0',
+        kind: 'script',
+        callers: { 'examples/contour-mountain/index.html': 'f9bf189f0d3926186e2cf4eb36be68eeb4915e036857ff43989a40cf14f9762b' },
+        licenses: ['ISC'],
+        externalReferences: [{
+            type: 'distribution',
+            url: controlsUrl,
+            comment: 'Version selected by the example URL. jsDelivr may generate a minified browser build.'
+        }, {
+            type: 'distribution',
+            url: 'https://registry.npmjs.org/@highcharts/controls/-/controls-0.8.0.tgz',
+            hashes: [{
+                alg: 'SHA-512',
+                content: '1d05b0075035e8baef962a255c785547844ff322bc48e0989b3f6195740741974acfc17b0dd1eef6dfd0fcc1890f510f4169c967c69f12a358c1b385f4e17b85'
+            }]
+        }]
+    }],
+    fontAwesomePackage('4.3.0', '41b9ed01103e6820c3cb043ba7ddab30ecd3f4c0', 'font-awesome.min.css',
+        '541ac58217a8ade1a5e292a65a0661dc9db7a49ae13654943817a4fbc6761afd', 'stylesheet-import', {
+            'examples/area-race-chart/index.html': '3380113ad38597eaa2e5f0488a58ffdbc581d1a2b8ca1f96a0b5d4c13f922d0c',
+            'examples/bar-race/index.html': '4adb2a5b66efccdfaf6529bed4680146ee0169b1efeb864984f73ad91e973341',
+            'examples/donut-race/index.html': 'b51deaae8ce7fe30013f01bd55365bd2ceeb9db88271f9b29d76299d5b4ad0b3',
+            'examples/line-race/index.html': '917135fa8b913bc85b31c2abcdce5092fc9f8986d826374fd7036c2dab69f76d'
+        }),
+    fontAwesomePackage('4.0.3', '0373b63c16d7aa31b6715c3f81a98a2ffb9f40a6', 'font-awesome.css',
+        '3083e8d3b21ddc3f0e6d65ec3580aa6edfaadca5d9737d9caa27e6a233e1ccf3', 'stylesheet', {
+            'examples/combo-meteogram/index.html': '347cc10bc3a891b639d9f1fb22f0f09e5cd69ac6f329e51216fe5073156cb7a9'
+        }),
+    fontAwesomePackage('3.2.1', 'b1a8ad47303509e70e56079396fad2afadfd96d5', 'font-awesome.css',
+        '22a22e76f4de930e54dd33af00c71b68828847409e5e79787df5224dd9776c6f', 'stylesheet', {
+            'examples/html-legend/index.html': '1b4d25fe37082b1f68a6dc770785f988ddd19390f5618a3d387ff67f9d0a4920'
+        })
+]);
 const cssString = String.raw`(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')`;
 const cssUrl = String.raw`\burl\(\s*(?:${cssString}|[^)]*)\s*\)`;
 const cssTokens = new RegExp(String.raw`/\*[\s\S]*?\*/|@import\s*(${cssUrl}|${cssString})|(${cssUrl})|${cssString}`, 'giu');
@@ -196,7 +282,8 @@ function inspectExample(path, html, digests, stylesheets) {
                 continue;
             }
             if (script.hasAttribute('src')) {
-                recordReference('script', script.getAttribute('src'), path, document.baseURI);
+                const integrity = script.getAttribute('integrity')?.trim();
+                recordReference('script', script.getAttribute('src'), path, document.baseURI, integrity ? { integrity } : {});
             } else if (script.textContent.trim()) {
                 const text = script.textContent;
                 const scriptBytes = Buffer.from(text);
@@ -223,7 +310,8 @@ function inspectExample(path, html, digests, stylesheets) {
         }
         for (const link of document.querySelectorAll('link[href]')) {
             if (link.rel.toLowerCase().split(/\s+/u).includes('stylesheet')) {
-                recordReference('stylesheet', link.getAttribute('href'), path, document.baseURI);
+                const integrity = link.getAttribute('integrity')?.trim();
+                recordReference('stylesheet', link.getAttribute('href'), path, document.baseURI, integrity ? { integrity } : {});
             }
         }
         for (const style of document.querySelectorAll('style')) {
@@ -290,6 +378,21 @@ function easingComponent(page) {
         }],
         properties: [{ name: 'highcharts:copied-source:assignment-sha256', value: easingAssignmentSha256 }],
         evidence: { occurrences: [{ location: page.path }] }
+    };
+}
+
+function externalPackageComponent({ purl, name, version, licenses, externalReferences, integrity }) {
+    return {
+        type: 'library',
+        'bom-ref': purl,
+        name,
+        version,
+        purl,
+        scope: 'optional',
+        description: 'External browser dependency declared by shipped examples.',
+        licenses: licenses.map(id => ({ license: { id } })),
+        properties: [{ name: 'highcharts:external-resource:verification', value: integrity ? 'subresource-integrity' : 'versioned-url' }],
+        externalReferences
     };
 }
 
@@ -390,7 +493,7 @@ export function addCoreDocumentGraph(details, { files, pages = [], stylesheets }
         ...document,
         component: memberComponent(document.path, document.sha256, Boolean(document.inlineScripts))
     }));
-    for (const { path, inlineScripts, references, error, component } of documents) {
+    for (const { path, sha256: digest, inlineScripts, references, error, component } of documents) {
         if (!component) {
             continue;
         }
@@ -435,6 +538,15 @@ export function addCoreDocumentGraph(details, { files, pages = [], stylesheets }
                     url: evidence.url,
                     comment: 'Optional runtime resource declared by this shipped document.'
                 });
+            }
+            const dependency = externalPackages.get(evidence.url);
+            if (dependency && evidence.status === 'external' && dependency.callers[path] === digest &&
+                evidence.kind === dependency.kind && evidence.integrity === dependency.integrity) {
+                if (!details.components.some(candidate => candidate['bom-ref'] === dependency.purl)) {
+                    details.components.push(externalPackageComponent(dependency));
+                }
+                evidence.componentRef = dependency.purl;
+                dependsOn.add(dependency.purl);
             }
             const value = JSON.stringify(evidence);
             if (!observed.has(value)) {

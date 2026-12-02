@@ -64,12 +64,25 @@ remain open below.
 | --- | --- | ---: |
 | jsPDF `jpeg_support.js` 34–53 | The [64lines C example](https://web.archive.org/web/20131016210645id_/http://www.64lines.com/jpeg-width-height) by Michael Petrov uses the same marker scan, offsets for width and height, and segment-length progression. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js) carries the attribution. The archive preserves the copyright notice. The reuse terms and copied revision are unresolved. | 697 / 312 |
 | jsPDF `addimage.js` 211–288 | [Jason Siefken's first jsPDF attribution](https://github.com/parallax/jsPDF/commit/b648c52e63e9f714fefa54ed88b05449f2eab31c) and [2012 pull request](https://github.com/parallax/jsPDF/pull/16) name pdf.js. The [fork's image writer](https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/lib/pdf.js#L287-L324) has exactly the same body up to line endings, including its unusual transparency indexing and mask output inside the loop. The [first fork commit](https://github.com/stepanini15/pdf.js/commit/2dd1a6242a2c94b74a1bc5cc33f4fb4345ec47dc) retains the commented PHP statements whose order and text match [FPDF 1.7](https://www.fpdf.org/en/dl.php?v=17&f=zip), `fpdf.php` 1629–1661. [The fork's MIT notice](https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/MIT-LICENSE) and the FPDF archive's `license.txt` apply to the lineage. | 2,044 / 1,022 |
-| jsPDF `context2d.js` 2535–2566 | `createSmallArc` uses Riškus's formula as corrected in [Hans Muller's article](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html). The independent [2013 Java translation](https://github.com/uq-eresearch/aorra/blob/3aed6ae8c0fe0bbd881634efecef92375410042d/app/graphics/GraphUtils.java#L324-L377) names `PathArcUtils.as` and shares the same distinctive comments, intermediate names, ordered symmetry operations and return-point rotations as [the first jsPDF version](https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L365-L414). [Muller grants CC BY 3.0 for the example code](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html?showComment=1319145463173#c2014794967924015357). The original ActionScript download remains unavailable. | 641 / 275 |
+| jsPDF `context2d.js` 2495–2526 and 2535–2566 | Both `createArc` and `createSmallArc` adapt [Hans Muller's original PathArcUtils.as](https://web.archive.org/web/20201018133641id_/https://sites.google.com/site/hansmuller/flex-blog/PathArcUtils.as), lines 191–216 and 229–267. The original file states CC BY 3.0. [The 2014 jsPDF port](https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L322-L414) changes normalization and sweep direction while keeping the key splitting logic. The small-arc function retains the original body after removing ActionScript syntax. | 1,422 / 466 |
 | jsPDF `ttffont.js`, twenty method regions | Binary readers, font-table parsers, glyph encoders and subsetting methods correspond to the MIT-licensed JavaScript in fifteen `js/data.js` and `js/font/**` files from [PDFKit 0.2.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz) and [0.3.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz). The fifteen files are identical between the two integrity-verified releases. [The first jsPDF import](https://github.com/parallax/jsPDF/commit/fe0abfba74487891fda8ae697ec6ff4a65c76ffd) and [its pull request](https://github.com/parallax/jsPDF/pull/1398) do not identify the adopted release. | 18,166 / 11,709 |
 | `pako@2.1.0/dist/pako.esm.mjs`, eleven port regions | The [pako port notice](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/README) names zlib 1.2.8 and distinguishes the Zlib license and JavaScript contributions under MIT. The [pako release notes](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/CHANGELOG.md#L9-L12) record the sync to 1.2.12. The [updated zlib symbol buffer](https://github.com/madler/zlib/blob/21767c654d31d2dccdde4330529775c6c5fd5389/deflate.c#L327-L377) and [pako port](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/deflate.js#L1514-L1564) verify that sync in shipped code. | 167,311 / 34,997 |
 | `fflate@0.8.1/esm/browser.js` 428–443 and 457–485 | [fflate](https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L431-L489) credits UZIP.js in the Huffman tree builder. Both the three-index queue merge and the code-length debt adjustment correspond to the historical [Photopea implementation](https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/UZIP.js#L510-L544), whose [MIT notice](https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/LICENSE) is preserved. The adopted revision remains unresolved. | 1,325 / 431 |
 | `svgpath@2.5.0/lib/path_parse.js` 114–173 | The file credits Esprima in the digit scan, decimal and exponent branches. The distinctive leading-zero comment and sequence agree with [historical Esprima](https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/esprima.js#L839-L898), under [BSD-2-Clause](https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/LICENSE.BSD). The adopted release remains unresolved. | 1,330 / 147 |
 | `svgpath@2.5.0/lib/path_parse.js` 185–207 | The file credits Raphaël in command grouping. The repeated moveto, Catmull–Rom and ordinary command branches agree with [historical Raphaël](https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L946-L982), under [MIT](https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L1-L19). The adopted release remains unresolved. | 527 / 63 |
+
+The original `PathArcUtils.as` is 10,850 bytes. Its SHA-256 is
+`ea2d500161d719f864a67ea1d2d06bee79f5d908e84ef553124119451912864e`.
+The [archived file cabinet](https://web.archive.org/web/20201018133816id_/https://sites.google.com/site/hansmuller/flex-blog)
+identifies the attachment as `wuid:gx:10bf59959efdd643`, revision 1,
+uploaded by Hans Muller on October 20, 2011. The raw archive URL above
+follows the recorded redirect to the original attachment response.
+The optional [maintainer verifier](core-zip-replay.md) checks those exact
+bytes and the positive mapped spans in both jsPDF wrappers. It compares the
+full small-arc body and the preserved epsilon, loop conditions, loop
+statements and return value of the wider method. The wider method has
+781 source-build and 191 minified spans. The small-arc method has 641
+source-build and 275 minified spans.
 
 The nested source audit checked the embedded module files, manifests and
 distributed notices in the nine lock-pinned npm packages. The embedded
@@ -142,17 +155,6 @@ regions. The complete UMD replays establish which source was built.
   with no generated mappings. The original import revision or patch from
   the jsPDF contributor or supplier would determine the adopted PDFKit
   release and any additional inherited code.
-- In context2d, the [2014 jsPDF change](https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L318-L363)
-  cites the [article describing PathArcUtils.createArc](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html).
-  A [2015 C# comparator](https://github.com/Simie/PrecisionEngineering/blob/1bc6666162d2770e184fba8735a01bc3cce87d55/Src/PrecisionEngineering/Utilities/BezierUtil.cs#L37-L77)
-  has the same descriptive comments and matching quarter-turn loop but
-  postdates jsPDF. Current jsPDF also changes normalization and sweep
-  direction. Its full `createArc` region (2495–2526) has 781 source-build
-  and 191 minified spans and SHA-256
-  `3b434f2c16bbe178091ea895c180eb12c8cc011448737d0c067d5dbfcd4bd458`.
-  The report records those bytes with origin and terms unresolved. The
-  ActionScript file from Hans Muller or a source copy retained by the jsPDF
-  contributor would establish the copied boundaries and applicable notice.
 - The exact Arabic data source release and the upstream reuse terms for
   64lines remain unresolved. A supplier generation record for the Arabic
   table and a primary reuse notice from the 64lines author would close those
@@ -206,7 +208,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/modules/canvas.js` | Exact Git content | Supplier source |
 | `src/modules/cell.js` | Exact Git content | Supplier source |
 | `src/libs/fontFace.js` | Exact Git content | Supplier source |
-| `src/modules/context2d.js` | Exact Git content | PathArcUtils adaptation corroborated by prior translation in `createSmallArc`. Wider `createArc` region has separate occurrence evidence with unresolved origin and terms |
+| `src/modules/context2d.js` | Exact Git content | Both mapped arc methods adapt the recovered CC BY 3.0 PathArcUtils attachment |
 | `fflate@0.8.1/esm/browser.js` | Exact lock-pinned npm content | Two mapped UZIP.js-derived Huffman tree regions and the separately credited bit-reversal region with unresolved origin and terms |
 | `src/modules/filters.js` | Exact Git content | Supplier source |
 | `src/modules/fileloading.js` | UMD preprocessor branches differ | Supplier source |

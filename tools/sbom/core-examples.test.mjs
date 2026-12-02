@@ -18,7 +18,7 @@ test('inventories optional example script and stylesheet references and shipped 
     const fixture = {
         [path]: `<!doctype html>
 <script src="../../code/chart%20file.js?v=1#test"></script>
-<script src="//cdn.example.net/chart.js"></script>
+<script src="//cdn.example.net/chart.js" integrity=" sha256-fixture "></script>
 <script src="../../code/missing.js"></script>
 <script src="/outside.js"></script>
 <script src="data:text/javascript,void%200"></script>
@@ -59,6 +59,7 @@ test('inventories optional example script and stylesheet references and shipped 
         sha256: sha256(fixture['code/chart file.js'])
     });
     assert.equal(page.references[1].url, 'https://cdn.example.net/chart.js');
+    assert.equal(page.references[1].integrity, 'sha256-fixture');
     assert(!Object.hasOwn(page.references[1], 'sha256'));
     assert.deepEqual(page.references.filter(reference => reference.kind.startsWith('stylesheet'))
         .map(({ kind, source, target, status }) => [kind, source, target ?? '', status]), [
@@ -187,4 +188,111 @@ test('adds exact document edges and reuses existing file identities without carr
         .map(({ value }) => JSON.parse(value));
     assert(styleProperties.some(({ reference, status }) => reference === 'missing.css' && status === 'missing'));
     assert(styleProperties.every(({ scope }) => scope === 'optional-runtime'));
+});
+
+test('identifies the external Math.js dependency only from the pinned example and integrity', () => {
+    const path = 'examples/combo-regression/index.html';
+    const pageDigest = 'de9acd275cac37bc5765885b565a193a7a1485235c01874ef7be3860b873a668';
+    const ref = 'pkg:npm/mathjs@14.5.2';
+    const url = 'https://cdnjs.cloudflare.com/ajax/libs/mathjs/14.5.2/math.js';
+    const integrity = 'sha512-5hEtzdapTmMV7yRGaMfgiw/LQDg/XFzj732lqeuMhvoofnXRIr6h+C/Qt4M61UrkiT3LwbusfC1+uohWyEYFKg==';
+    const reference = {
+        source: path,
+        kind: 'script',
+        status: 'external',
+        scope: 'optional-runtime',
+        reference: url,
+        url,
+        integrity
+    };
+    const page = {
+        path,
+        sha256: pageDigest,
+        inlineScripts: [],
+        references: [reference]
+    };
+    function graph(document, digest = document.sha256) {
+        const details = { components: [], dependencies: [] };
+        const files = [[document.path, digest]];
+        addCoreDocumentGraph(details, { files, pages: [document], stylesheets: [] });
+        assert.deepEqual(files, [[document.path, digest]]);
+        return details;
+    }
+    const { components, dependencies } = graph(page);
+    const dependency = components.find(component => component['bom-ref'] === ref);
+    assert.deepEqual([dependency.name, dependency.version, dependency.purl, dependency.scope], ['mathjs', '14.5.2', ref, 'optional']);
+    assert.deepEqual(dependency.licenses, [{ license: { id: 'Apache-2.0' } }]);
+    assert.deepEqual(dependency.properties, [
+        { name: 'highcharts:external-resource:verification', value: 'subresource-integrity' }
+    ]);
+    assert.equal(dependency.externalReferences[0].url, url);
+    assert.deepEqual(dependency.externalReferences[0].hashes,
+        [{ alg: 'SHA-256', content: '34ad0035836e0ee1cf5afebd0682e1719366fd4b44ffe4379ce015dd090514d6' }]);
+    assert(!Object.hasOwn(dependency, 'evidence'));
+    assert.deepEqual(dependencies, [
+        { ref: 'highcharts:example:' + path, dependsOn: [ref] },
+        { ref: 'product', dependsOn: ['highcharts:example:' + path] }
+    ]);
+    assert(components[0].properties.some(property => property.name === 'highcharts:document:reference' &&
+        JSON.parse(property.value).componentRef === ref));
+
+    const other = 'examples/other/index.html';
+    for (const details of [
+        graph(page, '0'.repeat(64)),
+        graph({ ...page, sha256: '0'.repeat(64) }),
+        graph({ ...page, path: other, references: [{ ...reference, source: other }] }),
+        graph({ ...page, references: [{ ...reference, integrity: '' }] }),
+        graph({ ...page, references: [{ ...reference, integrity: 'sha512-other' }] }),
+        graph({ ...page, references: [{ ...reference, url: 'https://example.test/math.js' }] })
+    ]) {
+        assert(!details.components.some(component => component['bom-ref'] === ref));
+        assert(!details.dependencies.some(edge => edge.dependsOn.includes(ref)));
+    }
+});
+
+test('records external package versions selected by exact example URLs without assigning SRI', () => {
+    const controlsRef = 'pkg:npm/%40highcharts/controls@0.8.0';
+    const fontRef = 'pkg:github/fortawesome/font-awesome@v';
+    const controls = 'https://cdn.jsdelivr.net/npm/@highcharts/controls@0.8.0';
+    const font = 'https://netdna.bootstrapcdn.com/font-awesome/';
+    const entries = [
+        ['contour-mountain', 'f9bf189f0d3926186e2cf4eb36be68eeb4915e036857ff43989a40cf14f9762b', 'script', controls, controlsRef],
+        ['area-race-chart', '3380113ad38597eaa2e5f0488a58ffdbc581d1a2b8ca1f96a0b5d4c13f922d0c', 'stylesheet-import', font + '4.3.0/css/font-awesome.min.css', fontRef + '4.3.0'],
+        ['bar-race', '4adb2a5b66efccdfaf6529bed4680146ee0169b1efeb864984f73ad91e973341', 'stylesheet-import', font + '4.3.0/css/font-awesome.min.css', fontRef + '4.3.0'],
+        ['combo-meteogram', '347cc10bc3a891b639d9f1fb22f0f09e5cd69ac6f329e51216fe5073156cb7a9', 'stylesheet', font + '4.0.3/css/font-awesome.css', fontRef + '4.0.3'],
+        ['html-legend', '1b4d25fe37082b1f68a6dc770785f988ddd19390f5618a3d387ff67f9d0a4920', 'stylesheet', font + '3.2.1/css/font-awesome.css', fontRef + '3.2.1']
+    ];
+    const pages = entries.map(([slug, digest, kind, url]) => {
+        const path = `examples/${slug}/index.html`;
+        return {
+            path,
+            sha256: digest,
+            inlineScripts: [],
+            references: [{ source: path, kind, status: 'external', scope: 'optional-runtime', reference: url, url }]
+        };
+    });
+    const unverified = {
+        ...pages[0],
+        path: 'examples/unverified/index.html',
+        references: [{ ...pages[0].references[0], source: 'examples/unverified/index.html' }]
+    };
+    const files = [...pages, unverified].map(page => [page.path, page.sha256]);
+    const details = { components: [], dependencies: [] };
+    addCoreDocumentGraph(details, { files, pages: [...pages, unverified], stylesheets: [] });
+    const external = details.components.filter(component => component.type === 'library');
+    assert.equal(external.length, 4);
+    for (const component of external) {
+        assert.equal(component.scope, 'optional');
+        assert(!Object.hasOwn(component, 'evidence'));
+        assert(!component.externalReferences[0].hashes);
+        assert.deepEqual(component.properties, [
+            { name: 'highcharts:external-resource:verification', value: 'versioned-url' }
+        ]);
+    }
+    const graph = new Map(details.dependencies.map(({ ref, dependsOn }) => [ref, dependsOn]));
+    for (const [index, page] of pages.entries()) {
+        assert.deepEqual(graph.get('highcharts:example:' + page.path), [entries[index][4]]);
+    }
+    assert(!graph.has('highcharts:example:' + unverified.path));
+    assert(graph.get('product').every(ref => ref.startsWith('highcharts:example:')));
 });

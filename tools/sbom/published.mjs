@@ -119,6 +119,19 @@ async function writeArtifact(output, stem, name, artifact, details, source, summ
         extra.fileIndexSha256 = sha256(fileBytes);
         extra.fileIndex = fileIndex;
         if (summarizeFiles) {
+            const generator = { type: 'application', name: 'Highcharts published product SBOM generator' };
+            bom.metadata.timestamp = new Date().toISOString();
+            if (process.env.GITHUB_ACTIONS === 'true' &&
+                process.env.GITHUB_REPOSITORY === 'highcharts/highcharts' &&
+                /^[a-f\d]{40}$/u.test(process.env.GITHUB_SHA ?? '')) {
+                generator.version = process.env.GITHUB_SHA;
+                generator.externalReferences = [{
+                    type: 'vcs',
+                    url: 'https://github.com/highcharts/highcharts/blob/' + generator.version + '/tools/sbom/published.mjs'
+                }];
+                bom.metadata.manufacturer = { name: 'Highsoft AS' };
+            }
+            bom.metadata.tools = { components: [generator] };
             Object.assign(extra, coreReleaseEvidence(bom, files, source, replayedEntries));
         }
     }

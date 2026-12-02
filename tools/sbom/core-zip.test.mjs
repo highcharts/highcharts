@@ -41,8 +41,6 @@ const pdfJsWriterRef = 'highcharts:copied-source:jspdf:pdf-js-image-writer';
 const pdfJsWriterName = 'pdf.js image writer adaptation (stepanini15)';
 const pathArcRef = 'highcharts:copied-source:jspdf:path-arc-utils';
 const pathArcName = 'PathArcUtils circular arc adaptation';
-const arcSplittingRef = 'highcharts:copied-source:jspdf:context2d-arc-splitting';
-const arcSplittingName = 'jsPDF context2d arc-splitting region';
 const zlibRef = 'highcharts:copied-source:pako:zlib-port';
 const zlibName = 'zlib JavaScript port';
 const uzipRef = 'highcharts:copied-source:fflate:uzip-huffman';
@@ -55,12 +53,12 @@ const raphaelRef = 'highcharts:copied-source:svgpath:raphael-path-command-groupi
 const raphaelName = 'Raphaël repeated SVG command adaptation';
 const scopedJsPdfSources = [
     webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
-    arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName, arcSplittingName,
+    arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName,
     zlibName, uzipName, bitReversalName
 ];
 const coreCopiedRefs = [
     webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
-    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, arcSplittingRef, zlibRef, uzipRef, bitReversalRef,
+    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, zlibRef, uzipRef, bitReversalRef,
     esprimaRef, raphaelRef
 ];
 const releaseVersion = '13.1.1';
@@ -118,7 +116,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
     assert.equal(verified.version, releaseVersion);
-    assert.equal(verified.components.length, 35);
+    assert.equal(verified.components.length, 34);
     assert(!Object.hasOwn(verified, 'supplierRuntimeRequirements'));
     const { revision, files: variants, sources } = vendor.copiedJsPdf;
     const jsPdf = verified.dependencies.find(node => node.ref === 'pkg:npm/jspdf@4.2.1');
@@ -256,8 +254,6 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     for (const [ref, name, parentRef, [minFile, sourceFile], lines, sourceSpans, minifiedSpans, licenses] of [
         [jpegDimensionsRef, jpegDimensionsName, jsPdf.ref, jsPdfLocations, '34-53', '697', '312', []],
         [pdfJsWriterRef, pdfJsWriterName, jsPdf.ref, jsPdfLocations, '211-288', '2044', '1022', ['MIT', 'FPDF']],
-        [pathArcRef, pathArcName, jsPdf.ref, jsPdfLocations, '2535-2566', '641', '275', ['CC-BY-3.0']],
-        [arcSplittingRef, arcSplittingName, jsPdf.ref, jsPdfLocations, '2495-2526', '781', '191', []],
         [bitReversalRef, bitReversalName, 'pkg:npm/fflate@0.8.1', jsPdfLocations, '61-64', '178', '109', []],
         [esprimaRef, esprimaName, 'pkg:npm/svgpath@2.5.0', svgLocations, '114-173', '1330', '147', ['BSD-2-Clause']],
         [raphaelRef, raphaelName, 'pkg:npm/svgpath@2.5.0', svgLocations, '185-207', '527', '63', ['MIT']]
@@ -276,16 +272,18 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(ref)).map(node => node.ref),
             [parentRef]);
     }
-    for (const [ref, source] of [
-        [arcSplittingRef, sources.context2dArcSplitting], [bitReversalRef, sources.fflateBitReversal]
-    ]) {
-        const component = verified.components.find(candidate => candidate['bom-ref'] === ref);
-        const props = new Map(component.properties.map(({ name, value }) => [name, value]));
-        assert.equal(props.get('highcharts:copied-source:origin-status'), 'unresolved');
-        assert.equal(props.get('highcharts:copied-source:license-status'), 'unresolved');
-        assert.equal(props.get('highcharts:copied-source:source-region-sha256'), source.sourceRegionSha256);
-        assert(!Object.hasOwn(component, 'licenses'));
-    }
+    const bitReversal = verified.components.find(candidate => candidate['bom-ref'] === bitReversalRef);
+    const bitReversalProperties = new Map(bitReversal.properties.map(({ name, value }) => [name, value]));
+    assert.equal(bitReversalProperties.get('highcharts:copied-source:origin-status'), 'unresolved');
+    assert.equal(bitReversalProperties.get('highcharts:copied-source:license-status'), 'unresolved');
+    assert.equal(bitReversalProperties.get('highcharts:copied-source:source-region-sha256'),
+        sources.fflateBitReversal.sourceRegionSha256);
+    assert(!Object.hasOwn(bitReversal, 'licenses'));
+    const pathArc = verified.components.find(candidate => candidate['bom-ref'] === pathArcRef);
+    assert.deepEqual(pathArc.externalReferences.find(({ type }) => type === 'distribution'),
+        sources.pathArcUtils.originReferences[0]);
+    assert(!pathArc.properties.some(({ name }) =>
+        ['highcharts:copied-source:origin-status', 'highcharts:copied-source:license-status'].includes(name)));
     const zlib = verified.components.find(component => component['bom-ref'] === zlibRef);
     assert(zlib.properties.some(({ name, value }) =>
         name === 'highcharts:copied-source:upstream-base-version' && value === '1.2.8'));
@@ -295,6 +293,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     for (const [ref, name, parentRef, regions, sourceSpans, minifiedSpans, licenses] of [
         [pdfkitRef, pdfkitName, jsPdf.ref,
             sources.pdfkitTrueType.sourceRegions.map(lines => lines.join('-')), '18166', '11709', ['MIT']],
+        [pathArcRef, pathArcName, jsPdf.ref, ['2495-2526', '2535-2566'], '1422', '466', ['CC-BY-3.0']],
         [uzipRef, uzipName, 'pkg:npm/fflate@0.8.1', ['428-443', '457-485'], '1325', '431', ['MIT']],
         [zlibRef, zlibName, 'pkg:npm/pako@2.1.0',
             vendor.copiedJsPdf.sources.zlibPort.sourceRegions.map(lines => lines.join('-')), '167311', '34997', ['Zlib', 'MIT']]
@@ -332,7 +331,6 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         pdfkitRef,
         pdfJsWriterRef,
         pathArcRef,
-        arcSplittingRef,
         zlibRef,
         uzipRef,
         bitReversalRef,
@@ -511,7 +509,6 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         [sources.pdfkitTrueType, pdfkitRef, ['core']],
         [sources.pdfJsImageWriter, pdfJsWriterRef, ['core']],
         [sources.pathArcUtils, pathArcRef, ['core']],
-        [sources.context2dArcSplitting, arcSplittingRef, ['core']],
         [sources.zlibPort, zlibRef, ['core']],
         [sources.uzipHuffman, uzipRef, ['core']],
         [sources.fflateBitReversal, bitReversalRef, ['core']],

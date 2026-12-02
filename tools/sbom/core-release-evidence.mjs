@@ -4,6 +4,7 @@
 
 import { coreFileProvenance } from './core-provenance.mjs';
 import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
+import { addCoreRuntimeUrls } from './core-runtime-urls.mjs';
 import { recordLegacyIconDifference } from './core-webpack-provenance.mjs';
 
 function chartFileCategory(path) {
@@ -135,6 +136,10 @@ export function coreReleaseEvidence(bom, files, source, replayedEntries) {
     }
     const root = bom.metadata.component;
     addCoreReleaseMetadata(root, source, files);
+    const runtimeUrls = addCoreRuntimeUrls(components, files, source.channel, root.version);
+    if (runtimeUrls.length) {
+        extra.runtimeUrlEvidence = runtimeUrls;
+    }
     const runtimeRequirements = coreRuntimeRequirements(source.channel, files);
     if (runtimeRequirements.length) {
         extra.runtimeRequirements = runtimeRequirements;

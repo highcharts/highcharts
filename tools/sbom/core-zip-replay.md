@@ -80,6 +80,22 @@ hashes. It validates the Terser and TypeScript tarballs against those locks
 before executing the compiler entries. The verifier uses the repository's
 installed dependencies and needs no network access.
 
+To verify Hans Muller's original CC BY 3.0 ActionScript and its two mapped
+jsPDF adaptations, save the exact archived attachment and pass it to the verifier.
+
+```sh
+curl -fsSL "https://web.archive.org/web/20201018133641id_/https://sites.google.com/site/hansmuller/flex-blog/PathArcUtils.as" \
+  -o "$inputs/PathArcUtils.as"
+node tools/sbom/core-zip-replay.mjs --zip "$inputs/core.zip" --inputs "$inputs" \
+  --path-arc-utils "$inputs/PathArcUtils.as"
+```
+
+The verifier pins the ActionScript's original bytes, including line endings.
+It checks the small-arc method body after removing ActionScript declaration
+syntax. For general arcs it compares the epsilon, loop condition, inherited
+loop statements and return value. Both published maps must have positive
+spans for both regions.
+
 - For jsPDF, compare seven unminified helper ASTs to the generated definitions
   in `@babel/helpers@7.28.3`. The AST comparison strips syntax offsets and
   normalizes references to the helper names Rollup binds. Replay the normalized

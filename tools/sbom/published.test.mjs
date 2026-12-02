@@ -222,6 +222,8 @@ for (const [scenario, expectedNote] of [
                 category: 'standalone-esm', indexedFiles: 1, filesWithComponentOccurrences: Number(artifact.channel === 'zip')
             });
             assert.equal(bom.compositions[0].aggregate, 'incomplete');
+            assert.equal(new Date(bom.metadata.timestamp).toISOString(), bom.metadata.timestamp);
+            assert.equal(bom.metadata.tools.components[0].name, 'Highcharts published product SBOM generator');
         }
         assert.deepEqual(zipArtifact.fileSummary.categories.filter(category => category.category === 'example-html'), [{
             category: 'example-html', indexedFiles: 1, filesWithComponentOccurrences: 1
