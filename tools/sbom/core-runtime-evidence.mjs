@@ -2,6 +2,9 @@
  * Copyright (C) Highsoft AS
  */
 
+import { createRequire } from 'node:module';
+
+const autoload = createRequire(import.meta.url)('./core-autoload-pins.json');
 const fontsEndpoint = 'https://fonts.googleapis.com/css?family=';
 const exportEndpoint = 'https://export-svg.highcharts.com';
 
@@ -57,6 +60,12 @@ const themeRoutes = [{
     }
 }];
 
+const exportingEsmPath = 'es-modules/Extensions/Exporting/Exporting.js';
+const exportingEs5Path = 'es5/es-modules/Extensions/Exporting/Exporting.js';
+const exportingCallers = {
+    [exportingEsmPath]: '6e9abfbabb494d252a3dfa208fca91fe2ea3d683de9aad8f7006ab98469c9cbd',
+    [exportingEs5Path]: '2ba1d93a3f7945ba65f8d9b22b27b359ec812f3b1312769deb8c5ee5fee4c742'
+};
 const exportRoute = {
     resources: [{
         kind: 'export-service',
@@ -65,21 +74,21 @@ const exportRoute = {
         activation: 'Server export or automatic PDF fallback from failed local export, when exporting.url retains its default.'
     }],
     callers: {
-        'es-modules/Extensions/Exporting/Exporting.js': '6e9abfbabb494d252a3dfa208fca91fe2ea3d683de9aad8f7006ab98469c9cbd',
+        [exportingEsmPath]: exportingCallers[exportingEsmPath],
         'modules/exporting.js': '0fb0333e6e628c185e4bcd546909c7eee3fc3de0064bdf13c80036b9f0f85e99',
         'modules/exporting.src.js': '6a47325d95c5d3d6eeef7a29e766d6b0dd9a1bf1d4553880ed9939b0bc594c72',
         'esm/modules/exporting.js': 'c0694d8ebfd5bb8bef466f1fd16c4913daf45cf3166f441484fc4f9f22307d6f',
         'esm/modules/exporting.src.js': '07cb99f960418b540b4e40f277a5f6f8eb061016808eed5be2fbf29bb0f43e86',
-        'es5/es-modules/Extensions/Exporting/Exporting.js': '2ba1d93a3f7945ba65f8d9b22b27b359ec812f3b1312769deb8c5ee5fee4c742',
+        [exportingEs5Path]: exportingCallers[exportingEs5Path],
         'es5/modules/exporting.js': 'd62a2d01d4fd7c38ab9c0fd51b50b7288138f541c0b8ddacfc74fcd9aa07cbbf',
         'es5/modules/exporting.src.js': 'ddbc3403d51b8c403c82e047f64d9d967bfe3500abd45b02b8a69b26e4bec1a7'
     },
     configuration: {
-        'es-modules/Extensions/Exporting/Exporting.js': [{
+        [exportingEsmPath]: [{
             path: 'es-modules/Extensions/Exporting/ExportingDefaults.js',
             sha256: 'f8ed68de00708abd9a437ec644939508f7283310268e1c88fb5888488211e19e'
         }],
-        'es5/es-modules/Extensions/Exporting/Exporting.js': [{
+        [exportingEs5Path]: [{
             path: 'es5/es-modules/Extensions/Exporting/ExportingDefaults.js',
             sha256: '978be4094ccc76f5f895d1e0ea4f9f77fe65fc6c526064e5c2455236b09bd830'
         }]
@@ -224,31 +233,147 @@ const tileRoutes = tileLayouts.flatMap(({ prefix, caller, registry }, layout) =>
     }
 })));
 
-export function addCoreRuntimeUrls(components, files, channel, version) {
+const exportResolution = 'Uses a preloaded browser global or fetches the script from the configured exporting.libURL.';
+const autoloadRoutes = [
+    { mode: 'relative-esm-import', directory: 'esm/', extension: '.js' },
+    { mode: 'relative-esm-import', directory: 'esm/', extension: '.src.js' },
+    { mode: 'script-tag', directory: '', extension: '.js' },
+    { mode: 'script-tag', directory: '', extension: '.src.js' }
+];
+const autoloadUnresolved = [
+    'Loader.use accepts additional targets.',
+    'Loader.setRoot accepts a user-supplied root and extension.',
+    'External deployment paths and the bytes served there require deployment evidence.',
+    'Imports from the standalone Loader.js depend on the consuming layout and root.'
+];
+
+const loaders = [{
+    callers: exportingCallers,
+    targets: ['canvg.js'],
+    resolution: exportResolution,
+    activation: 'Image export using the canvg fallback, when canvg is absent from the browser global.'
+}, {
+    callers: {
+        'es-modules/Extensions/OfflineExporting/OfflineExporting.js': 'd4d2220bae443e2931772d610f52d7ad862d1b700d580a4927f686aa2c471d2d',
+        'es5/es-modules/Extensions/OfflineExporting/OfflineExporting.js': 'e66591e04b83c739bbeedf86fb91b5c91e8a67df7be2fb4da9784ff90cefa6bc'
+    },
+    targets: ['jspdf.js', 'svg2pdf.js'],
+    resolution: exportResolution,
+    activation: 'Local PDF export when jsPDF or svg2pdf is absent from the browser global.'
+}, {
+    callers: {
+        'es-modules/Maps/GeoJSONComposition.js': '8bdb1205981ecd95bdec001d9efa521ed01998a84e98d537bbf3b7c455be4c97',
+        'es5/es-modules/Maps/GeoJSONComposition.js': 'b751165918352d7b525f47a3736fb263bf8726959f6d6843b95b00c8d4d9fe8b'
+    },
+    targets: ['proj4'],
+    activation: 'Legacy coordinate transforms that specify a projection.',
+    resolution: 'Uses the provider supplied in chart.proj4 or window.proj4.'
+}, {
+    callers: { [autoload.loader.path]: autoload.loader.sha256 },
+    targets: ['Highcharts modules', 'Highcharts stylesheets'],
+    activation: 'The autoload chart factories select files according to the chart configuration.',
+    resolution: 'Imports modules for a relative root, or loads scripts and stylesheets from the selected root.',
+    checkAutoload: true
+}];
+
+function matchingCallers(callers, digest) {
+    return Object.entries(callers).filter(([path, sha256]) => digest(path) === sha256);
+}
+
+function autoloadProof(digest, prefix) {
+    function checkedMember(path, expected, present = true) {
+        const location = prefix + path;
+        const observed = digest(path);
+        if (present && observed === expected) {
+            return { location, sha256: expected, status: 'eligible' };
+        }
+        if (!observed) {
+            return { location, status: 'missing' };
+        }
+        return { location, status: 'unverified', observedSha256: observed, ...(present && { expectedSha256: expected }) };
+    }
+
+    function candidate(path) {
+        const [sha256, zipPresent] = autoload.files[path];
+        return checkedMember(path, sha256, !prefix || zipPresent);
+    }
+
+    const mapping = checkedMember(autoload.mapping.path, autoload.mapping.sha256);
+    const common = { version: autoload.version, mapping, unresolved: autoloadUnresolved };
+    if (mapping.status !== 'eligible') {
+        return { ...common, status: 'unavailable', reason: 'The packed dependency mapping is missing or differs from the release.' };
+    }
+    const routes = autoloadRoutes.map(({ mode, directory, extension }) => {
+        const path = directory + 'highcharts-autoload' + extension;
+        const caller = checkedMember(path, autoload.callers[path]);
+        return {
+            mode,
+            extension,
+            caller,
+            ...(caller.status === 'eligible' && {
+                candidates: autoload.modules.map(module => candidate(directory + module + extension))
+            })
+        };
+    });
+    return {
+        ...common,
+        status: 'conditional',
+        resolution: 'Candidates apply when the bundled caller and its targets are served in the recorded archive layout.',
+        optionMappings: autoload.mapping.options,
+        factoryTargets: autoload.factoryTargets,
+        routes,
+        stylesheets: {
+            mode: 'script-tag',
+            ...(routes.some(({ mode, caller }) => mode === 'script-tag' && caller.status === 'eligible') && {
+                candidates: autoload.cssTargets.map(candidate)
+            }),
+            relativeEsm: 'skipped'
+        }
+    };
+}
+
+function coreRuntimeRequirements(digest, prefix, version) {
+    const requirements = [];
+    for (const { callers: pins, targets, activation, resolution, checkAutoload } of loaders) {
+        const callers = matchingCallers(pins, digest);
+        if (callers.length) {
+            requirements.push({
+                callers: callers.map(([path, sha256]) => ({ location: prefix + path, sha256 })),
+                targets,
+                activation,
+                resolution,
+                ...(checkAutoload && version === autoload.version && {
+                    autoload: autoloadProof(digest, prefix)
+                })
+            });
+        }
+    }
+    return requirements;
+}
+
+function addCoreRuntimeUrls(components, digest, prefix, channel, version) {
     if (version !== '13.1.1' || (channel !== 'npm' && channel !== 'zip')) {
         return [];
     }
-    const prefix = channel === 'zip' ? 'code/' : '';
-    const digests = new Map(files);
     const refs = new Map(components.map(component => [component['bom-ref'], component]));
     const evidence = new Map();
     for (const { resources, callers, configuration } of [...themeRoutes, exportRoute, ...googleRoutes, ...tileRoutes]) {
-        for (const [path, sha256] of Object.entries(callers)) {
+        for (const [path, sha256] of matchingCallers(callers, digest)) {
             if (channel === 'npm' && path.startsWith('es5/')) {
                 continue;
             }
             const location = prefix + path;
             const component = refs.get('highcharts:module:' + path);
-            if (digests.get(location) !== sha256 ||
-                !component?.hashes?.some(hash => hash.alg === 'SHA-256' && hash.content === sha256) ||
+            if (!component?.hashes?.some(hash => hash.alg === 'SHA-256' && hash.content === sha256) ||
                 !component.evidence?.occurrences?.some(occurrence => occurrence.location === location)) {
                 continue;
             }
-            const configurationFiles = (configuration?.[path] ?? []).map(({ path: source, sha256: digest }) =>
-                ({ location: prefix + source, sha256: digest }));
-            if (configurationFiles.some(file => digests.get(file.location) !== file.sha256)) {
+            const pins = configuration?.[path] ?? [];
+            if (pins.some(pin => digest(pin.path) !== pin.sha256)) {
                 continue;
             }
+            const configurationFiles = pins.map(({ path: source, sha256: expected }) =>
+                ({ location: prefix + source, sha256: expected }));
             const entry = evidence.get(location) ?? { location, sha256, references: [] };
             evidence.set(location, entry);
             for (const resource of resources) {
@@ -274,4 +399,16 @@ export function addCoreRuntimeUrls(components, files, channel, version) {
         }
     }
     return [...evidence.values()];
+}
+
+export function addCoreRuntimeEvidence(components, files, channel, version) {
+    const digests = new Map(files);
+    const prefix = channel === 'zip' ? 'code/' : '';
+    function digest(path) {
+        return digests.get(prefix + path);
+    }
+    return {
+        runtimeUrlEvidence: addCoreRuntimeUrls(components, digest, prefix, channel, version),
+        runtimeRequirements: coreRuntimeRequirements(digest, prefix, version)
+    };
 }

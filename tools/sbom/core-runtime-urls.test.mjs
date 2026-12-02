@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addCoreRuntimeUrls } from './core-runtime-urls.mjs';
+import { addCoreRuntimeEvidence } from './core-runtime-evidence.mjs';
 
 const darkPath = 'es-modules/Extensions/Themes/DarkUnica.js';
 const darkHash = '0dc605459319ae38bf98fb60da04f0ffe01b49aab32fdbc06bd283e5eb2a2d1b';
@@ -23,6 +23,10 @@ function component(path, content, channel = 'npm') {
         hashes: [{ alg: 'SHA-256', content }],
         evidence: { occurrences: [{ location: channel === 'zip' ? 'code/' + path : path }] }
     };
+}
+
+function addCoreRuntimeUrls(components, files, channel, version) {
+    return addCoreRuntimeEvidence(components, files, channel, version).runtimeUrlEvidence;
 }
 
 test('proves only archive-local JS callers with the pinned runtime URL bytes', () => {
@@ -49,17 +53,43 @@ test('proves only archive-local JS callers with the pinned runtime URL bytes', (
     assert.deepEqual(addCoreRuntimeUrls([component(darkPath, 'a'.repeat(64))], files, 'npm', '13.1.1'), []);
 });
 
-test('checks the exporting defaults independently and preserves the runtime version template', () => {
-    const caller = component(exportingPath, exportingHash);
-    const files = [[exportingPath, exportingHash], [exportingDefaults, exportingDefaultsHash]];
-    assert.deepEqual(addCoreRuntimeUrls([caller], files.slice(0, 1), 'npm', '13.1.1'), []);
-    assert.deepEqual(addCoreRuntimeUrls([caller], [files[0], [exportingDefaults, '0'.repeat(64)]], 'npm', '13.1.1'), []);
-    const [entry] = addCoreRuntimeUrls([caller], files, 'npm', '13.1.1');
-    const [reference] = entry.references;
-    assert.equal(reference.urlTemplate, 'https://export-svg.highcharts.com?v=${H.version}');
-    assert.equal(caller.externalReferences[0].url, 'https://export-svg.highcharts.com');
-    assert.deepEqual(reference.configuration, [{ location: exportingDefaults, sha256: exportingDefaultsHash }]);
-    assert.deepEqual(JSON.parse(caller.properties[0].value), reference);
+test('checks the shared exporting caller and its defaults independently in both archives', () => {
+    const stale = '0'.repeat(64);
+    for (const [channel, directory, callerHash, defaultsHash] of [
+        ['npm', '', exportingHash, exportingDefaultsHash],
+        ['zip', 'es5/', '2ba1d93a3f7945ba65f8d9b22b27b359ec812f3b1312769deb8c5ee5fee4c742',
+            '978be4094ccc76f5f895d1e0ea4f9f77fe65fc6c526064e5c2455236b09bd830']
+    ]) {
+        const path = directory + exportingPath;
+        const prefix = channel === 'zip' ? 'code/' : '';
+        const callerLocation = prefix + path;
+        const defaultsLocation = prefix + directory + exportingDefaults;
+        const files = [[callerLocation, callerHash], [defaultsLocation, defaultsHash]];
+
+        const caller = component(path, callerHash, channel);
+        const missingDefaults = addCoreRuntimeEvidence([caller], [files[0]], channel, '13.1.1');
+        const changedDefaults = addCoreRuntimeEvidence([caller], [files[0], [defaultsLocation, stale]], channel, '13.1.1');
+        const changedCaller = addCoreRuntimeEvidence([caller], [[callerLocation, stale], files[1]], channel, '13.1.1');
+        assert.deepEqual(missingDefaults.runtimeUrlEvidence, []);
+        assert.deepEqual(changedDefaults.runtimeUrlEvidence, []);
+        assert.deepEqual(changedCaller.runtimeUrlEvidence, []);
+        assert.deepEqual(changedCaller.runtimeRequirements, []);
+        assert(!caller.externalReferences);
+        assert(!caller.properties);
+
+        const { runtimeRequirements, runtimeUrlEvidence: [entry] } =
+            addCoreRuntimeEvidence([caller], files, channel, '13.1.1');
+        assert.equal(runtimeRequirements.length, 1);
+        assert.deepEqual(runtimeRequirements[0].targets, ['canvg.js']);
+        assert.deepEqual(runtimeRequirements[0].callers, [{ location: callerLocation, sha256: callerHash }]);
+        assert.deepEqual(missingDefaults.runtimeRequirements, runtimeRequirements);
+        assert.deepEqual(changedDefaults.runtimeRequirements, runtimeRequirements);
+        const [reference] = entry.references;
+        assert.equal(reference.urlTemplate, 'https://export-svg.highcharts.com?v=${H.version}');
+        assert.equal(caller.externalReferences[0].url, 'https://export-svg.highcharts.com');
+        assert.deepEqual(reference.configuration, [{ location: defaultsLocation, sha256: defaultsHash }]);
+        assert.deepEqual(JSON.parse(caller.properties[0].value), reference);
+    }
 });
 
 test('records spreadsheet and tile templates separately from concrete URL identities', () => {

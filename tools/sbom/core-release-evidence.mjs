@@ -4,8 +4,7 @@
 
 import { addCustomEventPolyfill } from './core-custom-event.mjs';
 import { coreFileProvenance, recordLegacyIconDifference } from './core-provenance.mjs';
-import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
-import { addCoreRuntimeUrls } from './core-runtime-urls.mjs';
+import { addCoreRuntimeEvidence } from './core-runtime-evidence.mjs';
 
 function chartFileCategory(path) {
     const codePath = path.replace(/^code\//u, '');
@@ -137,11 +136,12 @@ export function coreReleaseEvidence(bom, files, source, replayedEntries) {
     }
     const root = bom.metadata.component;
     addCoreReleaseMetadata(root, source, files);
-    const runtimeUrls = addCoreRuntimeUrls(components, files, source.channel, root.version);
-    if (runtimeUrls.length) {
-        extra.runtimeUrlEvidence = runtimeUrls;
+    const { runtimeUrlEvidence, runtimeRequirements } = addCoreRuntimeEvidence(
+        components, files, source.channel, root.version
+    );
+    if (runtimeUrlEvidence.length) {
+        extra.runtimeUrlEvidence = runtimeUrlEvidence;
     }
-    const runtimeRequirements = coreRuntimeRequirements(source.channel, files, root.version);
     if (runtimeRequirements.length) {
         extra.runtimeRequirements = runtimeRequirements;
         (root.properties ??= []).push(...runtimeRequirements.map(requirement => ({

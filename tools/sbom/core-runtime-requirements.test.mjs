@@ -5,9 +5,13 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
+import { addCoreRuntimeEvidence } from './core-runtime-evidence.mjs';
 
 const autoload = createRequire(import.meta.url)('./core-autoload-pins.json');
+
+function coreRuntimeRequirements(channel, files, version) {
+    return addCoreRuntimeEvidence([], files, channel, version).runtimeRequirements;
+}
 
 test('conditional providers are bound to the specific archive caller bytes', () => {
     const caller = 'es-modules/Maps/GeoJSONComposition.js';
