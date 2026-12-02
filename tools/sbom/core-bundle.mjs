@@ -161,16 +161,19 @@ export function bundleInventory(modules, version, location) {
     };
 }
 
-export async function attributeBundle({ entry, source, bundle, map, files, version, sourceRoot = './code/' }) {
+export async function attributeBundle({
+    entry, source, bundle, map, expectedMapSha256, files, version, sourceRoot = './code/', sourceRegions = []
+}) {
     const sourceBytes = Buffer.from(source);
     const bundleBytes = Buffer.from(bundle);
-    const mapBytes = Buffer.from(map);
     const sourceText = sourceBytes.toString('utf8');
     assert(sourceBytes.equals(Buffer.from(sourceText)), `Source for ${entry} is not valid UTF-8`);
 
     const replay = await scriptsMinify(sourceText, ('/' + entry).includes('/esm/'));
     assert(bundleBytes.equals(Buffer.from(replay.code)), `The minified entry differs from SWC replay (${entry})`);
-    assert(mapBytes.equals(Buffer.from(replay.map)), `The source map differs from SWC replay (${entry})`);
+    const mapSha256 = sha256(replay.map);
+    assert(map === undefined ? mapSha256 === expectedMapSha256 : Buffer.from(map).equals(Buffer.from(replay.map)),
+        `The source map differs from SWC replay (${entry})`);
 
     const sourceMap = JSON.parse(replay.raw.map);
     const emptyReplay = !bundleBytes.length && !sourceMap.sources.length && !sourceMap.mappings;
@@ -180,8 +183,16 @@ export async function attributeBundle({ entry, source, bundle, map, files, versi
 
     const lines = sourceText.split('\n');
     const { origins, modules } = moduleLines(lines, files, sourceRoot);
-    const attributedBytes = countMappedBytes(sourceMap, lines, origins, replay.raw.code, replay.code);
-    assert(attributedBytes <= bundleBytes.length, `SWC attributed more bytes than shipped in ${entry}`);
+    const regions = sourceRegions.map(({ name, start, end }) => {
+        assert(Number.isInteger(start) && Number.isInteger(end) && 0 <= start && start < end && end <= lines.length &&
+            !origins.slice(start, end).some(Boolean), `Overlapping or invalid verified source region in ${entry}`);
+        const region = { name, attributedBytes: 0, rangeCount: 0 };
+        origins.fill(region, start, end);
+        return region;
+    });
+    const allAttributedBytes = countMappedBytes(sourceMap, lines, origins, replay.raw.code, replay.code);
+    const attributedBytes = allAttributedBytes - regions.reduce((sum, region) => sum + region.attributedBytes, 0);
+    assert(allAttributedBytes <= bundleBytes.length, `SWC attributed more bytes than shipped in ${entry}`);
     const included = [...modules.values()]
         .filter(module => module.attributedBytes)
         .sort((left, right) => (left.path < right.path ? -1 : Number(left.path > right.path)));
@@ -189,10 +200,11 @@ export async function attributeBundle({ entry, source, bundle, map, files, versi
     return {
         npm: bundleInventory(included, version, entry),
         zip: bundleInventory(included, version, 'code/' + entry),
+        ...(regions.length && { sourceRegions: regions }),
         summary: {
             entrySha256: sha256(bundleBytes),
             sourceSha256: sha256(sourceBytes),
-            mapSha256: sha256(mapBytes),
+            mapSha256,
             bundleBytes: bundleBytes.length,
             attributedBytes,
             unattributedBytes: bundleBytes.length - attributedBytes,

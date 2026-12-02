@@ -135,6 +135,7 @@ for (const [scenario, expectedNote] of [
         const zipFiles = {
             ['code/' + path]: moduleBytes,
             'code/es5/highcharts.js': 'legacy JS',
+            'code/es5/es-modules/stale.js': 'var __assign = (this && this.__assign) || function () { return 42; };',
             'code/esm/highcharts.js': 'bundled ESM',
             'code/lib/other.js': 'unmatched supplier JS',
             'examples/demo/index.html': '<script src="../../code/highcharts.js"></script>',
@@ -183,6 +184,16 @@ for (const [scenario, expectedNote] of [
         assert.deepEqual(zipArtifact.fileSummary.categories.filter(category => category.category === 'example-html'), [{
             category: 'example-html', indexedFiles: 1, filesWithComponentOccurrences: 0
         }]);
+        assert(!Object.hasOwn(npmArtifact, 'exampleEvidence'));
+        assert(!Object.hasOwn(npmArtifact, 'compilerHelperEvidence'));
+        assert.deepEqual(zipArtifact.exampleEvidence.totals, {
+            pages: 1, inlineScripts: 0, shippedReferences: 1, externalReferences: 0, unresolvedReferences: 0
+        });
+        assert.equal(zipArtifact.exampleEvidence.pages[0].references[0].target, 'code/highcharts.js');
+        assert.deepEqual(zipArtifact.compilerHelperEvidence, {
+            files: [],
+            unavailable: [{ path: 'code/es5/es-modules/stale.js', reason: 'Unmatched compiler helpers: __assign.' }]
+        });
         assert.equal(npmArtifact.fileSummary.categories.find(category => category.category === 'typescript-declarations').indexedFiles, 1);
         if (expectedNote) {
             assert.match(zipArtifact.notes.join('\n'), expectedNote);

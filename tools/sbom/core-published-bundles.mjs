@@ -4,6 +4,7 @@
 
 import scriptsMinify from '../libs/scripts-minify.js';
 import { attributeBundle, bundleInventory } from './core-bundle.mjs';
+import { webpackRuntimeInventory, webpackRuntimeRegions } from './core-webpack-runtime.mjs';
 
 const codePrefix = 'code/';
 const bundleFile = /^code\/(?!lib\/|(?:es5\/)?es-modules\/).+\.js(?:\.map)?$/u;
@@ -47,6 +48,8 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
     const npmComponents = new Map();
     const entries = [];
     const unavailable = [];
+    const zipRuntime = [];
+    const npmRuntime = [];
 
     for (const entry of candidates) {
         const sourcePath = entry.slice(0, -'.js'.length) + '.src.js';
@@ -55,18 +58,30 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
         const source = get(sourcePath);
         const bundle = get(entry);
         const map = get(mapPath);
+        const sourceRegions = source && version === '13.1.1' ? webpackRuntimeRegions(source.toString('utf8')) : [];
+        if (sourceRegions.length) {
+            const helpers = sourceRegions.map(({ name }) => ({ name }));
+            zipRuntime.push({ path: codePrefix + sourcePath, helpers });
+            if (npmDigests.get(sourcePath) === zipFiles.get(sourcePath)) {
+                npmRuntime.push({ path: sourcePath, helpers });
+            }
+        }
         if (!source || !bundle || !map) {
             unavailable.push({ entry, reason: 'Missing ZIP bundle, source or source map.' });
             continue;
         }
         let evidence;
         try {
-            evidence = await attributeBundle({ entry, source, bundle, map, files: zipFiles, version });
+            evidence = await attributeBundle({ entry, source, bundle, map, files: zipFiles, version, sourceRegions });
         } catch (error) {
             unavailable.push({ entry, reason: error.message });
             continue;
         }
         mergeOccurrences(zipComponents, evidence.zip);
+        const runtime = evidence.sourceRegions?.filter(({ attributedBytes }) => attributedBytes > 0);
+        if (runtime?.length) {
+            zipRuntime.push({ path: codePrefix + entry, helpers: runtime });
+        }
 
         let npm = null;
         const { entrySha256, sourceSha256, mapSha256, bundleBytes, modules } = evidence.summary;
@@ -76,13 +91,19 @@ export async function analyzePublishedCoreBundles({ zip, npmFiles, version }) {
             const attributedBytes = matching.reduce((sum, module) => sum + module.attributedBytes, 0);
             npm = { attributedBytes, unattributedBytes: bundleBytes - attributedBytes, moduleCount: matching.length };
             mergeOccurrences(npmComponents, bundleInventory(matching, version, entry));
+            if (runtime?.length) {
+                npmRuntime.push({ path: entry, helpers: runtime });
+            }
         }
         entries.push({ entry, ...evidence.summary, npm });
     }
 
+    mergeOccurrences(zipComponents, webpackRuntimeInventory(zipRuntime));
+    mergeOccurrences(npmComponents, webpackRuntimeInventory(npmRuntime));
     return {
         zip: inventory(zipComponents),
         npm: inventory(npmComponents),
+        webpackRuntime: { zip: zipRuntime, npm: npmRuntime },
         summary: {
             swcVersion: scriptsMinify.swcVersion,
             candidates: candidates.length,

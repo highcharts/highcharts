@@ -12,6 +12,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { addCoreFonts } from './core-fonts.mjs';
+import { additionalCoreNpmPaths, analyzeAdditionalCoreNpmBundles } from './core-npm-bundles.mjs';
+import { coreFileProvenance } from './core-provenance.mjs';
 import { productDefinitions, readZip } from './core-zip.mjs';
 import { analyzeGridDashboards, analyzeGridDashboardsNpm, gridDashboardsEntryPaths } from './grid-dashboards.mjs';
 import { inspectNpmTar } from './npm-archive.mjs';
@@ -61,7 +63,7 @@ export async function readPublishedTarball({ file, name, version, integrity, ent
     return { ...contents, version, sha256: sha256(bytes) };
 }
 
-async function readRelease(name, requestedVersion, temp, entryPaths) {
+async function readRelease(name, requestedVersion, temp, entryPaths, includeCore) {
     const metadataUrl = `https://registry.npmjs.org/${encodeURIComponent(name)}/${requestedVersion ?? 'latest'}`;
     const response = await fetch(metadataUrl, { redirect: 'error', signal: AbortSignal.timeout(30000) });
     if (!response.ok) {
@@ -77,7 +79,8 @@ async function readRelease(name, requestedVersion, temp, entryPaths) {
     assert.equal(url.origin, 'https://registry.npmjs.org', 'Unexpected npm tarball origin');
     const file = join(temp, name.split('/').pop() + '.tgz');
     await download(url, file);
-    const npm = await readPublishedTarball({ file, name, version, integrity: dist.integrity, entryPaths });
+    const paths = includeCore && version === indexedCoreVersion ? [...entryPaths, ...additionalCoreNpmPaths] : entryPaths;
+    const npm = await readPublishedTarball({ file, name, version, integrity: dist.integrity, entryPaths: paths });
     return { npm, integrity: dist.integrity, url: url.href };
 }
 
@@ -140,8 +143,30 @@ function chartFileSummary(files, components) {
     return { indexedFiles: files.length, filesWithComponentOccurrences, categories: [...categories.values()] };
 }
 
+function addCoreReleaseMetadata(component, source, files) {
+    const digests = new Map(files);
+    const references = component.externalReferences ??= [];
+    references.push({ type: 'distribution', url: source.url, hashes: component.hashes });
+    if (source.channel === 'npm') {
+        component.purl = 'pkg:npm/highcharts@' + component.version;
+        component.properties = source.externalPeers.map(peer => ({
+            name: 'highcharts:declared-peer:' + peer.name,
+            value: JSON.stringify({ range: peer.range, optional: peer.optional, purpose: peer.purpose })
+        }));
+        if (digests.get('LICENSE.txt') === '46db1c6758029ffeb4e66bde22655fa23910ab6f10c366b501bf6cee96b32406') {
+            references.push(
+                { type: 'license', url: 'https://www.highcharts.com/license', comment: 'Commercial terms in LICENSE.txt.' },
+                { type: 'license', url: 'https://www.highcharts.com/license-eula', comment: 'Non-commercial terms in LICENSE.txt.' }
+            );
+        }
+    } else if (digests.get('code/highcharts.js') === 'd8eff087665964775f068b2ebc7d54f23458e7a4dc18c519697365b1800f5732') {
+        references.push({ type: 'license', url: 'https://www.highcharts.com/license', comment: 'License URL in the shipped Highcharts banner.' });
+    }
+}
+
 async function writeArtifact(output, stem, name, artifact, details, source, summarizeFiles = false) {
     const { components = [], dependencies = [], notes = [], files, ...extra } = details;
+    const bom = inventory(name, artifact, components, dependencies);
     if (files) {
         const fileIndex = stem + '-files.json';
         const fileBytes = JSON.stringify(files) + '\n';
@@ -150,9 +175,14 @@ async function writeArtifact(output, stem, name, artifact, details, source, summ
         extra.fileIndex = fileIndex;
         if (summarizeFiles) {
             extra.fileSummary = chartFileSummary(files, components);
+            const { summary, externalReferences } = coreFileProvenance(source.channel, files);
+            extra.fileProvenance = summary;
+            if (externalReferences.length) {
+                bom.metadata.component.externalReferences = externalReferences;
+            }
+            addCoreReleaseMetadata(bom.metadata.component, source, files);
         }
     }
-    const bom = inventory(name, artifact, components, dependencies);
     const content = JSON.stringify(bom, null, 2) + '\n';
     const sbom = stem + '.cdx.json';
     await writeFile(join(output, sbom), content, { flag: 'wx' });
@@ -161,8 +191,7 @@ async function writeArtifact(output, stem, name, artifact, details, source, summ
             ...notes,
             'The file index lists every regular archive member and its SHA-256. ' +
                 'Occurrence counts show how many files in each category contain an identified component.',
-            'Unattributed bundle code, other JavaScript, and asset provenance require additional evidence.',
-            ...(source.channel === 'zip' ? ['Shipped example dependencies require separate evidence.'] : [])
+            'Unattributed bundle code, other JavaScript, and unresolved asset composition require additional evidence.'
         ] : notes, ...extra };
 }
 
@@ -273,8 +302,13 @@ export async function analyzeRelease(keys, release, temp, output, records) {
 
     // All selected products from this tarball reference the same finalized npm SBOM.
     const firstKey = keys[0];
-    const details = combinedNpmDetails(productDefinitions[firstKey], npmEvidence);
     const summarizeFiles = keys.includes('core') && release.npm.version === indexedCoreVersion;
+    if (summarizeFiles) {
+        const additional = await analyzeAdditionalCoreNpmBundles(release.npm);
+        npmEvidence.push(...additional.inventories);
+        records.core.additionalNpmBundleEvidence = additional.summary;
+    }
+    const details = combinedNpmDetails(productDefinitions[firstKey], npmEvidence);
     const artifact = await writeNpm(output, packages[firstKey], release, details, summarizeFiles);
     for (const key of keys) {
         records[key].artifacts.unshift(artifact);
@@ -308,7 +342,7 @@ async function run() {
                 } else if (!productDefinitions[firstKey]) {
                     paths = reactEntryPaths(name);
                 }
-                const release = await readRelease(name, version, temp, paths);
+                const release = await readRelease(name, version, temp, paths, keys.includes('core'));
                 await analyzeRelease(keys, release, temp, output, products);
             } catch (error) {
                 for (const key of keys) {

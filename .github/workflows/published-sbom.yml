@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/published-sbom.yml'
       - 'tools/sbom/*.mjs'
-      - 'tools/sbom/core-zip-vendor.json'
+      - 'tools/sbom/*.json'
   workflow_dispatch:
     inputs:
       product:

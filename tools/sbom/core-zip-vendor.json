@@ -20,7 +20,9 @@
   "copiedJsPdf": {
     "releaseVersion": "13.1.1",
     "package": "jspdf@4.2.1",
+    "repository": "https://github.com/parallax/jsPDF",
     "revision": "4562ce8aa35bd5ecd98cd5e262e3da2af96476f6",
+    "lockSha256": "2c31f527597a2377711aa01bc4643abd83af4f4bf137d73737456e3d068d0b8e",
     "sources": {
       "fileSaver": {
         "name": "FileSaver.js",
@@ -69,6 +71,45 @@
         "sourceSha256": "18bdc699e171f45cd0f822780df1f3260c23ff9cad4bea157e4b5069489bf866",
         "licenses": [{ "id": "MIT" }]
       },
+      "bmpDecoder": {
+        "name": "BMPDecoder.js",
+        "product": "core",
+        "sourcePath": "../src/libs/BMPDecoder.js",
+        "sourceSha256": "65a83c4e2380ae2205f8fb86eb094b8c50f0e133780951599c50a70d18b7dfb0",
+        "licenses": [{
+          "id": "MIT",
+          "url": "https://github.com/shaozilee/bmp-js/blob/a93b7b4d1afeeb2a52c3bb96969e158d6403a142/LICENSE"
+        }]
+      },
+      "unicodeBidiData": {
+        "id": "unicode-bidi-data",
+        "name": "Unicode bidi class data",
+        "type": "data",
+        "version": "8.0.0",
+        "product": "core",
+        "sourcePath": "../src/libs/bidiEngine.js",
+        "sourceSha256": "18bdc699e171f45cd0f822780df1f3260c23ff9cad4bea157e4b5069489bf866",
+        "sourceLines": [31, 2080],
+        "licenses": [{ "id": "Unicode-DFS-2015", "url": "https://spdx.org/licenses/Unicode-DFS-2015.html" }],
+        "originReferences": [{
+          "type": "distribution",
+          "url": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
+          "hashes": [{ "alg": "SHA-256", "content": "38b17e1118206489a7e0ab5d29d7932212d38838df7d3ec025ecb58e8798ec20" }]
+        }]
+      },
+      "adobeFontMetrics": {
+        "id": "adobe-core14-font-metrics",
+        "name": "Adobe PDF Core 14 font metrics",
+        "type": "data",
+        "product": "core",
+        "sourcePath": "../src/modules/standard_fonts_metrics.js",
+        "sourceSha256": "6b32f16a20cfe4a73de8430b885b3203222b2705b0441d88ec48ea8ec03be03a",
+        "sourceLines": [228, 275],
+        "licenses": [{
+          "name": "Adobe PDF Core 14 AFM notice",
+          "url": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/standard_fonts_metrics.js#L29-L42"
+        }]
+      },
       "webpDecoder": {
         "name": "WebPDecoder.js",
         "sourcePath": "../src/libs/WebPDecoder.js",
@@ -100,6 +141,41 @@
       }
     }
   },
+  "copiedSvg2Pdf": {
+    "package": "svg2pdf.js@2.7.0",
+    "repository": "https://github.com/yWorks/svg2pdf.js",
+    "revision": "886439cd56a4de05db4e92d2afc264e51b1d6a16",
+    "lockSha256": "e3ee8a94839e19997a19c178811d55c34c2faeb1a260b85481e568308e8ae073",
+    "source": {
+      "name": "rgbcolor.ts",
+      "sourcePath": "../src/utils/rgbcolor.ts",
+      "sourceSha256": "b5fa17b954f820daabae284c36eb50bf23b0b6b9fba9ddb3cd2ea734e1a1400a",
+      "licenseNotice": "The implementation shares the parser comments and color table of Stoyan Stefanov's rgbcolor. The original notice says ‘Use it if you like it’. Its license identifier is unresolved."
+    },
+    "replay": {
+      "typescriptVersion": "5.6.2",
+      "typescriptSha512": "356f01ca874248d0b065e8218cdde8f895f93851f43a383ab1a76310a63886e679d93a9b2532670e8e7e4f0f7c952cbadcd66f8b89fe7b3e66daee5de0f919cb",
+      "generatedAstSha256": "44c7aaf9d5fc653b0eda2e6905adf474a870194d25bf13113b97fd4480916d3c",
+      "generatedTextSha256": "8f893ece784377be3a65b62b6d657ff375f6695b829bee50c5ae8f037fa9fc6c",
+      "terserVersion": "5.33.0",
+      "terserSha512": "26e3d5681eecd6074528f2937a5c14c91ab94a27760371a4a364b43e7730741abb90df538bd1cf583434e8c3ec1031ac65e5444a32849f21b2ebcaae064d70ea",
+      "normalizedSha256": "f07318f52831670b921c7e8d2eb3bd1f8c35e88f1b09837568e68c1af5710fec"
+    },
+    "files": {
+      "code/lib/svg2pdf.src.js": {
+        "supplierFile": "svg2pdf.umd.js",
+        "sha256": "a2d1315beb148f18b15a04cdcee862bd5217f1e748b7bb4087f367b5b844eede",
+        "mapSha256": "3a8f0d4d6e9f4f3386b9fb572ffdd1e1ae395e5fbce0c24a38518202b073c05b",
+        "spans": 9038
+      },
+      "code/lib/svg2pdf.js": {
+        "supplierFile": "svg2pdf.umd.min.js",
+        "sha256": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723",
+        "mapSha256": "34c9345ad461ccc55a6a9534b38f479faa2db8010fcc80f035d86c7592b543fc",
+        "spans": 762
+      }
+    }
+  },
   "generatedJsPdfHelpers": {
     "name": "@babel/helpers",
     "version": "7.28.3",
@@ -123,6 +199,57 @@
     "files": {
       "code/lib/jspdf.src.js": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1",
       "code/lib/jspdf.js": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
+    }
+  },
+  "umdRuntime": {
+    "jspdf@4.2.1": {
+      "files": {
+        "code/lib/jspdf.src.js": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1",
+        "code/lib/jspdf.js": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
+      },
+      "requirements": [
+        {
+          "name": "html2canvas",
+          "range": "^1.0.0-rc.5",
+          "optional": true,
+          "source": "src/modules/html.js",
+          "activation": "HTML rendering through the canvas or context2d worker.",
+          "routes": { "commonjs": "html2canvas", "amd": "html2canvas", "global": "html2canvas" }
+        },
+        {
+          "name": "dompurify",
+          "range": "^3.3.1",
+          "optional": true,
+          "source": "src/modules/html.js",
+          "activation": "Sanitizing HTML string input before rendering.",
+          "routes": { "commonjs": "dompurify", "amd": "dompurify", "global": "DOMPurify" }
+        },
+        {
+          "name": "canvg",
+          "range": "^3.0.11",
+          "optional": true,
+          "source": "src/modules/svg.js",
+          "activation": "Rendering through addSvgAsImage.",
+          "routes": { "commonjs": "canvg", "amd": "canvg", "global": "canvg" }
+        }
+      ]
+    },
+    "svg2pdf.js@2.7.0": {
+      "files": {
+        "code/lib/svg2pdf.src.js": "a2d1315beb148f18b15a04cdcee862bd5217f1e748b7bb4087f367b5b844eede",
+        "code/lib/svg2pdf.js": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723"
+      },
+      "requirements": [
+        {
+          "name": "jspdf",
+          "range": "^4.0.0 || ^3.0.0 || ^2.0.0",
+          "optional": false,
+          "source": "UMD wrapper",
+          "activation": "Initializing the svg2pdf UMD factory.",
+          "routes": { "commonjs": "jspdf", "amd": "jspdf", "global": "jspdf" },
+          "peer": "jspdf@4.2.1"
+        }
+      ]
     }
   },
   "packages": {

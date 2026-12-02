@@ -1,0 +1,234 @@
+/*
+ * Copyright (C) Highsoft AS
+ */
+
+// Maintainer-only verification of the generated PDF vendor evidence pins.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { parse } from 'acorn';
+import { decode } from '@jridgewell/sourcemap-codec';
+import { inspectNpmTar } from './npm-archive.mjs';
+import { inspectZip } from './zip-archive.mjs';
+import vendor from './core-zip-vendor.json' with { type: 'json' };
+
+const { copiedJsPdf, copiedSvg2Pdf, generatedJsPdfHelpers } = vendor;
+const usage = `Usage: node tools/sbom/core-zip-replay.mjs --zip CORE_ZIP --inputs DIRECTORY
+Input filenames:
+  jspdf.tgz, svg2pdf.tgz, babel-helpers.tgz, terser-5.43.1.tgz, terser-5.33.0.tgz,
+  typescript-5.6.2.tgz, jspdf-lock.json, svg2pdf-lock.json, rgbcolor.ts.
+Use the supplier revisions and package identities in core-zip-vendor.json.
+This verifier uses only local inputs. It runs Terser and TypeScript code only
+from the exact package tarballs verified by SHA-512 against the supplier locks.`;
+const hash = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');
+const sha256 = bytes => hash('sha256', bytes);
+
+function* nodes(node) {
+    yield node;
+    for (const value of Object.values(node)) {
+        if (value?.type) {
+            yield* nodes(value);
+        } else if (Array.isArray(value)) {
+            for (const child of value) {
+                if (child?.type) {
+                    yield* nodes(child);
+                }
+            }
+        }
+    }
+}
+
+function canonical(node, dependencies = []) {
+    return JSON.parse(JSON.stringify(node, (key, value) => {
+        if (['start', 'end', 'raw'].includes(key)) {
+            return undefined;
+        }
+        return key === 'name' && dependencies.includes(value) ? '_' + value : value;
+    }));
+}
+
+function normalize(code) {
+    // Remove the Rollup license banner and map link added around minification.
+    return code.replace(/^\/\*[\s\S]*?\*\/\s*/u, '')
+        .replace(/\s*\/\/# sourceMappingURL=[^\n]+\s*$/u, '').trim();
+}
+
+function countSpans(mappings, identify) {
+    const counts = new Map();
+    for (const line of decode(mappings)) {
+        for (let i = 1; i < line.length; ++i) {
+            const previous = line[i - 1];
+            const point = line[i];
+            const source = identify(previous);
+            if (source !== undefined && source === identify(point) && point[0] > previous[0]) {
+                counts.set(source, (counts.get(source) ?? 0) + 1);
+            }
+        }
+    }
+    return counts;
+}
+
+async function readPackage(inputs, filename, { name, version, sha512 }, entryPaths) {
+    const bytes = await readFile(join(inputs, filename));
+    assert.equal(hash('sha512', bytes), sha512, `Unexpected package digest for ${filename}`);
+    const { manifest, entryText } = await inspectNpmTar(bytes, { entryPaths });
+    assert.equal(manifest.name, name);
+    assert.equal(manifest.version, version);
+    for (const path of entryPaths) {
+        assert(entryText.has(path), `Missing ${path} in ${filename}`);
+    }
+    return entryText;
+}
+
+async function readSupplier(inputs, filename, supplier, digests) {
+    const [name, version] = supplier.package.split('@');
+    const variants = Object.entries(supplier.files);
+    const files = variants.flatMap(([, { supplierFile }]) =>
+        ['dist/' + supplierFile, 'dist/' + supplierFile + '.map']);
+    const entries = await readPackage(inputs, filename, { name, version, ...vendor.packages[supplier.package] }, files);
+    return variants.map(([location, evidence]) => {
+        const path = 'dist/' + evidence.supplierFile;
+        const code = entries.get(path);
+        const mapBytes = entries.get(path + '.map');
+        assert.equal(sha256(code), vendor.files[location].sha256, location);
+        assert.equal(sha256(code), digests.get(location), location);
+        if (evidence.sha256) {
+            assert.equal(sha256(code), evidence.sha256, location);
+        }
+        assert.equal(sha256(mapBytes), evidence.mapSha256, path);
+        return { code, map: JSON.parse(mapBytes), evidence };
+    });
+}
+
+async function loadCompiler(inputs, temp, info, member) {
+    const filename = info.name + '-' + info.version;
+    const entries = await readPackage(inputs, filename + '.tgz', info, [member]);
+    const module = join(temp, filename + '.cjs');
+    await writeFile(module, entries.get(member), { flag: 'wx' });
+    return createRequire(import.meta.url)(module);
+}
+
+function verifyCompilerLock(lock, path, info) {
+    const entry = lock.packages[path];
+    assert.equal(entry.version, info.version, path);
+    assert.equal(entry.integrity, 'sha512-' + Buffer.from(info.sha512, 'hex').toString('base64'), path);
+}
+
+async function verifyBabel(inputs, temp, lock, [source, minified]) {
+    const evidence = generatedJsPdfHelpers;
+    const { replay } = evidence;
+    assert.equal(sha256(source.code), evidence.files['code/lib/jspdf.src.js']);
+    assert.equal(sha256(minified.code), evidence.files['code/lib/jspdf.js']);
+    const terserInfo = { name: 'terser', version: replay.terserVersion, sha512: replay.terserSha512 };
+    verifyCompilerLock(lock, 'node_modules/@babel/helpers', evidence);
+    verifyCompilerLock(lock, 'node_modules/@rollup/plugin-terser/node_modules/terser', terserInfo);
+    const entries = await readPackage(inputs, 'babel-helpers.tgz', evidence, [evidence.definitionPath]);
+    const definitions = entries.get(evidence.definitionPath);
+    assert.equal(sha256(definitions), evidence.definitionSha256);
+    const definitionsAst = [...nodes(parse(definitions, { ecmaVersion: 'latest' }))];
+    const shippedAst = [...nodes(parse(source.code, { ecmaVersion: 'latest' }))];
+    const ranges = evidence.helpers.map(helper => {
+        const { name } = helper;
+        const definition = definitionsAst.find(node => node.type === 'Property' &&
+            node.key.name === name.slice(1) && node.value?.callee?.name === 'helper');
+        const [, code, metadata] = definition.value.arguments;
+        const dependencies = metadata.properties.find(property => property.key.name === 'dependencies')
+            ?.value.properties.map(property => property.key.name) ?? [];
+        const shipped = shippedAst.find(node => node.type === 'FunctionDeclaration' && node.id.name === name);
+        assert.equal(sha256(source.code.slice(shipped.start, shipped.end)), helper.sha256, name);
+        assert.deepEqual(canonical(shipped), canonical(parse(code.value, { ecmaVersion: 'latest' }).body[0], dependencies));
+        return { ...helper, start: shipped.start, end: shipped.end };
+    });
+    const terser = await loadCompiler(inputs, temp, terserInfo, 'dist/bundle.min.js');
+    const normalizedSource = normalize(source.code);
+    const result = await terser.minify({ 'jspdf.umd.js': normalizedSource }, {
+        ecma: 2023, module: true, compress: { ecma: 2023, passes: 2 }, mangle: { safari10: true },
+        sourceMap: { asObject: true, includeSources: true }
+    });
+    assert.equal(result.code, normalize(minified.code), 'jsPDF minified replay differs.');
+    assert.equal(sha256(result.code), replay.normalizedSha256);
+    assert.equal(result.map.sourcesContent[0], normalizedSource);
+    const sourceOffset = source.code.indexOf(normalizedSource);
+    const lineStarts = [0, ...Array.from(normalizedSource.matchAll(/\n/gu), match => match.index + 1)];
+    const counts = countSpans(result.map.mappings, ([, sourceIndex, line, column]) => {
+        if (sourceIndex === 0) {
+            const offset = sourceOffset + lineStarts[line] + column;
+            return ranges.find(range => offset >= range.start && offset < range.end)?.name;
+        }
+    });
+    for (const helper of ranges) {
+        assert(helper.minifiedSpans > 0);
+        assert.equal(counts.get(helper.name), helper.minifiedSpans, helper.name);
+    }
+    console.log(`Verified ${ranges.length} Babel helper ASTs and ${[...counts.values()].reduce((a, b) => a + b, 0)} minified spans.`);
+}
+
+async function verifySvg2Pdf(inputs, temp, lock, [unminified, minified]) {
+    const { source, replay } = copiedSvg2Pdf;
+    const tsInfo = { name: 'typescript', version: replay.typescriptVersion, sha512: replay.typescriptSha512 };
+    const terserInfo = { name: 'terser', version: replay.terserVersion, sha512: replay.terserSha512 };
+    verifyCompilerLock(lock, 'node_modules/typescript', tsInfo);
+    verifyCompilerLock(lock, 'node_modules/terser', terserInfo);
+    const sourceText = await readFile(join(inputs, 'rgbcolor.ts'), 'utf8');
+    assert.equal(sha256(sourceText), source.sourceSha256);
+    const ts = await loadCompiler(inputs, temp, tsInfo, 'lib/typescript.js');
+    const { outputText } = ts.transpileModule(sourceText, {
+        compilerOptions: { target: ts.ScriptTarget.ES5, module: ts.ModuleKind.ES2015, sourceMap: true }
+    });
+    const parsed = code => parse(code, { ecmaVersion: 'latest', sourceType: 'module' });
+    const rgbcolor = ast => [...nodes(ast)].find(node =>
+        node.type === 'VariableDeclaration' && node.declarations[0]?.id?.name === 'RGBColor');
+    const shipped = rgbcolor(parsed(unminified.code));
+    assert.deepEqual(canonical(shipped), canonical(rgbcolor(parsed(outputText))));
+    assert.equal(sha256(JSON.stringify(canonical(shipped))), replay.generatedAstSha256);
+    assert.equal(sha256(unminified.code.slice(shipped.start, shipped.end)), replay.generatedTextSha256);
+    const terser = await loadCompiler(inputs, temp, terserInfo, 'dist/bundle.min.js');
+    const result = await terser.minify(normalize(unminified.code), {});
+    assert.equal(result.code, normalize(minified.code), 'svg2pdf minified replay differs.');
+    assert.equal(sha256(result.code), replay.normalizedSha256);
+    for (const { map, evidence } of [unminified, minified]) {
+        const index = map.sources.indexOf(source.sourcePath);
+        assert(index >= 0 && index === map.sources.lastIndexOf(source.sourcePath) && map.sourcesContent[index] === null);
+        assert(evidence.spans > 0);
+        assert.equal(countSpans(map.mappings, point => point[1]).get(index), evidence.spans);
+    }
+    console.log('Verified svg2pdf RGBColor compiler output, minified replay, and both map entries.');
+}
+
+async function run() {
+    const { values } = parseArgs({ options: { zip: { type: 'string' }, inputs: { type: 'string' }, help: { type: 'boolean' } } });
+    if (values.help) {
+        console.log(usage);
+        return;
+    }
+    assert(values.zip && values.inputs, usage);
+    const { inputs } = values;
+    async function lock(filename, expected) {
+        const bytes = await readFile(join(inputs, filename));
+        assert.equal(sha256(bytes), expected, filename);
+        return JSON.parse(bytes);
+    }
+    const { files } = await inspectZip(values.zip, { include: path => Object.hasOwn(vendor.files, path) });
+    const digests = new Map(files);
+    const temp = await mkdtemp(join(tmpdir(), 'highcharts-supplier-replay-'));
+    try {
+        // Pinned compiler bundles use the repository's installed dependencies.
+        await symlink(fileURLToPath(new URL('../../node_modules/', import.meta.url)), join(temp, 'node_modules'), 'junction');
+        const jsPdfLock = await lock('jspdf-lock.json', copiedJsPdf.lockSha256);
+        const svg2PdfLock = await lock('svg2pdf-lock.json', copiedSvg2Pdf.lockSha256);
+        await verifyBabel(inputs, temp, jsPdfLock, await readSupplier(inputs, 'jspdf.tgz', copiedJsPdf, digests));
+        await verifySvg2Pdf(inputs, temp, svg2PdfLock, await readSupplier(inputs, 'svg2pdf.tgz', copiedSvg2Pdf, digests));
+    } finally {
+        await rm(temp, { recursive: true, force: true });
+    }
+}
+
+run().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+});

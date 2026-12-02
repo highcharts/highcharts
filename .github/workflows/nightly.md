@@ -161,10 +161,20 @@ ZIP. For each chart source map in the ZIP it replays the release minifier
 on the matching unminified member, using module mode for ESM bundles.
 The npm report reuses mapped evidence only for matching entry, source and
 packed module digests. The index records entries without attributable spans.
+For the shared npm package, 48 other entries use source maps from the
+Stock, Maps and Gantt 13.1.1 ZIPs. To update these pins, compare each
+packed entry and its unminified counterpart with the corresponding
+`code/` members of the matching ZIP, then take SHA-256 of its
+`.js.map` member. The reader accepts a module occurrence only when
+the packed source replays the packed minified bytes and the pinned map.
 The ZIP report identifies the eight example fonts by the hashes of their
 shipped bytes. The original OpenType name tables at the release revision
 supply their versions. Decoding and re-encoding the original binaries as
 UTF-8 reproduces the damaged files in the ZIP.
+
+The [file provenance audit](../../tools/sbom/core-provenance.md) and
+[PDF replay instructions](../../tools/sbom/core-zip-replay.md) describe how
+to reproduce the source comparisons and supplier evidence.
 
 ## Published product SBOMs
 

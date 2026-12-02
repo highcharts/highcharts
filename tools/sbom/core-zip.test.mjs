@@ -24,10 +24,15 @@ const omggifName = 'omggif';
 const omggifRef = 'highcharts:copied-source:jspdf:omggif';
 const webpDecoderName = 'WebPDecoder.js';
 const webpDecoderRef = 'highcharts:copied-source:jspdf:WebPDecoder.js';
-const newCopiedSources = ['JPEGEncoder.js', 'rgbcolor.js', 'md5.js', 'rc4.js', 'bidiEngine.js'];
+const newCopiedSources = ['JPEGEncoder.js', 'rgbcolor.js', 'md5.js', 'rc4.js', 'bidiEngine.js', 'BMPDecoder.js'];
 const newCopiedRefs = newCopiedSources.map(name => 'highcharts:copied-source:jspdf:' + name);
 const babelHelpersRef = 'pkg:npm/%40babel/helpers@7.28.3';
-const coreCopiedRefs = [webpDecoderRef, ...newCopiedRefs, babelHelpersRef];
+const svgRgbColorRef = 'highcharts:copied-source:svg2pdf.js:rgbcolor.ts';
+const unicodeDataRef = 'highcharts:copied-source:jspdf:unicode-bidi-data';
+const adobeMetricsRef = 'highcharts:copied-source:jspdf:adobe-core14-font-metrics';
+const dataRefs = [unicodeDataRef, adobeMetricsRef];
+const scopedJsPdfSources = [webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics'];
+const coreCopiedRefs = [webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs];
 const releaseVersion = '13.1.1';
 const products = ['core', 'stock', 'maps', 'gantt'];
 const jsPdfLocations = ['code/lib/jspdf.js', 'code/lib/jspdf.src.js'];
@@ -52,7 +57,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const vendorDir = join(root, 'code', 'lib');
     await mkdir(vendorDir, { recursive: true });
     const entry = join(root, 'code', 'highcharts.js');
-    async function inventory(version = releaseVersion, product = 'core') {
+    async function inventory(version = releaseVersion, product = 'core', options) {
         const { entry: entryName, banners: [title] } = productDefinitions[product];
         await writeFile(join(root, 'code', entryName), `!/**\n * ${title} v${version} (2026-09-20)\n */`);
         await pipeline(
@@ -60,7 +65,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             zip('core.zip'),
             gulp.dest(root)
         );
-        return readZip(join(root, 'core.zip'), product);
+        return readZip(join(root, 'core.zip'), product, options);
     }
 
     function locations(result, component) {
@@ -83,7 +88,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
     assert.equal(verified.version, releaseVersion);
-    assert.equal(verified.components.length, 20);
+    assert.equal(verified.components.length, 24);
+    assert(!Object.hasOwn(verified, 'supplierRuntimeRequirements'));
     const { revision, files: variants, sources } = vendor.copiedJsPdf;
     const jsPdf = verified.dependencies.find(node => node.ref === 'pkg:npm/jspdf@4.2.1');
     for (const [ref, expectedName, sourceEvidence] of [
@@ -132,6 +138,13 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         if (expectedName === 'bidiEngine.js') {
             assert.deepEqual(component.licenses, [{ license: { id: 'MIT' } }]);
         }
+        if (expectedName === 'BMPDecoder.js') {
+            assert.deepEqual(component.licenses, [{ license: {
+                id: 'MIT', url: 'https://github.com/shaozilee/bmp-js/blob/a93b7b4d1afeeb2a52c3bb96969e158d6403a142/LICENSE'
+            } }]);
+            assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.src.js'), '7356');
+            assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.js'), '4319');
+        }
         if (expectedName === 'rc4.js') {
             assert.deepEqual(component.licenses, [
                 { license: { name: 'FPDF', url: 'https://www.fpdf.org/en/script/script37.php' } }
@@ -154,6 +167,35 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.deepEqual(locations(verified, '@babel/helpers'), jsPdfLocations);
     assert.equal(babelHelpers.properties.find(({ name }) =>
         name === 'highcharts:generated-helpers:mapped-spans').value, '230');
+    const svgRgbcolor = verified.components.find(c => c['bom-ref'] === svgRgbColorRef);
+    assert.equal(svgRgbcolor.name, 'rgbcolor.ts');
+    assert(!Object.hasOwn(svgRgbcolor, 'version'));
+    assert(!Object.hasOwn(svgRgbcolor, 'purl'));
+    assert(!Object.hasOwn(svgRgbcolor, 'licenses'));
+    const svgProperties = new Map(svgRgbcolor.properties.map(({ name, value }) => [name, value]));
+    assert.equal(svgProperties.get('highcharts:copied-source:license-status'), 'unresolved');
+    assert.equal(svgProperties.get('highcharts:copied-source:mapped-spans:code/lib/svg2pdf.src.js'), '9038');
+    assert.equal(svgProperties.get('highcharts:copied-source:mapped-spans:code/lib/svg2pdf.js'), '762');
+    const svgLocations = ['code/lib/svg2pdf.js', 'code/lib/svg2pdf.src.js'];
+    assert.deepEqual(locations(verified, 'rgbcolor.ts'), svgLocations);
+    assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(svgRgbColorRef)).map(node => node.ref),
+        ['pkg:npm/svg2pdf.js@2.7.0']);
+    for (const [ref, name, version, sourceSpans, minifiedSpans] of [
+        [unicodeDataRef, 'Unicode bidi class data', '8.0.0', '11546', '9175'],
+        [adobeMetricsRef, 'Adobe PDF Core 14 font metrics', undefined, '1046', '267']
+    ]) {
+        const data = verified.components.find(component => component['bom-ref'] === ref);
+        assert.equal(data.name, name);
+        assert.equal(data.type, 'data');
+        assert.equal(data.version, version);
+        assert(!Object.hasOwn(data, 'purl'));
+        assert(data.externalReferences.find(({ type }) => type === 'vcs').url.includes('#L'));
+        assert.deepEqual(locations(verified, name), jsPdfLocations);
+        const properties = new Map(data.properties.map(({ name, value }) => [name, value]));
+        assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.src.js'), sourceSpans);
+        assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.js'), minifiedSpans);
+        assert(jsPdf.dependsOn.includes(ref));
+    }
     assert.deepEqual(locations(verified, 'fflate'), jsPdfLocations);
     assert.deepEqual(locations(verified, 'tslib'), ['code/lib/svg2pdf.js', 'code/lib/svg2pdf.src.js']);
     const leaves = verified.dependencies.filter(({ dependsOn }) => dependsOn.length === 0);
@@ -163,6 +205,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         omggifRef,
         ...newCopiedRefs,
         babelHelpersRef,
+        svgRgbColorRef,
+        ...dataRefs,
         'pkg:npm/cssesc@3.0.0',
         'pkg:npm/fflate@0.8.1',
         'pkg:npm/font-family-papandreou@0.2.0-patch1',
@@ -211,6 +255,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     };
     await analyzeRelease(products, { npm }, downloads, output, records);
     const [npmArtifact] = records.core.artifacts;
+    assert(!Object.hasOwn(npmArtifact, 'supplierRuntimeRequirements'));
     const npmBom = JSON.parse(await readFile(join(output, npmArtifact.sbom), 'utf8'));
     assertNoComponent(npmBom, fileSaverRef);
     assertNoComponent(npmBom, omggifRef);
@@ -221,16 +266,38 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert(!Object.hasOwn(record, 'error'));
         assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
         assert.equal(record.artifacts[0], npmArtifact);
-        const zipBom = JSON.parse(await readFile(join(output, record.artifacts[1].sbom), 'utf8'));
+        const zipArtifact = record.artifacts[1];
+        const zipBom = JSON.parse(await readFile(join(output, zipArtifact.sbom), 'utf8'));
         assert.deepEqual(locations(zipBom, fileSaverName), jsPdfLocations);
         assert.deepEqual(locations(zipBom, omggifName), jsPdfLocations);
         if (product === 'core') {
-            for (const name of [webpDecoderName, ...newCopiedSources]) {
+            for (const name of scopedJsPdfSources) {
                 assert.deepEqual(locations(zipBom, name), jsPdfLocations);
             }
             assert.deepEqual(locations(zipBom, '@babel/helpers'), jsPdfLocations);
+            assert.deepEqual(locations(zipBom, 'rgbcolor.ts'), svgLocations);
             assert.deepEqual(zipBom.dependencies, verified.dependencies);
+            assert.deepEqual(zipArtifact.supplierRuntimeRequirements.map(({ name, optional, resolution }) =>
+                [name, optional, resolution.status]), [
+                ['html2canvas', true, 'external'], ['dompurify', true, 'external'],
+                ['canvg', true, 'external'], ['jspdf', false, 'shipped']
+            ]);
+            for (const { caller, ...requirement } of zipArtifact.supplierRuntimeRequirements) {
+                const component = zipBom.components.find(item => item['bom-ref'] === caller);
+                const property = component.properties.find(item => item.name === 'highcharts:umd-runtime:' + requirement.name);
+                assert.deepEqual(JSON.parse(property.value), requirement);
+                if (requirement.optional) {
+                    assert(!zipBom.components.some(item => item.name === requirement.name));
+                    assert(!Object.hasOwn(requirement.resolution, 'version'));
+                } else {
+                    assert.equal(caller, 'pkg:npm/svg2pdf.js@2.7.0');
+                    assert.equal(requirement.resolution.version, '4.2.1');
+                    assert.equal(requirement.resolution.componentRef, 'pkg:npm/jspdf@4.2.1');
+                    assert.deepEqual(requirement.resolution.files.map(({ location }) => location).sort(), jsPdfLocations);
+                }
+            }
         } else {
+            assert(!Object.hasOwn(zipArtifact, 'supplierRuntimeRequirements'));
             for (const ref of coreCopiedRefs) {
                 assertNoComponent(zipBom, ref);
             }
@@ -248,7 +315,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
             if (product === 'core') {
-                for (const name of [webpDecoderName, ...newCopiedSources]) {
+                for (const name of scopedJsPdfSources) {
                     assert.deepEqual(locations(partial, name), ['code/lib/' + retained]);
                 }
                 assert.deepEqual(locations(partial, '@babel/helpers'), ['code/lib/' + retained]);
@@ -278,7 +345,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
                 assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
                 if (product === 'core') {
-                    for (const name of [webpDecoderName, ...newCopiedSources]) {
+                    for (const name of scopedJsPdfSources) {
                         assert.deepEqual(locations(partial, name), ['code/lib/' + retained]);
                         assert(partial.notes.some(note => note.includes(`${name} attribution unavailable for ${location}`) &&
                             note.includes('Supplier map SHA-256 differs')));
@@ -329,6 +396,66 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(withoutComponents(partial, [babelHelpersRef]), withoutComponents(verified, [babelHelpersRef]));
     } finally {
         generated['code/lib/jspdf.js'] = originalGenerated;
+    }
+
+    const [svgMin, svgSource] = svgLocations;
+    const svgMember = join(root, svgMin);
+    const originalSvg = await readFile(svgMember);
+    await writeFile(svgMember, 'changed svg2pdf bytes');
+    try {
+        const partial = await inventory();
+        assert.deepEqual(locations(partial, 'rgbcolor.ts'), [svgSource]);
+        assert.deepEqual(locations(partial, '@babel/helpers'), jsPdfLocations);
+        assert.deepEqual(locations(partial, 'JPEGEncoder.js'), jsPdfLocations);
+    } finally {
+        await writeFile(svgMember, originalSvg);
+    }
+    const { files: svgFiles } = vendor.copiedSvg2Pdf;
+    const svgMapPath = join(dirname(require.resolve('svg2pdf.js')), svgFiles[svgMin].supplierFile + '.map');
+    const svgMapUrl = pathToFileURL(svgMapPath).href;
+    const readOriginal = readFile;
+    const staleSvgMap = t.mock.method(require('node:fs/promises'), 'readFile', (path, ...args) => (
+        String(path) === svgMapUrl ? Promise.resolve(Buffer.from('{}')) : readOriginal(path, ...args)
+    ));
+    syncBuiltinESMExports();
+    try {
+        const partial = await inventory();
+        assert.deepEqual(locations(partial, 'rgbcolor.ts'), [svgSource]);
+        assert.deepEqual(locations(partial, 'tslib'), svgLocations);
+        assert.deepEqual(locations(partial, 'JPEGEncoder.js'), jsPdfLocations);
+        assert(partial.notes.some(note => note.includes(`rgbcolor.ts attribution unavailable for ${svgMin}`) &&
+            note.includes('Supplier map SHA-256 differs')));
+    } finally {
+        staleSvgMap.mock.restore();
+        syncBuiltinESMExports();
+    }
+
+    const jsPdfPaths = jsPdfLocations.map(path => join(root, path));
+    const originalJsPdf = await Promise.all(jsPdfPaths.map(path => readFile(path)));
+    const publishedOptions = { indexFiles: true, replayArchiveBundles: true, bundle: { files: [] } };
+    try {
+        await writeFile(jsPdfPaths[0], 'changed jsPDF minified bytes');
+        const oneMatch = await inventory(releaseVersion, 'core', publishedOptions);
+        const peer = oneMatch.supplierRuntimeRequirements.find(({ name }) => name === 'jspdf');
+        assert.deepEqual(peer.resolution.files.map(({ location }) => location), [jsPdfLocations[1]]);
+        assert.equal(peer.resolution.status, 'shipped');
+        assert(oneMatch.supplierRuntimeRequirements.filter(({ optional }) => optional).every(({ files }) =>
+            files.length === 1 && files[0].location === jsPdfLocations[1]));
+        for (const status of ['unverified', 'external']) {
+            for (const path of jsPdfPaths) {
+                if (status === 'unverified') {
+                    await writeFile(path, 'changed jsPDF bytes');
+                } else {
+                    await rm(path);
+                }
+            }
+            const partial = await inventory(releaseVersion, 'core', publishedOptions);
+            assert.deepEqual(partial.supplierRuntimeRequirements.map(({ caller, name, resolution }) =>
+                [caller, name, resolution.status]), [['pkg:npm/svg2pdf.js@2.7.0', 'jspdf', status]]);
+            assertNoComponent(partial, 'pkg:npm/jspdf@4.2.1');
+        }
+    } finally {
+        await Promise.all(jsPdfPaths.map((path, index) => writeFile(path, originalJsPdf[index])));
     }
 });
 
