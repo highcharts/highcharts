@@ -77,6 +77,8 @@ Highcharts.chart('container', {
     plotOptions: {
         dotplot: {
             itemPadding: 0,
+            // One dot per row keeps the columns readable as a count. On a
+            // very wide screen two would otherwise fit
             slotsPerBar: 1
         },
         series: {

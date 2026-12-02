@@ -32,12 +32,38 @@ Dots per row
 
 The dots fill a column row by row. Since one dot is one unit, a row of dots is as tall as the number of units it holds, which is what makes the dots end where the axis says the point ends.
 
-By default the number of dots in a row follows from the column width and the axis scale: it is the number that leaves the dots as large as they can be while still fitting the column. The [slotsPerBar](https://api.highcharts.com/highcharts/plotOptions.dotplot.slotsPerBar) option sets an upper bound on that number. Fewer slots are used when the given number would make the dots narrower than they are tall.
+By default the number of dots in a row follows from the column width and the axis scale: it is the number that leaves the dots as large as they can be while still fitting the column. The [slotsPerBar](https://api.highcharts.com/highcharts/plotOptions.dotplot.slotsPerBar) option sets an upper bound on that number. Fewer slots are used when the given number would make the grid of dots wider than the column.
 
-_The demo below sets three dots per row._
+_The demo below lets you change the number of dots per row. Above a certain number the chart stops changing, which is the limit described next — the other sliders make room for more dots._
 <iframe width="100%" height="600" src="https://www.highcharts.com/samples/embed/highcharts/plotoptions/dotplot-slotsperbar" allow="fullscreen"></iframe>
 
-A column is drawn as whole rows. When a value is not a multiple of the number of dots per row, the top row is only partly filled but still occupies a full row, so the top of the column reaches above the value of the point — by less than the height of one dot.
+### The number of dots per row has a limit
+
+The series works out how many dots can share a row and never draws more than that, so a `slotsPerBar` larger than the limit is reduced to the number that fits. This is deliberate rather than an error: without it the dots would spill out of their column and over the neighbouring categories.
+
+The limit follows from two things, the width of the column and the scale of the axis. A dot stands for one unit, so a row of four dots takes the place of four units and has to be four units tall. The dots are square, which makes each of them four units wide as well, and four of them in a row therefore need sixteen units of width. Nine units of width are enough for three dots, but four need sixteen, so the room runs out quickly.
+
+Two settings change how much room there is.
+
+The first is the padding around the column. A column uses only part of its category by default, so setting [groupPadding](https://api.highcharts.com/highcharts/plotOptions.dotplot.groupPadding) to `0`, and `pointPadding` with it, hands that space to the dots and usually allows one or two more per row.
+
+The second is the range of the axis. A unit is the plot height divided by the axis range, so raising [yAxis.max](https://api.highcharts.com/highcharts/yAxis.max) above the data makes every unit shorter, the dots smaller, and more of them fit across the column. The cost is empty space above the columns, since the axis then reaches past the largest value.
+
+```js
+yAxis: {
+    max: 70
+},
+plotOptions: {
+    dotplot: {
+        slotsPerBar: 4,
+        groupPadding: 0
+    }
+}
+```
+
+Past what those two allow, the limit holds. Keeping more dots in a row than fit would mean making them smaller than one unit, and since a dot is as tall as it is wide, the rows would then be shorter than the values they stand for and a column would end below its own point value on the axis.
+
+The top of a column is drawn as a whole row. When the count is not a multiple of the number of dots per row, the top row is only partly filled but still occupies a full row, so the top of the column reaches above the value of the point — by less than the height of one dot.
 
 Spacing
 -------
@@ -52,9 +78,11 @@ The dots are drawn with the symbol given in [marker.symbol](https://api.highchar
 Stacking
 --------
 
-Stacked series share one grid of dots. The dots of a series continue above the dots of the series below instead of starting a grid of their own, so a column reads as one count split into parts rather than as separate blocks.
+Stacked series share one grid of dots. The dots of a column run on in a single sequence: a series picks up in the slot right after the last dot of the series below it, filling the rest of that row before moving up. A column therefore reads as one count split into parts, with no gap where one series ends and the next begins.
 
-Since the size of the dots is derived from the column width and the axis scale, both of which the whole stack shares, every series in the stack gets the same dot size without configuration.
+Because the grid belongs to the column rather than to a series, [slotsPerBar](https://api.highcharts.com/highcharts/plotOptions.dotplot.slotsPerBar) is read from the first series of the stack and applies to all of them. A series that asks for a different number of slots is overruled, since dots of different sizes could not share a row.
+
+The size of the dots follows from the column width, the axis scale and that shared slot count, so every series in the stack gets the same dot size without configuration.
 
 Styled mode
 -----------

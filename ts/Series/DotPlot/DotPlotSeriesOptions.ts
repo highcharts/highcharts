@@ -95,18 +95,22 @@ export interface DotPlotSeriesOptions extends ColumnSeriesOptions {
      * the column row by row, so this is also the number of slots they are
      * lined up in across the column.
      *
-     * A row is as tall as the number of units it holds, so the series
-     * uses fewer dots per row when the given number would make the dots
-     * narrower than they are tall. By default the number follows from
-     * the column width and the axis scale, giving the largest dots that
-     * fit.
+     * A row is as tall as the number of units it holds, and the dots
+     * are square, so the series uses fewer dots per row when the given
+     * number would make the grid wider than the column. By default the
+     * number follows from the column width and the axis scale, giving
+     * the largest dots that fit.
      *
-     * A column is drawn as whole rows, so with more than one dot per row
-     * the top row can reach above the value of the point, by less than
-     * the height of one dot.
+     * In a stack the dots of all series form one grid, so the number is
+     * read from the first series of the stack and applies to the whole
+     * column.
+     *
+     * Only the top of a column is drawn as a whole row, so with more
+     * than one dot per row it can reach above the value of the point,
+     * by less than the height of one dot.
      *
      * @sample {highcharts} highcharts/plotoptions/dotplot-slotsperbar/
-     *         Three dots per row
+     *         Dots per row
      *
      * @default undefined
      *

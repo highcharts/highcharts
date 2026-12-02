@@ -102,8 +102,8 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
         'gets a rectangle'
     );
 
-    // Twenty-two items in rows of four fill five rows and a half, so the
-    // bar of the lower series is much taller than the dots it holds
+    // Twenty-two dots in rows of four fill five rows and a half, so the
+    // series above it has to continue in that half-filled row
     chart.update({
         plotOptions: {
             dotplot: {
@@ -122,16 +122,31 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
     // The stacks are reversed by default, so the first series is on top
     const upper = chart.series[0].points[0],
         lower = chart.series[1].points[0],
-        rowHeight = upper.graphics[0].attr('height');
+        topRowY = Math.min(...lower.graphics.map(
+            graphic => graphic.attr('y')
+        )),
+        topRow = lower.graphics.filter(
+            graphic => Math.abs(graphic.attr('y') - topRowY) < 0.5
+        );
 
     assert.strictEqual(
-        Math.round((
-            Math.min(...lower.graphics.map(graphic => graphic.attr('y'))) -
-            Math.max(...upper.graphics.map(graphic => graphic.attr('y')))
-        ) / rowHeight),
-        1,
-        'A stacked series should start in the row above the dots of the ' +
-        'series below it, not above its bar'
+        Math.round(upper.graphics[0].attr('y')),
+        Math.round(topRowY),
+        'A stacked series should continue in the half-filled row of the ' +
+        'series below it, not start a row above it'
+    );
+
+    assert.strictEqual(
+        topRow.length,
+        22 % 4,
+        'The shared row should hold the dots left over by the series below'
+    );
+
+    assert.ok(
+        upper.graphics[0].attr('x') >
+            Math.max(...topRow.map(graphic => graphic.attr('x'))),
+        'The first dot of the upper series should sit beside the dots it ' +
+        'shares the row with, not on top of them'
     );
 
     assert.ok(
@@ -172,5 +187,17 @@ QUnit.test('Dot plot grid', assert => {
         Math.round(upper.graphics[0].attr('height') * 100),
         'Stacked series should share one grid of dots, also when the ' +
         'number of slots per bar is found automatically'
+    );
+
+    // The slot count belongs to the column, so the second series can't
+    // bring its own and break the grid the first one set up
+    chart.series[0].update({ slotsPerBar: 3 }, false);
+    chart.series[1].update({ slotsPerBar: 7 });
+
+    assert.strictEqual(
+        Math.round(chart.series[1].points[0].graphics[0].attr('height')),
+        Math.round(chart.series[0].points[0].graphics[0].attr('height')),
+        'The dots should keep one size when the series of a stack ask ' +
+        'for a different number of slots'
     );
 });

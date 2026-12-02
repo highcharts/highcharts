@@ -112,18 +112,44 @@ class DotPlotSeries extends ColumnSeries {
     }
 
     /**
-     * The number of dot rows that the stacked series below a point fill
-     * in the same column. The dots of a point continue above those rows
-     * instead of starting at the threshold, so that the column holds one
-     * grid of dots rather than one grid per series.
+     * The slot count that applies to the whole column. The dots of a
+     * stack form one grid, so every series in it has to agree on the
+     * number of slots and, through that, on the dot size. The first
+     * series of the stack decides for all of them.
+     * @internal
+     */
+    private stackSlots(): (number|undefined) {
+        const series = this;
+
+        if (series.options.stacking) {
+            for (const other of series.chart.series) {
+                if (
+                    other instanceof DotPlotSeries &&
+                    other.visible &&
+                    other.options.stacking &&
+                    other.stackKey === series.stackKey
+                ) {
+                    return other.options.slotsPerBar;
+                }
+            }
+        }
+
+        return series.options.slotsPerBar;
+    }
+
+    /**
+     * The number of dots that the stacked series below a point fill in
+     * the same column. The dots of a point take over in the slot right
+     * after those, so that the column holds one unbroken grid of dots
+     * rather than one grid per series.
      *
-     * The rows are counted from the stacks of the axis, which hold the
+     * The dots are counted from the stacks of the axis, which hold the
      * span of every series at this x. The points of the other series
      * can't be used, because a series is translated and rendered before
      * the next one is translated.
      * @internal
      */
-    private rowsBelow(point: DotPlotPoint, slotsPerBar: number): number {
+    private dotsBelow(point: DotPlotPoint): number {
         const series = this;
 
         if (!series.options.stacking) {
@@ -134,7 +160,7 @@ class DotPlotSeries extends ColumnSeries {
             stack = series.yAxis.stacking?.stacks[key]?.[point.x],
             span = stack?.points[series.index];
 
-        let rows = 0;
+        let dots = 0;
 
         if (stack && span) {
             for (const index of Object.keys(stack.points)) {
@@ -147,14 +173,14 @@ class DotPlotSeries extends ColumnSeries {
                     other.length > 1 &&
                     Math.abs(other[0]) < Math.abs(span[0])
                 ) {
-                    rows += Math.ceil(
-                        Math.abs(other[1] - other[0]) / slotsPerBar
-                    );
+                    // A fractional value still fills a whole dot, the
+                    // same way the point loop rounds it up
+                    dots += Math.ceil(Math.abs(other[1] - other[0]));
                 }
             }
         }
 
-        return rows;
+        return dots;
     }
 
     /** @internal */
@@ -182,19 +208,20 @@ class DotPlotSeries extends ColumnSeries {
             maxSlots = unitHeight > 0 ?
                 Math.max(1, Math.floor(Math.sqrt(columnWidth / unitHeight))) :
                 1,
-            optionSlots = options.slotsPerBar,
+            optionSlots = series.stackSlots(),
             // The option is an upper bound. Keeping more slots than fit
             // would make the dots narrower than their own height, so that
             // a row no longer covers the values it stands for.
             slotsPerBar = isNumber(optionSlots) ?
                 Math.max(1, Math.min(optionSlots, maxSlots)) :
                 maxSlots,
-            slotWidth = columnWidth / slotsPerBar,
-            // Rows are as tall as the values they hold, so the dots of a
-            // point end where the axis says the point ends. A single dot
-            // can still be taller than the column is wide, and then the
-            // width is what the dots have to fit.
-            size = Math.min(slotWidth, slotsPerBar * unitHeight);
+            // A row stands for `slotsPerBar` units, so it is that many
+            // units tall and the dots of a point end where the axis says
+            // the point ends. The dots are square, so a slot is as wide
+            // as the row is tall; the grid is then at most as wide as
+            // the column and gets centered in it.
+            size = slotsPerBar * unitHeight,
+            slotWidth = size;
 
         for (const point of series.points) {
             const pointMarkerOptions = point.marker || {},
@@ -219,16 +246,21 @@ class DotPlotSeries extends ColumnSeries {
                 base = isNumber(threshold) ?
                     threshold :
                     (point.negative ? shapeY : shapeY + shapeHeight),
-                offset = series.rowsBelow(point, slotsPerBar) * size;
+                dotsBelow = series.dotsBelow(point),
+                // The dots of a stack run on in one sequence, so a
+                // series starts in the slot after the last dot below it
+                // and fills the rest of that row before moving up
+                startSlot = dotsBelow % slotsPerBar,
+                offset = Math.floor(dotsBelow / slotsPerBar) * size;
 
             let graphics: Array<SVGElement|undefined>,
-                x = startX,
+                x = startX + startSlot * slotWidth,
                 // The rows are stacked tightly from the threshold,
                 // continuing above the dots of the series below
                 y = point.negative ?
                     base + offset :
                     base - offset - size,
-                slotColumn = 0;
+                slotColumn = startSlot;
 
             point.graphics = graphics = point.graphics || [];
 

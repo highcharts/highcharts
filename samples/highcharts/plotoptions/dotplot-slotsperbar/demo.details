@@ -1,6 +1,6 @@
 ---
- name: Highcharts Demo
- authors:
-   - Anna Wiśniowska
- js_wrap: b
+name: Dots per row in a dot plot
+js_wrap: b
+authors:
+  - Anna Wiśniowska
 ...

@@ -18,6 +18,7 @@ Highcharts.chart('container', {
     },
 
     yAxis: {
+        max: 20,
         title: {
             text: 'Items'
         }
@@ -25,7 +26,7 @@ Highcharts.chart('container', {
 
     plotOptions: {
         dotplot: {
-            slotsPerBar: 3
+            slotsPerBar: 2
         },
         series: {
             stacking: 'normal'
