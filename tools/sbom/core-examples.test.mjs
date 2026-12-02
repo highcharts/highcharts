@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { analyzePublishedCoreExamples, publishedCoreExampleMember } from './core-examples.mjs';
+import { addCoreDocumentGraph, analyzePublishedCoreExamples, publishedCoreExampleMember } from './core-examples.mjs';
 
 function sha256(bytes) {
     return createHash('sha256').update(bytes).digest('hex');
@@ -121,4 +121,70 @@ Math.easeOutBounce = function () { return 0; };
     assert.match(page.inlineScripts[1].parseError.message, /Unterminated string constant/u);
     assert.deepEqual(components.map(component => component['bom-ref']), ['highcharts:example:' + path]);
     assert.deepEqual(dependencies, [{ ref: 'product', dependsOn: ['highcharts:example:' + path] }]);
+});
+
+test('adds exact document edges and reuses existing file identities without carrying wrong-file evidence', () => {
+    const page = 'examples/demo/index.html';
+    const script = 'code/chart.js';
+    const theme = 'code/css/theme.css';
+    const base = 'code/css/base.css';
+    const bad = 'code/css/changed.css';
+    const font = 'graphics/font.woff2';
+    const fixture = {
+        [page]: `<script src="../../${script}"></script>
+<script type="module">import '../../${script}'; import 'mapped'; import(modulePath);</script>
+<script>const broken = '</script>
+<link rel="stylesheet" href="../../${theme}">
+<link rel="stylesheet" href="../../${bad}">`,
+        [theme]: '@import "base.css"; @import "missing.css"; @import "https://example.net/theme.css";',
+        [base]: '@font-face { src: url("../../graphics/font.woff2"); }',
+        [bad]: '@import "old.css";',
+        [script]: 'void 0;',
+        [font]: 'font fixture'
+    };
+    const files = new Map(Object.entries(fixture).map(([path, data]) => [path, sha256(data)]));
+    const members = new Map(Object.entries(fixture).map(([path, data]) => [path, Buffer.from(data)]));
+    members.set(bad, Buffer.from('@import "substitution.css";'));
+    const { summary, ...details } = analyzePublishedCoreExamples({ files, members });
+    function existing(name, ref, path, content) {
+        details.components.push({
+            type: 'file',
+            name,
+            'bom-ref': ref,
+            hashes: [{ alg: 'SHA-256', content }],
+            evidence: { occurrences: [{ location: path }] }
+        });
+    }
+    existing('chart.js', 'highcharts:module:chart.js', script, files.get(script));
+    existing('font.woff2', 'highcharts:font:font.woff2', font, files.get(font));
+    addCoreDocumentGraph(details, { files, ...summary });
+    const components = new Map(details.components.map(component => [component['bom-ref'], component]));
+    const graph = new Map(details.dependencies.map(({ ref, dependsOn }) => [ref, dependsOn]));
+    assert.equal(components.size, details.components.length);
+    assert.equal(components.size, 6);
+    assert.deepEqual(graph.get('highcharts:example:' + page), [
+        'highcharts:module:chart.js', 'highcharts:file:' + theme, 'highcharts:file:' + bad
+    ]);
+    assert.deepEqual(graph.get('highcharts:file:' + theme), ['highcharts:file:' + base]);
+    assert.deepEqual(graph.get('highcharts:file:' + base), ['highcharts:font:font.woff2']);
+    assert(!graph.has('highcharts:file:' + bad));
+    assert.deepEqual(components.get('highcharts:file:' + bad).properties, [{
+        name: 'highcharts:document:analysis-unavailable', value: 'Member bytes disagree with archive evidence.'
+    }]);
+    assert.equal(summary.stylesheets.find(({ path }) => path === bad).error,
+        'Member bytes disagree with archive evidence.');
+    const pageProperties = components.get('highcharts:example:' + page).properties;
+    assert(pageProperties.some(property => property.name === 'highcharts:document:inline-script-parse-error'));
+    assert.deepEqual(pageProperties.filter(property => property.name === 'highcharts:document:reference')
+        .map(({ value }) => JSON.parse(value)).filter(({ kind }) => kind === 'module-import')
+        .map(({ status, expression }) => [status, expression]), [
+        ['shipped', '\'../../code/chart.js\''], ['loader-specifier', '\'mapped\''], ['dynamic', 'modulePath']
+    ]);
+    const style = components.get('highcharts:file:' + theme);
+    assert.deepEqual(style.externalReferences.map(({ url }) => url), ['https://example.net/theme.css']);
+    assert(!components.get('highcharts:example:' + page).externalReferences);
+    const styleProperties = style.properties.filter(property => property.name === 'highcharts:document:reference')
+        .map(({ value }) => JSON.parse(value));
+    assert(styleProperties.some(({ reference, status }) => reference === 'missing.css' && status === 'missing'));
+    assert(styleProperties.every(({ scope }) => scope === 'optional-runtime'));
 });

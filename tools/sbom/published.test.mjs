@@ -119,6 +119,46 @@ test('an unavailable Core ZIP preserves the verified npm report and declared dep
     assert.equal(sha256(inventory), artifact.fileIndexSha256);
 });
 
+test('published Core npm retains verified CSS references when the peer ZIP is unavailable', async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'published-core-css-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const output = join(directory, 'reports');
+    await mkdir(output);
+    const file = join(directory, 'release.tgz');
+    const manifest = { name: 'highcharts', version: '13.1.1' };
+    const paths = {
+        'package.json': JSON.stringify(manifest),
+        'css/theme.css': '@import "base.css"; @import "https://fonts.example.net/theme.css";',
+        'css/base.css': '.icon { background: url("../img/icon.svg"); }',
+        'img/icon.svg': '<svg/>'
+    };
+    const pack = tar.pack();
+    const contents = buffer(pack);
+    for (const [path, data] of Object.entries(paths)) {
+        pack.entry({ name: 'package/' + path }, data);
+    }
+    pack.finalize();
+    const bytes = gzipSync(await contents);
+    await writeFile(file, bytes);
+    const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+    const npm = await readPublishedTarball({ file, ...manifest, integrity, scanCoreEsm: true });
+    assert.deepEqual([...npm.stylesheetMembers.keys()], ['css/theme.css', 'css/base.css']);
+    t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+    const record = { artifacts: [] };
+    await analyzeRelease(['core'], { npm, integrity, url: 'https://registry.npmjs.org/highcharts/-/highcharts-13.1.1.tgz' },
+        directory, output, { core: record });
+    assert.match(record.error, /HTTP 404/u);
+    const [artifact] = record.artifacts;
+    assert.deepEqual(artifact.stylesheetEvidence.map(({ path }) => path), ['css/base.css', 'css/theme.css']);
+    const bom = await readBom(output, artifact);
+    const graph = new Map(bom.dependencies.map(({ ref, dependsOn }) => [ref, dependsOn]));
+    assert.equal(bom.components.length, 3);
+    assert.deepEqual(graph.get('highcharts:file:css/theme.css'), ['highcharts:file:css/base.css']);
+    assert.deepEqual(graph.get('highcharts:file:css/base.css'), ['highcharts:file:img/icon.svg']);
+    const stylesheet = bom.components.find(component => component.name === 'css/theme.css');
+    assert.deepEqual(stylesheet.externalReferences.map(({ url }) => url), ['https://fonts.example.net/theme.css']);
+});
+
 for (const [scenario, expectedNote] of [
     ['valid', null],
     ['missing', /Missing highcharts\.src\.js or highcharts\.js\.map/u],
@@ -173,9 +213,10 @@ for (const [scenario, expectedNote] of [
             const { categories, indexedFiles, filesWithComponentOccurrences } = artifact.fileSummary;
             assert.equal(indexedFiles, files.length);
             assert.equal(categories.reduce((sum, category) => sum + category.indexedFiles, 0), files.length);
-            assert.equal(filesWithComponentOccurrences, occurrenceFiles + (artifact.channel === 'zip' ? 2 : 0));
+            assert.equal(filesWithComponentOccurrences, artifact.channel === 'zip' ? 4 : occurrenceFiles);
             assert.deepEqual(categories.find(category => category.category === 'entry-javascript'), {
-                category: 'entry-javascript', indexedFiles: 1, filesWithComponentOccurrences: occurrenceFiles
+                category: 'entry-javascript', indexedFiles: 1,
+                filesWithComponentOccurrences: artifact.channel === 'zip' ? 1 : occurrenceFiles
             });
             assert.deepEqual(categories.find(category => category.category === 'standalone-esm'), {
                 category: 'standalone-esm', indexedFiles: 1, filesWithComponentOccurrences: Number(artifact.channel === 'zip')
@@ -183,7 +224,7 @@ for (const [scenario, expectedNote] of [
             assert.equal(bom.compositions[0].aggregate, 'incomplete');
         }
         assert.deepEqual(zipArtifact.fileSummary.categories.filter(category => category.category === 'example-html'), [{
-            category: 'example-html', indexedFiles: 1, filesWithComponentOccurrences: 0
+            category: 'example-html', indexedFiles: 1, filesWithComponentOccurrences: 1
         }]);
         assert(!Object.hasOwn(npmArtifact, 'exampleEvidence'));
         assert(!Object.hasOwn(npmArtifact, 'compilerHelperEvidence'));
@@ -191,6 +232,8 @@ for (const [scenario, expectedNote] of [
             pages: 1, inlineScripts: 0, shippedReferences: 1, externalReferences: 0, unresolvedReferences: 0
         });
         assert.equal(zipArtifact.exampleEvidence.pages[0].references[0].target, 'code/highcharts.js');
+        assert.deepEqual(zipBom.dependencies.find(({ ref }) => ref === 'highcharts:example:examples/demo/index.html')
+            .dependsOn, ['highcharts:file:code/highcharts.js']);
         assert.deepEqual(zipArtifact.compilerHelperEvidence, {
             files: [],
             unavailable: [{ path: 'code/es5/es-modules/stale.js', reason: 'Unmatched compiler helpers: __assign.' }]

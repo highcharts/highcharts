@@ -20,6 +20,12 @@ The UTF-8 conversion replaces invalid byte sequences. Each cohort digest is SHA-
 
 ## Reproduce the audit
 
+`fileProvenance.status` describes the files in one archive. It is `complete`
+when every indexed member has evidence and `partial` when any member lacks it.
+The CycloneDX composition separately describes knowledge of components and
+their dependencies. For example, a verified jsPDF bundle can still contain
+copied code whose original supplier is unresolved.
+
 Use local checkouts of the source and distribution repositories with the pinned commits available. From the Highcharts checkout, generate the report with the published reader, then compare its file index with the pinned Git blobs. The reader verifies npm tarball integrity and records SHA-256 for each regular archive member.
 
 ```sh

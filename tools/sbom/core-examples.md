@@ -1,12 +1,16 @@
 # Published Core example evidence
 
-The Core 13.1.1 ZIP report records inline script hashes, syntax failures, and optional runtime references from example HTML and shipped stylesheets. The scanner uses static HTML, CSS and JavaScript parsers. URL evidence records the declaration, the local member digest when it resolves within the ZIP, and the source expression for inline JavaScript. Expressions that require evaluation remain dynamic. External addresses carry URL identity only.
+The Core 13.1.1 ZIP report records inline script hashes, syntax failures, and optional runtime references from example HTML and shipped stylesheets. The npm report scans the stylesheets in the tarball. URL evidence records the declaration, the digest of the resolved member in the same archive, and the source expression for inline JavaScript. Expressions that require evaluation remain dynamic. External addresses carry URL identity only.
+
+CycloneDX links each local reference from its HTML page or stylesheet to the physical member. For example, a page linking a theme has an edge to the theme stylesheet, which has its own edge to the base stylesheet. Page and stylesheet properties retain optional runtime references, missing targets, and parse errors. External URLs appear as references on the caller. The scanner recognizes literal CSS `@import` and `url()` tokens and selected inline JavaScript expressions. CSS escapes, import maps, and runtime evaluation require separate analysis.
+
+The seven npm stylesheets contain three local imports of `css/highcharts.css`. Dark Unica, Grid Light, and Sand Signika respectively reference the Google Fonts stylesheets for Unica One, Dosis, and Signika. Sand Signika also references the Highcharts sample sand image URL.
 
 The clock example adapts `easeOutBounce`. The shipped code uses sequential branches in place of the upstream `else if` chain. In both versions, the ordered comparison and return expression trees match after removing source offsets and literal formatting. The report pins the whole shipped HTML file and records the digest of the adapted assignment. The upstream source carries the easing.js MIT notice, with the original easing equations covered by the Robert Penner BSD notice. [Pinned easing.js source](https://github.com/danro/easing-js/blob/4f5e7edbde7f7200a1baf08e357377896c0d207e/easing.js) · [Original BSD notice](https://github.com/danro/easing-js/blob/4f5e7edbde7f7200a1baf08e357377896c0d207e/LICENSE)
 
 ## Verify from the official ZIP
 
-Generate a Core 13.1.1 report and read `products.core.artifacts` in its `index.json`. The ZIP artifact includes `exampleEvidence`. Its page hashes and stylesheet hashes refer to the indexed ZIP members. Inline script offsets refer to parsed script text. [Official Core ZIP](https://code.highcharts.com/zips/Highcharts-13.1.1.zip)
+Generate a Core 13.1.1 report and read `products.core.artifacts` in its `index.json`. The ZIP artifact contains `exampleEvidence` and the npm artifact contains `stylesheetEvidence`. Their hashes refer to indexed members of the corresponding archive. Inline script offsets refer to parsed script text. [Official Core ZIP](https://code.highcharts.com/zips/Highcharts-13.1.1.zip)
 
 ```sh
 node tools/sbom/published.mjs --product core --version 13.1.1 --output core-13.1.1-report

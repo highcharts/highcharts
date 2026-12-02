@@ -128,6 +128,13 @@ function targetPath(path, reference, declaration, digests, kind) {
     };
 }
 
+function addReferenceProperties(component, name, evidence) {
+    if (evidence.length) {
+        const values = new Set(evidence.map(value => JSON.stringify(value)));
+        (component.properties ??= []).push(...Array.from(values, value => ({ name, value })));
+    }
+}
+
 export function addCoreEsmGraph(details, { files, members, version, prefix = '' }) {
     const digests = new Map(files);
     const components = new Map(details.components.map(component => [component['bom-ref'], component]));
@@ -174,10 +181,11 @@ export function addCoreEsmGraph(details, { files, members, version, prefix = '' 
     for (const [path, ref] of refs) {
         const { declaration, references, dynamic: expressions } = members.get(path);
         ++totals[declaration ? 'declarationFiles' : 'runtimeFiles'];
-        dynamic.push(...expressions.map(expression => ({ path, expression, status: 'conditional' })));
+        const conditional = expressions.map(expression => ({ expression, status: 'conditional' }));
+        const unresolved = [];
+        dynamic.push(...conditional.map(evidence => ({ path, ...evidence })));
         const dependsOn = graph.get(ref) ?? new Set();
         const resolved = new Set();
-        let hasGaps = false;
         for (const source of references) {
             const { specifier: reference, kind } = declaration ? source : { specifier: source };
             if (kind) {
@@ -190,9 +198,7 @@ export function addCoreEsmGraph(details, { files, members, version, prefix = '' 
                 resolved.add(targetRef);
                 dependsOn.add(targetRef);
             } else {
-                hasGaps = true;
-                unavailable.push({
-                    path,
+                unresolved.push({
                     reference,
                     ...(kind && { kind }),
                     ...evidence,
@@ -203,9 +209,13 @@ export function addCoreEsmGraph(details, { files, members, version, prefix = '' 
         totals.edges += resolved.size;
         // Preserve proven leaves. A syntax-only node with unresolved references
         // or runtime expressions has unknown outgoing dependency closure.
-        if (dependsOn.size || (!hasGaps && !expressions.length)) {
+        if (dependsOn.size || (!unresolved.length && !conditional.length)) {
             graph.set(ref, dependsOn);
         }
+        unavailable.push(...unresolved.map(evidence => ({ path, ...evidence })));
+        const component = components.get(ref);
+        addReferenceProperties(component, 'highcharts:module:dynamic-import', conditional);
+        addReferenceProperties(component, 'highcharts:module:unresolved-reference', unresolved);
     }
     details.components = [...components.values()];
     details.dependencies = [...graph].map(([ref, dependsOn]) => ({ ref, dependsOn: [...dependsOn] }));

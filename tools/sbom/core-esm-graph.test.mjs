@@ -57,6 +57,10 @@ test('attaches only observed archive paths and separates emitted declarations an
         runtimeFiles: 2, declarationFiles: 3, runtimeReferences: 2, typeReferences: 2, edges: 3
     });
     assert.deepEqual(esmDependencyEvidence.dynamic, [{ path: source, expression: '`${icon}.js`', status: 'conditional' }]);
+    assert.deepEqual(components.find(component => component.name === source).properties, [{
+        name: 'highcharts:module:dynamic-import',
+        value: JSON.stringify({ expression: '`${icon}.js`', status: 'conditional' })
+    }]);
     assert.deepEqual(esmDependencyEvidence.unavailable, []);
     assert(components.every(component => component.evidence.occurrences.length === 1));
 });
@@ -81,6 +85,11 @@ test('withholds stale and malformed nodes and records unresolved archive depende
         { path: entry, reference: './missing.js', target: 'code/es-modules/missing.js', status: 'missing' },
         { path: entry, reference: 'external', status: 'external' }
     ]);
+    assert.deepEqual(details.components[0].properties, details.esmDependencyEvidence.unavailable
+        .slice(2).map(({ path, ...value }) => {
+            assert.equal(path, entry);
+            return { name: 'highcharts:module:unresolved-reference', value: JSON.stringify(value) };
+        }));
 });
 
 test('uses TypeScript augmentation and top-of-file reference semantics for declaration edges', () => {
@@ -94,6 +103,7 @@ test('uses TypeScript augmentation and top-of-file reference semantics for decla
 export * from './shared';
 declare module './shared' { interface Shared {} }
 declare module './augmented' { interface Augmented {} }
+declare module './unavailable' { interface Unavailable {} }
 /// <reference path="ignored.d.ts" />`,
         [ambient]: 'declare module "ambient-only" { export const sample: string; }',
         'types/shared.d.ts': 'export interface Shared {}',
@@ -109,9 +119,16 @@ declare module './augmented' { interface Augmented {} }
     assert.equal(details.esmDependencyEvidence.totals.typeReferences, 4);
     assert.equal(details.esmDependencyEvidence.totals.edges, 3);
     assert.deepEqual(details.esmDependencyEvidence.typeReferenceKinds, {
-        import: 1, augmentation: 2, 'path-reference': 2, 'types-reference': 1, 'lib-reference': 1
+        import: 1, augmentation: 3, 'path-reference': 2, 'types-reference': 1, 'lib-reference': 1
     });
     assert.deepEqual(details.esmDependencyEvidence.unavailable, [
+        {
+            path: entry,
+            reference: './unavailable',
+            kind: 'augmentation',
+            target: 'types/unavailable.d.ts',
+            status: 'missing-declaration'
+        },
         {
             path: entry,
             reference: 'direct.js',
@@ -123,6 +140,12 @@ declare module './augmented' { interface Augmented {} }
         { path: entry, reference: 'external-types', kind: 'types-reference', status: 'external' },
         { path: entry, reference: 'dom', kind: 'lib-reference', status: 'compiler-lib' }
     ]);
+    const properties = details.components.find(component => component.name === entry).properties;
+    assert.deepEqual(properties.slice(1).map(({ value }) => JSON.parse(value)),
+        details.esmDependencyEvidence.unavailable.map(({ path, ...rest }) => {
+            assert.equal(path, entry);
+            return rest;
+        }));
 });
 
 test('observes exact npm tar members without retaining their source text', async () => {

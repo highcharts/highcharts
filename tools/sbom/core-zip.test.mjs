@@ -36,26 +36,32 @@ const dataRefs = [unicodeDataRef, adobeMetricsRef, arabicDataRef];
 const jpegDimensionsRef = 'highcharts:copied-source:jspdf:64lines-jpeg-dimensions';
 const jpegDimensionsName = '64lines JPEG dimensions adaptation';
 const pdfkitRef = 'highcharts:copied-source:jspdf:pdfkit-truetype';
-const pdfkitName = 'PDFKit TrueType font parsing adaptations';
+const pdfkitName = 'PDFKit TrueType font adaptations';
 const pdfJsWriterRef = 'highcharts:copied-source:jspdf:pdf-js-image-writer';
 const pdfJsWriterName = 'pdf.js image writer adaptation (stepanini15)';
 const pathArcRef = 'highcharts:copied-source:jspdf:path-arc-utils';
 const pathArcName = 'PathArcUtils circular arc adaptation';
+const arcSplittingRef = 'highcharts:copied-source:jspdf:context2d-arc-splitting';
+const arcSplittingName = 'jsPDF context2d arc-splitting region';
 const zlibRef = 'highcharts:copied-source:pako:zlib-port';
 const zlibName = 'zlib JavaScript port';
 const uzipRef = 'highcharts:copied-source:fflate:uzip-huffman';
 const uzipName = 'UZIP.js Huffman tree adaptations';
+const bitReversalRef = 'highcharts:copied-source:fflate:bit-reversal-snippet';
+const bitReversalName = 'fflate externally credited bit-reversal snippet';
 const esprimaRef = 'highcharts:copied-source:svgpath:esprima-numeric-scanner';
 const esprimaName = 'Esprima numeric scanning adaptation';
 const raphaelRef = 'highcharts:copied-source:svgpath:raphael-path-command-grouping';
 const raphaelName = 'Raphaël repeated SVG command adaptation';
 const scopedJsPdfSources = [
     webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
-    arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName, zlibName, uzipName
+    arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName, arcSplittingName,
+    zlibName, uzipName, bitReversalName
 ];
 const coreCopiedRefs = [
     webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
-    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, zlibRef, uzipRef, esprimaRef, raphaelRef
+    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, arcSplittingRef, zlibRef, uzipRef, bitReversalRef,
+    esprimaRef, raphaelRef
 ];
 const releaseVersion = '13.1.1';
 const products = ['core', 'stock', 'maps', 'gantt'];
@@ -112,7 +118,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
     assert.equal(verified.version, releaseVersion);
-    assert.equal(verified.components.length, 33);
+    assert.equal(verified.components.length, 35);
     assert(!Object.hasOwn(verified, 'supplierRuntimeRequirements'));
     const { revision, files: variants, sources } = vendor.copiedJsPdf;
     const jsPdf = verified.dependencies.find(node => node.ref === 'pkg:npm/jspdf@4.2.1');
@@ -251,6 +257,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         [jpegDimensionsRef, jpegDimensionsName, jsPdf.ref, jsPdfLocations, '34-53', '697', '312', []],
         [pdfJsWriterRef, pdfJsWriterName, jsPdf.ref, jsPdfLocations, '211-288', '2044', '1022', ['MIT', 'FPDF']],
         [pathArcRef, pathArcName, jsPdf.ref, jsPdfLocations, '2535-2566', '641', '275', ['CC-BY-3.0']],
+        [arcSplittingRef, arcSplittingName, jsPdf.ref, jsPdfLocations, '2495-2526', '781', '191', []],
+        [bitReversalRef, bitReversalName, 'pkg:npm/fflate@0.8.1', jsPdfLocations, '61-64', '178', '109', []],
         [esprimaRef, esprimaName, 'pkg:npm/svgpath@2.5.0', svgLocations, '114-173', '1330', '147', ['BSD-2-Clause']],
         [raphaelRef, raphaelName, 'pkg:npm/svgpath@2.5.0', svgLocations, '185-207', '527', '63', ['MIT']]
     ]) {
@@ -268,6 +276,16 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(ref)).map(node => node.ref),
             [parentRef]);
     }
+    for (const [ref, source] of [
+        [arcSplittingRef, sources.context2dArcSplitting], [bitReversalRef, sources.fflateBitReversal]
+    ]) {
+        const component = verified.components.find(candidate => candidate['bom-ref'] === ref);
+        const props = new Map(component.properties.map(({ name, value }) => [name, value]));
+        assert.equal(props.get('highcharts:copied-source:origin-status'), 'unresolved');
+        assert.equal(props.get('highcharts:copied-source:license-status'), 'unresolved');
+        assert.equal(props.get('highcharts:copied-source:source-region-sha256'), source.sourceRegionSha256);
+        assert(!Object.hasOwn(component, 'licenses'));
+    }
     const zlib = verified.components.find(component => component['bom-ref'] === zlibRef);
     assert(zlib.properties.some(({ name, value }) =>
         name === 'highcharts:copied-source:upstream-base-version' && value === '1.2.8'));
@@ -275,7 +293,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         name === 'highcharts:copied-source:upstream-sync-version' && value === '1.2.12'));
     assert.equal(zlib.externalReferences[0].hashes[0].content, vendor.packages['pako@2.1.0'].sha512);
     for (const [ref, name, parentRef, regions, sourceSpans, minifiedSpans, licenses] of [
-        [pdfkitRef, pdfkitName, jsPdf.ref, ['512-531', '1467-1526'], '1755', '1078', ['MIT']],
+        [pdfkitRef, pdfkitName, jsPdf.ref,
+            sources.pdfkitTrueType.sourceRegions.map(lines => lines.join('-')), '18166', '11709', ['MIT']],
         [uzipRef, uzipName, 'pkg:npm/fflate@0.8.1', ['428-443', '457-485'], '1325', '431', ['MIT']],
         [zlibRef, zlibName, 'pkg:npm/pako@2.1.0',
             vendor.copiedJsPdf.sources.zlibPort.sourceRegions.map(lines => lines.join('-')), '167311', '34997', ['Zlib', 'MIT']]
@@ -313,8 +332,10 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         pdfkitRef,
         pdfJsWriterRef,
         pathArcRef,
+        arcSplittingRef,
         zlibRef,
         uzipRef,
+        bitReversalRef,
         esprimaRef,
         raphaelRef,
         'pkg:npm/cssesc@3.0.0',
@@ -490,8 +511,10 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         [sources.pdfkitTrueType, pdfkitRef, ['core']],
         [sources.pdfJsImageWriter, pdfJsWriterRef, ['core']],
         [sources.pathArcUtils, pathArcRef, ['core']],
+        [sources.context2dArcSplitting, arcSplittingRef, ['core']],
         [sources.zlibPort, zlibRef, ['core']],
         [sources.uzipHuffman, uzipRef, ['core']],
+        [sources.fflateBitReversal, bitReversalRef, ['core']],
         ...vendor.copiedSvg2Pdf.nestedSources.map((source, index) => [source, [esprimaRef, raphaelRef][index], ['core']])
     ]) {
         const { sourceSha256 } = source;
@@ -616,7 +639,7 @@ test('binds FileSaver mappings to each supplier variant and rejects stale map su
 });
 
 test('requires a positive generated span in every region of an adaptation', async () => {
-    const { files, sources: { uzipHuffman } } = vendor.copiedJsPdf;
+    const { files, sources: { fflateBitReversal, uzipHuffman } } = vendor.copiedJsPdf;
     const { supplierFile, mapSha256 } = files['code/lib/jspdf.js'];
     const dist = dirname(require.resolve('jspdf'));
     const map = await readFile(join(dist, supplierFile + '.map'));
@@ -626,6 +649,10 @@ test('requires a positive generated span in every region of an adaptation', asyn
     assert.equal(verifyMappedSource(map, { ...evidence, sourceRegions: [firstRegion] }), 198);
     assert.throws(() => verifyMappedSource(map, { ...evidence, sourceRegions: [firstRegion, [1, 1]] }),
         /no generated spans/u);
+    const bitReversal = { ...fflateBitReversal, supplierFile, mapSha256 };
+    assert.equal(verifyMappedSource(map, bitReversal), 109);
+    assert.throws(() => verifyMappedSource(map, { ...bitReversal, sourceRegionSha256: '0'.repeat(64) }),
+        /Supplier map source region does not match/u);
 });
 
 test('recognizes historical Stock and Maps banners only for the matching product', async t => {

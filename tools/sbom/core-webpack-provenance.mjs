@@ -7,6 +7,8 @@ const revision = '81b13135ebaf3a2bedc9383b7f4aa84bde77eda6';
 const modernBundle = /^(?:esm\/)?(?:(?:i18n|indicators|modules|themes)\/)?[^/]+\.js$/u;
 const modernSourceExceptions = /^(?:esm\/)?modules\/(?:annotations(?:-advanced)?|drilldown)\.js$/u;
 const legacySources = /^(?:i18n\/(?:fr-FR|nb-NO|zh-CN)|modules\/arrow-symbols|themes\/(?:avocado|dark-unica|grid-light|high-contrast|sand-signika|sunset))\.js$/u;
+const legacySourceBundle = /^(?:(?:i18n|indicators|modules|themes)\/)?[^/]+\.src\.js$/u;
+const legacyIconSources = /^modules\/(?:annotations(?:-advanced)?|stock-tools)\.src\.js$/u;
 const legacyMinifiedModules = new Set([
     'boost-canvas', 'boost', 'broken-axis', 'current-date-indicator',
     'data-sorting', 'datagrouping', 'debugger', 'drag-panes', 'drilldown',
@@ -17,6 +19,9 @@ const legacyMinifiedModules = new Set([
 ]);
 const webpack = 'TypeScript 5.9.3 and Webpack 5.110.2 with the release configuration and product metadata.';
 const minification = 'Minified with the release SWC 1.16.1 options.';
+const es5Ancestry = 'Compared the release ES5 rebuild against the shipped source ASTs, allowing formatting, ' +
+    'pinned TypeScript __extends initializers, and string construction lowering. ' +
+    'The comparison establishes structural ancestry and allows runtime differences.';
 
 function legacyMinified(path) {
     return legacySources.test(path) || path === 'themes/adaptive.js' ||
@@ -75,6 +80,14 @@ export function coreWebpackCohorts(channel) {
             make('webpack-es5-minified', 'es5/', 'ts/masters/', 34,
                 '442ab27f1155d4958fc2b488fe8b59cb93998783d387b5798c5eef9f76076d79',
                 `${webpack} ${minification}`, path => minified(path, legacyMinified)),
+            make('webpack-es5-structural-ancestry', 'es5/', 'ts/', 130,
+                '3496a96c6621009e20f3ce728fd2941efc28c4ccc2a8659e3891e7c3e6eb9852',
+                es5Ancestry, path => legacySourceBundle.test(path) && !legacyIconSources.test(path) &&
+                    !legacySources.test(path.replace(/\.src\.js$/u, '.js'))),
+            make('webpack-es5-icon-discrepancy', 'es5/', 'ts/', 3,
+                '56d73b8e0af2687547ba7af8ae3cc3c6167197c1a922cee383bd0b9b9825a707',
+                `${es5Ancestry} The shipped popup icon CSS value also omits the closing parenthesis from tagged BaseFormUtils.ts.`,
+                path => legacyIconSources.test(path)),
             make('webpack-es5-polyfills', 'es5/polyfills.js', 'ts/masters-es5/polyfills.ts', 1,
                 '40907ea361e1863074351247359cf1669b82b289263f21fb96aa98d6a5e48210',
                 webpack, path => path === '')

@@ -139,26 +139,47 @@ function readSupplierMap(mapBytes, { supplierFile, mapSha256 }) {
     return { map, spansBySource, generatedLines };
 }
 
-function spansInSourceLines(generatedLines, index, [first, last]) {
-    const within = ([, source, line]) => source === index && line + 1 >= first && line + 1 <= last;
-    let spans = 0;
+function spansInSourceRegions(generatedLines, index, regions) {
+    const counts = regions.map(() => 0);
+    const regionsByLine = new Map();
+    for (const [region, [first, last]] of regions.entries()) {
+        for (let line = first - 1; line < last; ++line) {
+            const candidates = regionsByLine.get(line) ?? [];
+            candidates.push(region);
+            regionsByLine.set(line, candidates);
+        }
+    }
     for (const points of generatedLines) {
         for (let i = 1; i < points.length; ++i) {
-            if (within(points[i - 1]) && within(points[i]) && points[i][0] > points[i - 1][0]) {
-                ++spans;
+            const [start, startSource, startLine] = points[i - 1];
+            const [end, endSource, endLine] = points[i];
+            if (startSource === index && endSource === index && end > start) {
+                for (const region of regionsByLine.get(startLine) ?? []) {
+                    const [first, last] = regions[region];
+                    if (endLine + 1 >= first && endLine + 1 <= last) {
+                        ++counts[region];
+                    }
+                }
             }
         }
     }
-    return spans;
+    return counts;
 }
 
-function verifySource({ map, spansBySource, generatedLines }, { sourcePath, sourceSha256, sourceLines, sourceRegions }) {
+function verifySource({ map, spansBySource, generatedLines }, {
+    sourcePath, sourceSha256, sourceLines, sourceRegions, sourceRegionSha256
+}) {
     const index = map.sources.indexOf(sourcePath);
     const source = map.sourcesContent[index];
     assert(index >= 0 && index === map.sources.lastIndexOf(sourcePath) && typeof source === 'string' &&
         sha256(source) === sourceSha256, `Supplier map source does not match ${sourcePath}.`);
+    if (sourceRegionSha256) {
+        const [first, last] = sourceLines;
+        const region = source.split('\n').slice(first - 1, last).join('\n') + '\n';
+        assert.equal(sha256(region), sourceRegionSha256, `Supplier map source region does not match ${sourcePath}.`);
+    }
     const regions = sourceRegions ?? (sourceLines && [sourceLines]);
-    const counts = regions ? regions.map(lines => spansInSourceLines(generatedLines, index, lines)) :
+    const counts = regions ? spansInSourceRegions(generatedLines, index, regions) :
         [spansBySource.get(index) ?? 0];
     assert(counts.length && counts.every(count => count > 0),
         `Supplier map has no generated spans for ${sourcePath} in one or more evidence regions.`);
@@ -171,8 +192,8 @@ export function verifyMappedSource(mapBytes, evidence) {
 
 function recordCopiedSource(result, { package: packageId, revision, repository }, {
     name, id = name, type = 'library', version, licenses = [], licenseNotice, licenseReferences = [],
-    originReferences = [], sourcePath, sourceSha256, sourceLines, sourceRegions, sourceReferencePath, sourceReference,
-    builds, properties = []
+    originNotice, originReferences = [], sourcePath, sourceSha256, sourceLines, sourceRegions, sourceRegionSha256,
+    sourceReferencePath, sourceReference, builds, properties = []
 }) {
     const packageName = packageId.slice(0, packageId.lastIndexOf('@'));
     const ref = `highcharts:copied-source:${packageName}:${id}`;
@@ -202,7 +223,14 @@ function recordCopiedSource(result, { package: packageId, revision, repository }
             ] : []),
             ...(sourceRegions ?? (sourceLines ? [sourceLines] : [])).map(lines =>
                 ({ name: 'highcharts:copied-source:source-lines', value: lines.join('-') })),
+            ...(sourceRegionSha256 ? [
+                { name: 'highcharts:copied-source:source-region-sha256', value: sourceRegionSha256 }
+            ] : []),
             ...properties,
+            ...(originNotice ? [
+                { name: 'highcharts:copied-source:origin-status', value: 'unresolved' },
+                { name: 'highcharts:copied-source:origin-notice', value: originNotice }
+            ] : []),
             ...(licenseNotice ? [
                 { name: 'highcharts:copied-source:license-status', value: 'unresolved' },
                 { name: 'highcharts:copied-source:license-notice', value: licenseNotice }

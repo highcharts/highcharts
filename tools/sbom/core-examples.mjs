@@ -29,11 +29,29 @@ export function publishedCoreExampleMember(path) {
     return isExamplePage(path) || path.endsWith('.css');
 }
 
+function verifiedText(path, digests, members) {
+    const bytes = members.get(path);
+    if (!bytes || sha256(bytes) !== digests.get(path)) {
+        return { error: 'Member bytes disagree with archive evidence.' };
+    }
+    const text = bytes.toString('utf8');
+    if (!Buffer.from(text).equals(bytes)) {
+        return { error: 'Member is not valid UTF-8.' };
+    }
+    return { text };
+}
+
 function archiveUrl(path) {
     return new URL(path.split('/').map(encodeURIComponent).join('/'), archiveRoot);
 }
 
 function referenceEvidence(reference, base, digests, kind) {
+    if ((kind === 'css-asset' || kind === 'stylesheet-import') && reference.includes('\\')) {
+        return { status: 'unsupported-css-escape' };
+    }
+    if (kind === 'module-import' && !/^(?:\.\.?\/|\/|[a-z][a-z\d+.-]*:)/iu.test(reference)) {
+        return { status: 'loader-specifier' };
+    }
     try {
         const url = new URL(reference, base);
         if (kind === 'css-asset' && url.protocol === 'data:') {
@@ -130,10 +148,15 @@ function inspectScript(text, type, record) {
                     record('chart-image', node.value, url);
                 }
             }
+        } else if (type === 'module' &&
+            ['ImportDeclaration', 'ExportAllDeclaration', 'ExportNamedDeclaration'].includes(node.type) && node.source) {
+            record('module-import', node.source);
         } else if (node.type === 'CallExpression') {
             const { callee, arguments: [firstArgument] } = node;
             const argument = firstArgument?.expression;
-            if (callee.value === 'fetch' || (callee.property?.value === 'fetch' &&
+            if (callee.type === 'Import') {
+                record('module-import', argument);
+            } else if (callee.value === 'fetch' || (callee.property?.value === 'fetch' &&
                 ['window', 'globalThis'].includes(callee.object?.value))) {
                 record('fetch', argument);
             } else if (callee.object?.value === 'Highcharts' && callee.property?.value === 'ajax') {
@@ -149,10 +172,10 @@ function inspectScript(text, type, record) {
     return null;
 }
 
-function inspectExample(path, bytes, digests, members) {
+function inspectExample(path, html, digests, stylesheets) {
     const url = archiveUrl(path);
     // The default parser disables script execution and subresource loading.
-    const { window } = new JSDOM(bytes.toString('utf8'), { url, virtualConsole: new VirtualConsole() });
+    const { window } = new JSDOM(html, { url, virtualConsole: new VirtualConsole() });
     const { document } = window;
     const references = [];
     const inlineScripts = [];
@@ -223,13 +246,9 @@ function inspectExample(path, bytes, digests, members) {
                 continue;
             }
             visitedStylesheets.add(target);
-            const { imports, assets } = inspectStylesheet(members.get(target).toString('utf8'));
-            for (const imported of imports) {
-                recordReference('stylesheet-import', imported, target, archiveUrl(target));
-            }
-            for (const asset of assets) {
-                recordReference('css-asset', asset, target, archiveUrl(target));
-            }
+            references.push(...(stylesheets.get(target)?.references ?? []).map(reference => ({
+                ...reference, source: target
+            })));
         }
         return { path, sha256: digests.get(path), inlineScripts, references };
     } finally {
@@ -237,9 +256,14 @@ function inspectExample(path, bytes, digests, members) {
     }
 }
 
-function inspectArchiveStylesheets(files, digests, members) {
-    return files.filter(([path]) => path.endsWith('.css')).map(([path, digest]) => {
-        const { imports, assets } = inspectStylesheet(members.get(path).toString('utf8'));
+export function inspectArchiveStylesheets(files, members) {
+    const digests = new Map(files);
+    return [...digests].filter(([path]) => path.endsWith('.css')).map(([path, digest]) => {
+        const { text, error } = verifiedText(path, digests, members);
+        if (error) {
+            return { path, sha256: digest, error, references: [] };
+        }
+        const { imports, assets } = inspectStylesheet(text);
         const base = archiveUrl(path);
         const references = [
             ...imports.map(reference => ({ kind: 'stylesheet-import', reference })),
@@ -275,12 +299,16 @@ export function analyzePublishedCoreExamples({ files, members }) {
     const components = [];
     const pageRefs = [];
     const dependencies = [];
+    const stylesheets = inspectArchiveStylesheets(files, members);
+    const sheetsByPath = new Map(stylesheets.map(sheet => [sheet.path, sheet]));
     const totals = { pages: 0, inlineScripts: 0, shippedReferences: 0, externalReferences: 0, unresolvedReferences: 0 };
     for (const [path] of files) {
         if (!isExamplePage(path)) {
             continue;
         }
-        const page = inspectExample(path, members.get(path), digests, members);
+        const { text, error } = verifiedText(path, digests, members);
+        const page = error ? { path, sha256: digests.get(path), error, inlineScripts: [], references: [] } :
+            inspectExample(path, text, digests, sheetsByPath);
         pages.push(page);
         ++totals.pages;
         totals.inlineScripts += page.inlineScripts.length;
@@ -311,6 +339,115 @@ export function analyzePublishedCoreExamples({ files, members }) {
     return {
         components,
         dependencies: pageRefs.length ? [{ ref: 'product', dependsOn: pageRefs }, ...dependencies] : [],
-        summary: { totals, pages, stylesheets: inspectArchiveStylesheets(files, digests, members) }
+        summary: { totals, pages, stylesheets }
     };
+}
+
+export function addCoreDocumentGraph(details, { files, pages = [], stylesheets }) {
+    const digests = new Map(files);
+    const byPath = new Map();
+    for (const component of details.components) {
+        if (component.type !== 'file') {
+            continue;
+        }
+        for (const { location } of component.evidence?.occurrences ?? []) {
+            if (component.name === location || component.name === location.replace(/^code\//u, '') ||
+                component['bom-ref'].startsWith('highcharts:font:')) {
+                byPath.set(location, component);
+            }
+        }
+    }
+    const graph = new Map(details.dependencies.map(({ ref, dependsOn }) => [ref, new Set(dependsOn)]));
+    const root = graph.get('product') ?? new Set();
+
+    function memberComponent(path, digest, page = false) {
+        if (!/^[a-f0-9]{64}$/u.test(digest) || digests.get(path) !== digest) {
+            return null;
+        }
+        let component = byPath.get(path);
+        if (component) {
+            if (!component.hashes?.some(({ alg, content }) => alg === 'SHA-256' && content === digest)) {
+                return null;
+            }
+        } else {
+            component = {
+                type: 'file',
+                'bom-ref': (page ? 'highcharts:example:' : 'highcharts:file:') + path,
+                name: path,
+                scope: 'optional',
+                hashes: [{ alg: 'SHA-256', content: digest }],
+                evidence: { occurrences: [{ location: path }] }
+            };
+            details.components.push(component);
+            byPath.set(path, component);
+        }
+        root.add(component['bom-ref']);
+        return component;
+    }
+
+    // Register the callers before targets can create an identity for the same CSS or HTML member.
+    const documents = [...pages, ...stylesheets].map(document => ({
+        ...document,
+        component: memberComponent(document.path, document.sha256, Boolean(document.inlineScripts))
+    }));
+    for (const { path, inlineScripts, references, error, component } of documents) {
+        if (!component) {
+            continue;
+        }
+        const ref = component['bom-ref'];
+        const dependsOn = graph.get(ref) ?? new Set();
+        const properties = component.properties ??= [];
+        if (error) {
+            properties.push({ name: 'highcharts:document:analysis-unavailable', value: error });
+            continue;
+        }
+        const external = new Set();
+        const observed = new Set();
+        properties.push({
+            name: 'highcharts:document:analysis-limit',
+            value: inlineScripts ?
+                'Static HTML, inline CSS and selected JavaScript references. Import maps, runtime evaluation and linked script bodies require separate analysis.' :
+                'Literal CSS @import and url() tokens. Escaped identifiers, generated values and resource availability require separate analysis.'
+        });
+        for (const [index, script] of (inlineScripts ?? []).entries()) {
+            if (script.parseError) {
+                properties.push({
+                    name: 'highcharts:document:inline-script-parse-error',
+                    value: JSON.stringify({ script: index + 1, sha256: script.sha256, ...script.parseError })
+                });
+            }
+        }
+        for (const { source, ...evidence } of references) {
+            if (source && source !== path) {
+                continue;
+            }
+            if (evidence.status === 'shipped') {
+                const target = memberComponent(evidence.target, evidence.sha256);
+                if (!target) {
+                    evidence.status = 'unverified-target';
+                } else if (target !== component) {
+                    dependsOn.add(target['bom-ref']);
+                }
+            } else if (evidence.status === 'external' && !external.has(evidence.url)) {
+                external.add(evidence.url);
+                (component.externalReferences ??= []).push({
+                    type: 'other',
+                    url: evidence.url,
+                    comment: 'Optional runtime resource declared by this shipped document.'
+                });
+            }
+            const value = JSON.stringify(evidence);
+            if (!observed.has(value)) {
+                observed.add(value);
+                properties.push({ name: 'highcharts:document:reference', value });
+            }
+        }
+        if (dependsOn.size) {
+            graph.set(ref, dependsOn);
+        }
+    }
+    if (root.size) {
+        graph.set('product', root);
+    }
+    details.dependencies = [...graph].map(([ref, dependsOn]) => ({ ref, dependsOn: [...dependsOn] }));
 }

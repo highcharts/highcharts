@@ -161,24 +161,33 @@
       },
       "pdfkitTrueType": {
         "id": "pdfkit-truetype",
-        "name": "PDFKit TrueType font parsing adaptations",
+        "name": "PDFKit TrueType font adaptations",
         "product": "core",
         "sourcePath": "../src/libs/ttffont.js",
         "sourceSha256": "e1f6c408efef81bd66dabb9e5d9897a01cb74aeb60f9f4cd4bc3582d5469e6e5",
-        "sourceRegions": [[512, 531], [1467, 1526]],
+        "sourceRegions": [
+          [45, 69], [181, 264], [269, 328], [332, 352], [389, 441], [495, 501], [512, 553], [888, 909],
+          [936, 952], [984, 1044], [1059, 1111], [1201, 1273], [1332, 1349], [1380, 1427],
+          [1464, 1526], [1544, 1546], [1604, 1612], [1623, 1652], [1804, 1826], [1831, 1893]
+        ],
         "licenses": [{ "id": "MIT" }],
         "originReferences": [
           {
             "type": "distribution",
             "url": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz",
-            "comment": "Comparison release with matching glyph and font header methods. The adopted release is unresolved.",
+            "comment": "Historical comparator for the matching binary readers, table handlers and glyph subset methods. The adopted release is unresolved.",
             "hashes": [{ "alg": "SHA-512", "content": "6eba1dbe1c5f3a5e74e7c8430055073561731223585e840d442db27ccacd4f9f1f212f69a3d6d68924a8af29767bcfe63ef3f5d0b300cd4cae01163c24c7a40a" }]
           },
           {
             "type": "distribution",
             "url": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz",
-            "comment": "Independent comparison release with identical implementations for both reviewed files.",
+            "comment": "Independent comparison release with identical bytes for all fifteen reviewed files.",
             "hashes": [{ "alg": "SHA-512", "content": "0968010ca911789cdde347f2e4052a3ee463274252445d29d82e54d92b7fe076518b21c72a70518440569482d8467d1bd69e1ca58727aeaaddd48c0cde5bc65a" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/commit/fe0abfba74487891fda8ae697ec6ff4a65c76ffd",
+            "comment": "The first jsPDF custom-font import contains the adapted code without identifying its PDFKit revision."
           }
         ]
       },
@@ -237,6 +246,35 @@
             "type": "vcs",
             "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L365-L414",
             "comment": "The 2014 jsPDF implementation shares distinctive names, comments and rotation of control points with the Java translation."
+          }
+        ]
+      },
+      "context2dArcSplitting": {
+        "id": "context2d-arc-splitting",
+        "name": "jsPDF context2d arc-splitting region",
+        "product": "core",
+        "sourcePath": "../src/modules/context2d.js",
+        "sourceSha256": "cc7a117e56848c20b1ed3b2a736a34d1089de7cabb42ae95d16ed2b5a11ef98d",
+        "sourceLines": [2495, 2526],
+        "sourceRegionSha256": "3b434f2c16bbe178091ea895c180eb12c8cc011448737d0c067d5dbfcd4bd458",
+        "originNotice": "The cited PathArcUtils article describes createArc. A later public C# implementation has matching comments and splitting logic. The original ActionScript method is unavailable, so the copied extent of this function is unresolved.",
+        "licenseNotice": "The upstream terms for this wider function could not be verified from the available source.",
+        "originReferences": [
+          {
+            "type": "website",
+            "url": "https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html",
+            "comment": "Contemporary description of PathArcUtils.createArc."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L318-L363",
+            "comment": "First jsPDF version of the arc splitting method and its documentation."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/Simie/PrecisionEngineering/blob/1bc6666162d2770e184fba8735a01bc3cce87d55/Src/PrecisionEngineering/Utilities/BezierUtil.cs#L37-L77",
+            "comment": "Later C# comparator, not used to identify the origin or license.",
+            "hashes": [{ "alg": "SHA-256", "content": "0b55259b2027748ec8d80b73933d9a33f351061c2147269ff3284c660a306578" }]
           }
         ]
       },
@@ -317,6 +355,37 @@
             "type": "vcs",
             "url": "https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/UZIP.js#L510-L544",
             "comment": "Historical comparison. The adapted release is unresolved."
+          }
+        ]
+      },
+      "fflateBitReversal": {
+        "id": "bit-reversal-snippet",
+        "name": "fflate externally credited bit-reversal snippet",
+        "product": "core",
+        "owner": {
+          "package": "fflate@0.8.1",
+          "revision": "9febd5eba1351de9ac2a1713a916cdb696f891ee"
+        },
+        "sourcePath": "../node_modules/fflate/esm/browser.js",
+        "sourceSha256": "e59862d5bcb86641632b0d2ba0b9771d401f47363e303ba57ad0734924b5145a",
+        "sourceLines": [61, 64],
+        "sourceRegionSha256": "16fd92ea1488acb3ff48d9b7b422ca46be5b0aa30756039c099306a7ff8dc24b",
+        "originNotice": "The first 16-bit implementation replaced a UZIP.js-credited 32-bit routine and credits Stack Overflow without identifying a post, revision or author.",
+        "licenseNotice": "The terms for the cited snippet are unresolved because the source post is unidentified.",
+        "sourceReference": {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.1.tgz",
+          "hashes": [{ "alg": "SHA-512", "content": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d" }]
+        },
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L48-L56"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/101arrowz/fflate/commit/46c06cbe2550342660b1be0b90a20022229bb35a",
+            "comment": "This commit replaced the predecessor and changed its attribution."
           }
         ]
       },
