@@ -1,4 +1,4 @@
-QUnit.test('Legend vertical align top with no title', function (assert) {
+QUnit.test('Legend vertical align and titles (#25611)', function (assert) {
     var chart = Highcharts.chart('container', {
         chart: {
             height: 300
@@ -15,6 +15,61 @@ QUnit.test('Legend vertical align top with no title', function (assert) {
     });
 
     assert.ok(chart.legend.group.translateY < 100, 'Legend is aligned top');
+
+    chart = Highcharts.chart('container', {
+        chart: {
+            height: 300
+        },
+        title: {
+            text: 'Chart title'
+        },
+        subtitle: {
+            text: 'Chart subtitle'
+        },
+        caption: {
+            text: 'Chart caption'
+        },
+        legend: {
+            layout: 'vertical'
+        },
+        series: [
+            {
+                data: [1, 3, 2, 4]
+            }
+        ]
+    });
+
+    const getBox = el => el.element.getBoundingClientRect();
+
+    [
+        ['left', 'top'],
+        ['right', 'top'],
+        ['left', 'bottom'],
+        ['right', 'bottom']
+    ].forEach(([align, verticalAlign]) => {
+        chart.update({
+            legend: {
+                align,
+                verticalAlign
+            }
+        });
+
+        const legendBox = getBox(chart.legend.group);
+
+        if (verticalAlign === 'top') {
+            assert.ok(
+                legendBox.top >= getBox(chart.subtitle).bottom,
+                `Vertical legend aligned ${align} ${verticalAlign} should ` +
+                'be below the subtitle'
+            );
+        } else {
+            assert.ok(
+                legendBox.bottom <= getBox(chart.caption).top,
+                `Vertical legend aligned ${align} ${verticalAlign} should ` +
+                'be above the caption'
+            );
+        }
+    });
 });
 
 // Highcharts 4.0.4, Issue #3499
