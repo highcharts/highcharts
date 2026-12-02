@@ -80,7 +80,7 @@ output `code/`. ZIP bundle paths already start with `code/`. Compare each
 `.src.js`, `.js`, and `.js.map` separately to its archive member. The
 standalone `code/es5/polyfills.js` comes directly from Webpack.
 
-[The published cohort selectors](core-webpack-provenance.mjs) specify the
+[The published cohort selectors](core-provenance.mjs) specify the
 verified subset and follow the sorted path-and-hash digest procedure in
 [the file provenance documentation](core-provenance.md). A match to a
 minified file can stand on its own because SWC eliminates source formatting

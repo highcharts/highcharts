@@ -3,10 +3,9 @@
  */
 
 import { addCustomEventPolyfill } from './core-custom-event.mjs';
-import { coreFileProvenance } from './core-provenance.mjs';
+import { coreFileProvenance, recordLegacyIconDifference } from './core-provenance.mjs';
 import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
 import { addCoreRuntimeUrls } from './core-runtime-urls.mjs';
-import { recordLegacyIconDifference } from './core-webpack-provenance.mjs';
 
 function chartFileCategory(path) {
     const codePath = path.replace(/^code\//u, '');
@@ -50,9 +49,9 @@ function chartFileCategory(path) {
 }
 
 function chartFileSummary(files, components) {
-    const occurrences = new Set(components.flatMap(component =>
-        (component.evidence?.occurrences ?? []).map(({ location }) => location)
-    ));
+    const occurrences = new Set(
+        components.flatMap(component => (component.evidence?.occurrences ?? []).map(({ location }) => location))
+    );
     const categories = new Map();
     let filesWithComponentOccurrences = 0;
     for (const [path] of files) {
