@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 import { test } from 'node:test';
@@ -22,7 +22,7 @@ function sha256(bytes) {
     return createHash('sha256').update(bytes).digest('hex');
 }
 
-async function chartFixture(root, { entry, title, version, modules, map = 'valid' }) {
+async function chartFixture(root, { entry, title, version, modules, map = 'valid', zipFiles = {} }) {
     const source = `/**
  * @license ${title} v${version}
  */
@@ -42,8 +42,13 @@ globalThis.highchartsFixture = globalThis.highchartsFixture + ${index + 5};`).jo
     for (const [path, bytes] of members) {
         await writeFile(join(root, 'code', path), bytes);
     }
+    for (const [path, bytes] of Object.entries(zipFiles)) {
+        const file = join(root, path);
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, bytes);
+    }
     const archive = `${entry}.zip`;
-    const paths = members.map(([path]) => 'code/' + path);
+    const paths = [...members.map(([path]) => 'code/' + path), ...Object.keys(zipFiles)];
     await pipeline(gulp.src(paths, { cwd: root, base: root }), zip(archive), gulp.dest(root));
     return {
         archive,
@@ -59,6 +64,12 @@ function chartRelease(version, files) {
 async function readBom(output, artifact) {
     const content = await readFile(join(output, artifact.sbom), 'utf8');
     assert.equal(sha256(content), artifact.sbomSha256);
+    return JSON.parse(content);
+}
+
+async function readFileIndex(output, artifact) {
+    const content = await readFile(join(output, artifact.fileIndex));
+    assert.equal(sha256(content), artifact.fileIndexSha256);
     return JSON.parse(content);
 }
 
@@ -120,11 +131,22 @@ for (const [scenario, expectedNote] of [
         await mkdir(join(root, 'code'));
         const version = '13.1.1';
         const path = 'es-modules/Core/Fixture.js';
+        const moduleBytes = 'published standalone module';
+        const zipFiles = {
+            ['code/' + path]: moduleBytes,
+            'code/es5/highcharts.js': 'legacy JS',
+            'code/esm/highcharts.js': 'bundled ESM',
+            'code/lib/other.js': 'unmatched supplier JS',
+            'examples/demo/index.html': '<script src="../../code/highcharts.js"></script>',
+            'graphics/icon.svg': '<svg/>'
+        };
         const fixture = await chartFixture(root, {
-            entry: 'highcharts.js', title: 'Highcharts JS', version, modules: [path], map: scenario
+            entry: 'highcharts.js', title: 'Highcharts JS', version, modules: [path], map: scenario, zipFiles
         });
         t.mock.method(globalThis, 'fetch', async () => new Response(await readFile(join(root, fixture.archive))));
-        const release = chartRelease(version, [...fixture.files, [path, sha256('published standalone module')]]);
+        const release = chartRelease(version, [
+            ...fixture.files, [path, sha256(moduleBytes)], ['highcharts.d.ts', sha256('export {};')]
+        ]);
         const record = { artifacts: [] };
         await analyzeRelease(['core'], release, root, output, { core: record });
         assert.equal(record.error, undefined);
@@ -133,6 +155,33 @@ for (const [scenario, expectedNote] of [
         assert(!Object.hasOwn(zipArtifact, 'bundleEvidence'));
         assert.equal(npmArtifact.coverage, 'partial');
         assert.equal(zipArtifact.coverage, 'partial');
+        const [npmIndex, zipIndex] = await Promise.all(record.artifacts.map(artifact => readFileIndex(output, artifact)));
+        assert.deepEqual(npmIndex, release.npm.files);
+        const expectedZipIndex = [
+            ...fixture.files.map(([file, digest]) => ['code/' + file, digest]),
+            ...Object.entries(zipFiles).map(([file, bytes]) => [file, sha256(bytes)]),
+            ...(scenario === 'missing' ? [] : [['code/highcharts.js.map', scenario === 'valid' ? fixture.mapSha256 : sha256('{}')]])
+        ];
+        assert.deepEqual(new Map(zipIndex), new Map(expectedZipIndex));
+        assert.equal(zipIndex.length, expectedZipIndex.length);
+        const occurrenceFiles = expectedNote ? 0 : 1;
+        for (const [artifact, files, bom] of [[npmArtifact, npmIndex, npmBom], [zipArtifact, zipIndex, zipBom]]) {
+            const { categories, indexedFiles, filesWithComponentOccurrences } = artifact.fileSummary;
+            assert.equal(indexedFiles, files.length);
+            assert.equal(categories.reduce((sum, category) => sum + category.indexedFiles, 0), files.length);
+            assert.equal(filesWithComponentOccurrences, occurrenceFiles);
+            assert.deepEqual(categories.find(category => category.category === 'entry-javascript'), {
+                category: 'entry-javascript', indexedFiles: 1, filesWithComponentOccurrences: occurrenceFiles
+            });
+            assert.deepEqual(categories.find(category => category.category === 'standalone-esm'), {
+                category: 'standalone-esm', indexedFiles: 1, filesWithComponentOccurrences: 0
+            });
+            assert.equal(bom.compositions[0].aggregate, 'incomplete');
+        }
+        assert.deepEqual(zipArtifact.fileSummary.categories.filter(category => category.category === 'example-html'), [{
+            category: 'example-html', indexedFiles: 1, filesWithComponentOccurrences: 0
+        }]);
+        assert.equal(npmArtifact.fileSummary.categories.find(category => category.category === 'typescript-declarations').indexedFiles, 1);
         if (expectedNote) {
             assert.match(zipArtifact.notes.join('\n'), expectedNote);
             assert(!Object.hasOwn(record, 'bundleEvidence'));
@@ -199,6 +248,7 @@ test('a shared chart npm report combines verified sibling modules and preserves 
     assert.deepEqual(npmBom.dependencies, [{
         ref: 'product', dependsOn: npmBom.components.map(component => component['bom-ref'])
     }]);
+    assert.equal(npmArtifact.fileSummary.filesWithComponentOccurrences, 2);
     for (const [key, fixture, modules] of [['core', coreFixture, [shared]], ['stock', stockFixture, [shared, stock]]]) {
         const record = records[key];
         assert.equal(record.error, undefined);

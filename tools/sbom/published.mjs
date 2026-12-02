@@ -28,6 +28,7 @@ const zipNames = {
     dashboards: 'Highcharts-Dashboards', 'grid-lite': 'Highcharts-Grid-Lite', 'grid-pro': 'Highcharts-Grid-Pro'
 };
 const exactVersion = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/u;
+const indexedCoreVersion = '13.1.1';
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 const usage = `Usage: node tools/sbom/published.mjs --output NEW_DIR [--product PRODUCT] [--version X.Y.Z]
 Products: ${Object.keys(packages).join(', ')}.
@@ -79,7 +80,66 @@ async function readRelease(name, requestedVersion, temp, entryPaths) {
     return { npm, integrity: dist.integrity, url: url.href };
 }
 
-async function writeArtifact(output, stem, name, artifact, details, source) {
+function chartFileCategory(path) {
+    const codePath = path.replace(/^code\//u, '');
+    if (/\.(?:js|cjs|mjs)$/u.test(path)) {
+        if (codePath.startsWith('es-modules/')) {
+            return 'standalone-esm';
+        }
+        if (codePath.startsWith('es5/')) {
+            return 'legacy-es5';
+        }
+        if (codePath.startsWith('esm/')) {
+            return 'esm-bundles';
+        }
+        if (codePath.startsWith('lib/')) {
+            return 'vendor-javascript';
+        }
+        return codePath.endsWith('.src.js') ? 'source-bundles' : 'entry-javascript';
+    }
+    if (path.endsWith('.d.ts')) {
+        return 'typescript-declarations';
+    }
+    if (path.endsWith('.map')) {
+        return 'source-maps';
+    }
+    if (path.endsWith('.css')) {
+        return 'stylesheets';
+    }
+    if (path.endsWith('.html')) {
+        return path.startsWith('examples/') ? 'example-html' : 'other-html';
+    }
+    if (/\.(?:svg|png|jpe?g|gif|webp)$/u.test(path)) {
+        return 'images';
+    }
+    if (/\.(?:woff2?|ttf|otf)$/u.test(path)) {
+        return 'fonts';
+    }
+    if (path.endsWith('.json')) {
+        return 'json';
+    }
+    return 'other-files';
+}
+
+function chartFileSummary(files, components) {
+    const occurrences = new Set(components.flatMap(component =>
+        (component.evidence?.occurrences ?? []).map(({ location }) => location)
+    ));
+    const categories = new Map();
+    let filesWithComponentOccurrences = 0;
+    for (const [path] of files) {
+        const category = chartFileCategory(path);
+        const counts = categories.get(category) ?? { category, indexedFiles: 0, filesWithComponentOccurrences: 0 };
+        const hasOccurrence = Number(occurrences.has(path));
+        ++counts.indexedFiles;
+        counts.filesWithComponentOccurrences += hasOccurrence;
+        filesWithComponentOccurrences += hasOccurrence;
+        categories.set(category, counts);
+    }
+    return { indexedFiles: files.length, filesWithComponentOccurrences, categories: [...categories.values()] };
+}
+
+async function writeArtifact(output, stem, name, artifact, details, source, summarizeFiles = false) {
     const { components = [], dependencies = [], notes = [], files, ...extra } = details;
     if (files) {
         const fileIndex = stem + '-files.json';
@@ -87,16 +147,25 @@ async function writeArtifact(output, stem, name, artifact, details, source) {
         await writeFile(join(output, fileIndex), fileBytes, { flag: 'wx' });
         extra.fileIndexSha256 = sha256(fileBytes);
         extra.fileIndex = fileIndex;
+        if (summarizeFiles) {
+            extra.fileSummary = chartFileSummary(files, components);
+        }
     }
     const bom = inventory(name, artifact, components, dependencies);
     const content = JSON.stringify(bom, null, 2) + '\n';
     const sbom = stem + '.cdx.json';
     await writeFile(join(output, sbom), content, { flag: 'wx' });
     return { ...source, version: artifact.version, sha256: artifact.sha256, coverage: 'partial',
-        sbom, sbomSha256: sha256(content), notes, ...extra };
+        sbom, sbomSha256: sha256(content), notes: extra.fileSummary ? [
+            ...notes,
+            'The file index lists every regular archive member and its SHA-256. ' +
+                'Occurrence counts show how many files in each category contain an identified component.',
+            'Unattributed bundle code, other JavaScript, and asset provenance require additional evidence.',
+            ...(source.channel === 'zip' ? ['Shipped example dependencies require separate evidence.'] : [])
+        ] : notes, ...extra };
 }
 
-async function writeNpm(output, name, release, details) {
+async function writeNpm(output, name, release, details, summarizeFiles) {
     const { npm } = release;
     const externalPeers = Object.entries(npm.manifest.peerDependencies ?? {}).map(([peer, range]) => ({
         name: peer, range, optional: npm.manifest.peerDependenciesMeta?.[peer]?.optional === true,
@@ -107,7 +176,7 @@ async function writeNpm(output, name, release, details) {
         channel: 'npm', url: release.url, integrity: release.integrity, externalPeers,
         declaredDependencies: npm.manifest.dependencies ?? {},
         declaredOptionalDependencies: npm.manifest.optionalDependencies ?? {}
-    });
+    }, summarizeFiles);
 }
 
 async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
@@ -129,9 +198,10 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
     const zipUrl = `https://code.highcharts.com/zips/${title}-${npm.version}.zip`;
     const zipPath = join(temp, key + '.zip');
     await download(zipUrl, zipPath);
+    const indexFiles = key === 'core' && npm.version === indexedCoreVersion;
     let zip;
     if (chart) {
-        zip = await readZip(zipPath, key, { bundle: { files: npm.files } });
+        zip = await readZip(zipPath, key, { bundle: { files: npm.files }, indexFiles });
         assert.equal(zip.entrySha256, new Map(npm.files).get(chart.entry), 'Chart entry mismatch between ZIP and npm');
     } else {
         const evidence = await analyzeGridDashboards({ name, version: npm.version, npm, zipPath, npmDetails });
@@ -148,7 +218,7 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
         npmEvidence.push(bundleEvidence.npm);
     }
     record.artifacts.push(await writeArtifact(output, key + '-zip', chart?.name ?? title.replaceAll('-', ' '),
-        { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }));
+        { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }, indexFiles));
     if (bundleEvidence) {
         record.bundleEvidence = bundleEvidence.summary;
     }
@@ -191,7 +261,8 @@ export async function analyzeRelease(keys, release, temp, output, records) {
     // All selected products from this tarball reference the same finalized npm SBOM.
     const firstKey = keys[0];
     const details = combinedNpmDetails(productDefinitions[firstKey], npmEvidence);
-    const artifact = await writeNpm(output, packages[firstKey], release, details);
+    const summarizeFiles = keys.includes('core') && release.npm.version === indexedCoreVersion;
+    const artifact = await writeNpm(output, packages[firstKey], release, details, summarizeFiles);
     for (const key of keys) {
         records[key].artifacts.unshift(artifact);
     }

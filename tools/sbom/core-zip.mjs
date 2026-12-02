@@ -239,7 +239,7 @@ async function readBundle({ entry, sourceEntry, mapEntry }, { files, producer },
     return attributeBundle({ entry, source, bundle, map, files, version });
 }
 
-export async function readZip(filePath, productId = 'core', { bundle } = {}) {
+export async function readZip(filePath, productId = 'core', { bundle, indexFiles = false } = {}) {
     if (!Object.hasOwn(productDefinitions, productId)) {
         throw new Error(`Unknown chart product ${productId}.`);
     }
@@ -254,7 +254,7 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
         inputs.add('code/' + mapEntry);
     }
     const { sha256, files, members, names, directories } = await inspectZip(filePath, {
-        include: path => inputs.has(path) || Object.hasOwn(vendor.files, path),
+        include: path => indexFiles || inputs.has(path) || Object.hasOwn(vendor.files, path),
         read: path => inputs.has(path)
     });
     assertProductEntries(product, names, directories);
@@ -263,6 +263,7 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
     const result = {
         sha256, version,
         entrySha256: digests.get(mainEntry),
+        ...(indexFiles && { files }),
         ...inventoryVendors(digests)
     };
     if (version === vendor.copiedJsPdf.releaseVersion) {
