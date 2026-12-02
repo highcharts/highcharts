@@ -37,8 +37,12 @@ const jpegDimensionsRef = 'highcharts:copied-source:jspdf:64lines-jpeg-dimension
 const jpegDimensionsName = '64lines JPEG dimensions adaptation';
 const pdfkitRef = 'highcharts:copied-source:jspdf:pdfkit-truetype';
 const pdfkitName = 'PDFKit TrueType font parsing adaptations';
-const zlibRef = 'highcharts:copied-source:pako:zlib-adler32';
-const zlibName = 'zlib Adler-32 JavaScript adaptation';
+const pdfJsWriterRef = 'highcharts:copied-source:jspdf:pdf-js-image-writer';
+const pdfJsWriterName = 'pdf.js image writer adaptation (stepanini15)';
+const pathArcRef = 'highcharts:copied-source:jspdf:path-arc-utils';
+const pathArcName = 'PathArcUtils circular arc adaptation';
+const zlibRef = 'highcharts:copied-source:pako:zlib-port';
+const zlibName = 'zlib JavaScript port';
 const uzipRef = 'highcharts:copied-source:fflate:uzip-huffman';
 const uzipName = 'UZIP.js Huffman tree adaptations';
 const esprimaRef = 'highcharts:copied-source:svgpath:esprima-numeric-scanner';
@@ -47,11 +51,11 @@ const raphaelRef = 'highcharts:copied-source:svgpath:raphael-path-command-groupi
 const raphaelName = 'Raphaël repeated SVG command adaptation';
 const scopedJsPdfSources = [
     webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
-    arabicDataName, jpegDimensionsName, pdfkitName, zlibName, uzipName
+    arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName, zlibName, uzipName
 ];
 const coreCopiedRefs = [
     webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
-    jpegDimensionsRef, pdfkitRef, zlibRef, uzipRef, esprimaRef, raphaelRef
+    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, zlibRef, uzipRef, esprimaRef, raphaelRef
 ];
 const releaseVersion = '13.1.1';
 const products = ['core', 'stock', 'maps', 'gantt'];
@@ -108,7 +112,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
     assert.equal(verified.version, releaseVersion);
-    assert.equal(verified.components.length, 31);
+    assert.equal(verified.components.length, 33);
     assert(!Object.hasOwn(verified, 'supplierRuntimeRequirements'));
     const { revision, files: variants, sources } = vendor.copiedJsPdf;
     const jsPdf = verified.dependencies.find(node => node.ref === 'pkg:npm/jspdf@4.2.1');
@@ -197,6 +201,32 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(svgProperties.get('highcharts:copied-source:mapped-spans:code/lib/svg2pdf.src.js'), '9038');
     assert.equal(svgProperties.get('highcharts:copied-source:mapped-spans:code/lib/svg2pdf.js'), '762');
     const svgLocations = ['code/lib/svg2pdf.js', 'code/lib/svg2pdf.src.js'];
+    const svgComponent = result => result.components.find(c => c.name === 'svg2pdf.js');
+    const jsPdfComponent = result => result.components.find(c => c.name === 'jspdf');
+    const replayPrefix = 'highcharts:pdf-source-replay:';
+    const svgReplayProperties = new Map(svgComponent(verified).properties.map(({ name, value }) => [name, value]));
+    assert.equal(svgReplayProperties.get(replayPrefix + 'source-count'), '56');
+    assert.equal(svgReplayProperties.get(replayPrefix + 'package-source-count'), '11');
+    assert.equal(svgReplayProperties.get(replayPrefix + 'source-cohort-sha256'),
+        vendor.copiedSvg2Pdf.sourceReplay.sourceCohortSha256);
+    for (const file of svgLocations) {
+        assert.equal(svgReplayProperties.get(replayPrefix + 'map-sha256:' + file), vendor.copiedSvg2Pdf.files[file].mapSha256);
+    }
+    assert(svgComponent(verified).externalReferences.some(({ type, url }) =>
+        type === 'vcs' && url.endsWith(vendor.copiedSvg2Pdf.revision)));
+    const jsPdfReplayProperties = new Map(jsPdfComponent(verified).properties.map(({ name, value }) => [name, value]));
+    assert.equal(jsPdfReplayProperties.get(replayPrefix + 'source-count'), '46');
+    assert.equal(jsPdfReplayProperties.get(replayPrefix + 'package-source-count'), '15');
+    assert.equal(jsPdfReplayProperties.get(replayPrefix + 'package-source-cohort-sha256'),
+        vendor.copiedJsPdf.sourceReplay.packageSourceCohortSha256);
+    assert.equal(jsPdfReplayProperties.get(replayPrefix + 'build-timestamp'), '2026-03-17T11:11:27.056Z');
+    for (const file of jsPdfLocations) {
+        assert.equal(jsPdfReplayProperties.get(replayPrefix + 'map-sha256:' + file),
+            vendor.copiedJsPdf.files[file].mapSha256);
+    }
+    for (const [path, sha256] of Object.entries(vendor.copiedJsPdf.sourceReplay.transformedSourceSha256)) {
+        assert.equal(jsPdfReplayProperties.get(replayPrefix + 'transformed-source-sha256:' + path.slice(3)), sha256);
+    }
     assert.deepEqual(locations(verified, 'rgbcolor.ts'), svgLocations);
     assert.deepEqual(verified.dependencies.filter(node => node.dependsOn.includes(svgRgbColorRef)).map(node => node.ref),
         ['pkg:npm/svg2pdf.js@2.7.0']);
@@ -219,7 +249,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     }
     for (const [ref, name, parentRef, [minFile, sourceFile], lines, sourceSpans, minifiedSpans, licenses] of [
         [jpegDimensionsRef, jpegDimensionsName, jsPdf.ref, jsPdfLocations, '34-53', '697', '312', []],
-        [zlibRef, zlibName, 'pkg:npm/pako@2.1.0', jsPdfLocations, '1212-1234', '437', '128', ['Zlib', 'MIT']],
+        [pdfJsWriterRef, pdfJsWriterName, jsPdf.ref, jsPdfLocations, '211-288', '2044', '1022', ['MIT', 'FPDF']],
+        [pathArcRef, pathArcName, jsPdf.ref, jsPdfLocations, '2535-2566', '641', '275', ['CC-BY-3.0']],
         [esprimaRef, esprimaName, 'pkg:npm/svgpath@2.5.0', svgLocations, '114-173', '1330', '147', ['BSD-2-Clause']],
         [raphaelRef, raphaelName, 'pkg:npm/svgpath@2.5.0', svgLocations, '185-207', '527', '63', ['MIT']]
     ]) {
@@ -228,7 +259,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.equal(component.name, name);
         assert(!Object.hasOwn(component, 'version'));
         assert(!Object.hasOwn(component, 'purl'));
-        assert.deepEqual(component.licenses?.map(({ license }) => license.id) ?? [], licenses);
+        assert.deepEqual(component.licenses?.map(({ license }) => license.id ?? license.name) ?? [], licenses);
         assert.deepEqual(locations(verified, name), [minFile, sourceFile]);
         const properties = new Map(component.properties.map(({ name, value }) => [name, value]));
         assert.equal(properties.get('highcharts:copied-source:source-lines'), lines);
@@ -240,15 +271,19 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const zlib = verified.components.find(component => component['bom-ref'] === zlibRef);
     assert(zlib.properties.some(({ name, value }) =>
         name === 'highcharts:copied-source:upstream-base-version' && value === '1.2.8'));
+    assert(zlib.properties.some(({ name, value }) =>
+        name === 'highcharts:copied-source:upstream-sync-version' && value === '1.2.12'));
     assert.equal(zlib.externalReferences[0].hashes[0].content, vendor.packages['pako@2.1.0'].sha512);
-    for (const [ref, name, parentRef, regions, sourceSpans, minifiedSpans] of [
-        [pdfkitRef, pdfkitName, jsPdf.ref, ['512-531', '1467-1526'], '1755', '1078'],
-        [uzipRef, uzipName, 'pkg:npm/fflate@0.8.1', ['428-443', '457-485'], '1325', '431']
+    for (const [ref, name, parentRef, regions, sourceSpans, minifiedSpans, licenses] of [
+        [pdfkitRef, pdfkitName, jsPdf.ref, ['512-531', '1467-1526'], '1755', '1078', ['MIT']],
+        [uzipRef, uzipName, 'pkg:npm/fflate@0.8.1', ['428-443', '457-485'], '1325', '431', ['MIT']],
+        [zlibRef, zlibName, 'pkg:npm/pako@2.1.0',
+            vendor.copiedJsPdf.sources.zlibPort.sourceRegions.map(lines => lines.join('-')), '167311', '34997', ['Zlib', 'MIT']]
     ]) {
         const component = verified.components.find(component => component['bom-ref'] === ref);
         assert(!Object.hasOwn(component, 'version'));
         assert(!Object.hasOwn(component, 'purl'));
-        assert.equal(component.licenses[0].license.id, 'MIT');
+        assert.deepEqual(component.licenses.map(({ license }) => license.id), licenses);
         assert.deepEqual(component.properties.filter(({ name }) => name === 'highcharts:copied-source:source-lines')
             .map(({ value }) => value), regions);
         assert(component.properties.some(({ name, value }) =>
@@ -276,6 +311,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         ...dataRefs,
         jpegDimensionsRef,
         pdfkitRef,
+        pdfJsWriterRef,
+        pathArcRef,
         zlibRef,
         uzipRef,
         esprimaRef,
@@ -295,6 +332,10 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const existingEvidence = withoutComponents(verified, coreCopiedRefs);
     existingEvidence.components = existingEvidence.components.map(component => {
         const { pedigree, ...report } = component;
+        if (['jspdf', 'svg2pdf.js'].includes(report.name)) {
+            const { properties, externalReferences, ...packageEvidence } = report;
+            return { ...packageEvidence, externalReferences: externalReferences.filter(({ type }) => type !== 'vcs') };
+        }
         return report;
     });
     for (const product of products) {
@@ -425,6 +466,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                             note.includes('Supplier map SHA-256 differs')));
                     }
                     assert.deepEqual(locations(partial, '@babel/helpers'), jsPdfLocations);
+                    const props = new Map(jsPdfComponent(partial).properties.map(({ name, value }) => [name, value]));
+                    assert(props.has(replayPrefix + 'map-sha256:code/lib/' + retained));
+                    assert(!props.has(replayPrefix + 'map-sha256:' + location));
                 }
                 assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
@@ -444,7 +488,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         [sources.arabicPresentationData, arabicDataRef, ['core']],
         [sources.jpegDimensions, jpegDimensionsRef, ['core']],
         [sources.pdfkitTrueType, pdfkitRef, ['core']],
-        [sources.zlibAdler32, zlibRef, ['core']],
+        [sources.pdfJsImageWriter, pdfJsWriterRef, ['core']],
+        [sources.pathArcUtils, pathArcRef, ['core']],
+        [sources.zlibPort, zlibRef, ['core']],
         [sources.uzipHuffman, uzipRef, ['core']],
         ...vendor.copiedSvg2Pdf.nestedSources.map((source, index) => [source, [esprimaRef, raphaelRef][index], ['core']])
     ]) {
@@ -489,6 +535,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(locations(partial, raphaelName), [svgSource]);
         assert.deepEqual(locations(partial, '@babel/helpers'), jsPdfLocations);
         assert.deepEqual(locations(partial, 'JPEGEncoder.js'), jsPdfLocations);
+        const props = new Map(svgComponent(partial).properties.map(({ name, value }) => [name, value]));
+        assert(props.has(replayPrefix + 'map-sha256:' + svgSource));
+        assert(!props.has(replayPrefix + 'map-sha256:' + svgMin));
     } finally {
         await writeFile(svgMember, originalSvg);
     }
@@ -507,6 +556,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(locations(partial, raphaelName), [svgSource]);
         assert.deepEqual(locations(partial, 'tslib'), svgLocations);
         assert.deepEqual(locations(partial, 'JPEGEncoder.js'), jsPdfLocations);
+        const props = new Map(svgComponent(partial).properties.map(({ name, value }) => [name, value]));
+        assert(props.has(replayPrefix + 'map-sha256:' + svgSource));
+        assert(!props.has(replayPrefix + 'map-sha256:' + svgMin));
         assert(partial.notes.some(note => note.includes(`rgbcolor.ts attribution unavailable for ${svgMin}`) &&
             note.includes('Supplier map SHA-256 differs')));
     } finally {

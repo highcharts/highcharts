@@ -81,3 +81,25 @@ export function coreWebpackCohorts(channel) {
         ] : [])
     ];
 }
+
+// These are the verified source and minified members in the Core 13.1.1 ZIP.
+// Tag compilation produces an additional closing parenthesis in the CSS value.
+const legacyIconMembers = new Set([
+    'f5930bec527b04d1ca5c19ce8d5e1e0e6c840ecffd8e45f6e19d7e8f4b339885',
+    '1e9e6e5d4e4ac1b5c10ea41d8b04052c5689d047be93c8c7b42bcb6cccda3c62',
+    '795b69df39c2c674bddee7637901da60f104c985e3356c72eda10880e8da53b1',
+    '8f2aa7f2f405ba1593818456615337c29267167599a517634df11a6563538575',
+    '3848ca05bb9f58a29951af96be4c86feee00debb733501e3256c3d72737ac331',
+    'c9c9ecf84f73cfb56d3cc4738dadbb14e5702b1d7259658da67b23110b37505a'
+]);
+
+export function recordLegacyIconDifference(components) {
+    for (const component of components) {
+        if (component.hashes?.some(hash => hash.alg === 'SHA-256' && legacyIconMembers.has(hash.content))) {
+            (component.properties ??= []).push({
+                name: 'highcharts:release-source:discrepancy',
+                value: 'The ES5 icon URL string omits the closing parenthesis emitted by the tagged BaseFormUtils.ts source.'
+            });
+        }
+    }
+}

@@ -19,6 +19,8 @@ test('attributes only the matching released font and preserves the existing comp
     assert.equal(details.components.length, 1);
     const [font] = details.components;
     assert.equal(font.version, '1.10');
+    assert.equal(font.licenses[0].license.id, 'Apache-2.0');
+    assert.match(font.externalReferences[1].url, /npm-font-open-sans-1\.1\.0\.tgz$/u);
     assert.deepEqual(font.evidence.occurrences, [{ location }]);
     assert.equal(font.hashes[0].content, hash);
     assert.equal(font.externalReferences[0].hashes[0].content,

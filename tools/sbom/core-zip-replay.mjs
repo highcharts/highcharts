@@ -19,6 +19,8 @@ import vendor from './core-zip-vendor.json' with { type: 'json' };
 
 const { copiedJsPdf, copiedSvg2Pdf, generatedJsPdfHelpers } = vendor;
 const usage = `Usage: node tools/sbom/core-zip-replay.mjs --zip CORE_ZIP --inputs DIRECTORY
+       [--jspdf-rebuild SUPPLIER_CHECKOUT]
+       [--svg2pdf-rebuild SUPPLIER_CHECKOUT]
 Input filenames:
   jspdf.tgz, svg2pdf.tgz, babel-helpers.tgz, terser-5.43.1.tgz, terser-5.33.0.tgz,
   typescript-5.6.2.tgz, jspdf-lock.json, svg2pdf-lock.json, rgbcolor.ts.
@@ -101,7 +103,7 @@ async function readSupplier(inputs, filename, supplier, digests) {
             assert.equal(sha256(code), evidence.sha256, location);
         }
         assert.equal(sha256(mapBytes), evidence.mapSha256, path);
-        return { code, map: JSON.parse(mapBytes), evidence };
+        return { code, map: JSON.parse(mapBytes), evidence, location };
     });
 }
 
@@ -200,8 +202,62 @@ async function verifySvg2Pdf(inputs, temp, lock, [unminified, minified]) {
     console.log('Verified svg2pdf RGBColor compiler output, minified replay, and both map entries.');
 }
 
+async function sourceCohort(directory, map, paths, transformed = {}) {
+    return Promise.all(paths.map(async path => {
+        const content = await readFile(join(directory, path.slice('../'.length)));
+        const mapped = map.sourcesContent[map.sources.indexOf(path)];
+        if (typeof mapped === 'string') {
+            assert.equal(sha256(mapped), transformed[path] ?? sha256(content), path);
+        } else {
+            assert.equal(mapped, null, path);
+        }
+        return [path, sha256(content)];
+    }));
+}
+
+async function verifySupplierRelease(directory, lock, builds, supplier) {
+    const { sourceReplay, lockSha256 } = supplier;
+    assert.equal(sha256(await readFile(join(directory, 'package-lock.json'))), lockSha256);
+    assert.equal(lock.packages['node_modules/rollup'].version, sourceReplay.rollupVersion);
+    for (const [path, digest] of Object.entries(sourceReplay.buildInputSha256)) {
+        assert.equal(sha256(await readFile(join(directory, path))), digest, path);
+    }
+    for (const { map, evidence, location } of builds) {
+        const { supplierFile, mapSha256 } = evidence;
+        const codePath = join(directory, 'dist', supplierFile);
+        const code = await readFile(codePath);
+        assert.equal(sha256(code), vendor.files[location].sha256, supplierFile);
+        if (sourceReplay.buildTimestamp) {
+            assert(code.toString('utf8', 0, 1024).includes(`Built on ${sourceReplay.buildTimestamp}`), supplierFile);
+        }
+        assert.equal(sha256(await readFile(codePath + '.map')), mapSha256, supplierFile + '.map');
+        const sources = map.sources.filter(path => path.startsWith('../src/')).sort();
+        const packages = map.sources.filter(path => path.startsWith('../node_modules/')).sort();
+        assert.equal(new Set(map.sources).size, sources.length + packages.length);
+        assert.equal(sources.length, sourceReplay.sourceCount);
+        assert.equal(packages.length, sourceReplay.packageSourceCount);
+        assert.equal(countSpans(map.mappings, point => point[1]).size, map.sources.length);
+        const cohort = await sourceCohort(directory, map, sources, sourceReplay.transformedSourceSha256);
+        assert.equal(sha256(JSON.stringify(cohort)), sourceReplay.sourceCohortSha256, supplierFile);
+        if (sourceReplay.packageSourceCohortSha256) {
+            const dependencyCohort = await sourceCohort(directory, map, packages);
+            assert.equal(sha256(JSON.stringify(dependencyCohort)), sourceReplay.packageSourceCohortSha256, supplierFile);
+        }
+    }
+    console.log(`Verified both complete ${supplier.package} UMD files and maps with ${sourceReplay.sourceCount} source paths ` +
+        `and ${sourceReplay.packageSourceCount} embedded package paths each.`);
+}
+
 async function run() {
-    const { values } = parseArgs({ options: { zip: { type: 'string' }, inputs: { type: 'string' }, help: { type: 'boolean' } } });
+    const { values } = parseArgs({
+        options: {
+            zip: { type: 'string' },
+            inputs: { type: 'string' },
+            'jspdf-rebuild': { type: 'string' },
+            'svg2pdf-rebuild': { type: 'string' },
+            help: { type: 'boolean' }
+        }
+    });
     if (values.help) {
         console.log(usage);
         return;
@@ -221,8 +277,16 @@ async function run() {
         await symlink(fileURLToPath(new URL('../../node_modules/', import.meta.url)), join(temp, 'node_modules'), 'junction');
         const jsPdfLock = await lock('jspdf-lock.json', copiedJsPdf.lockSha256);
         const svg2PdfLock = await lock('svg2pdf-lock.json', copiedSvg2Pdf.lockSha256);
-        await verifyBabel(inputs, temp, jsPdfLock, await readSupplier(inputs, 'jspdf.tgz', copiedJsPdf, digests));
-        await verifySvg2Pdf(inputs, temp, svg2PdfLock, await readSupplier(inputs, 'svg2pdf.tgz', copiedSvg2Pdf, digests));
+        const jsPdfBuilds = await readSupplier(inputs, 'jspdf.tgz', copiedJsPdf, digests);
+        await verifyBabel(inputs, temp, jsPdfLock, jsPdfBuilds);
+        const svg2pdfBuilds = await readSupplier(inputs, 'svg2pdf.tgz', copiedSvg2Pdf, digests);
+        await verifySvg2Pdf(inputs, temp, svg2PdfLock, svg2pdfBuilds);
+        if (values['jspdf-rebuild']) {
+            await verifySupplierRelease(values['jspdf-rebuild'], jsPdfLock, jsPdfBuilds, copiedJsPdf);
+        }
+        if (values['svg2pdf-rebuild']) {
+            await verifySupplierRelease(values['svg2pdf-rebuild'], svg2PdfLock, svg2pdfBuilds, copiedSvg2Pdf);
+        }
     } finally {
         await rm(temp, { recursive: true, force: true });
     }

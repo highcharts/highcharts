@@ -7,6 +7,18 @@
 // OpenType name tables. Keep both digests to distinguish the damaged copies.
 const revision = '81b13135ebaf3a2bedc9383b7f4aa84bde77eda6';
 const directory = 'graphics/cyber-monday/fonts/';
+const comparisonPackages = [
+    {
+        url: 'https://registry.npmjs.org/npm-font-open-sans/-/npm-font-open-sans-1.1.0.tgz',
+        sha512: 'b75cb94a15a6e9af0548bc01748353e3b5d831cb8a636ae44c1b13773ffbe9807632d5f4603f3d454918d9e492dbf5ce9a565f05ed471410300fe6fdfbf51f99',
+        license: 'Apache-2.0'
+    },
+    {
+        url: 'https://registry.npmjs.org/@fontsource/ibm-plex-sans/-/ibm-plex-sans-5.0.17.tgz',
+        sha512: '55a91eba04997fd300fdb1b2307dbb0a0c2f734bf99710659852b3ef1139112169ad7c0c61fb6d93344890fc3e07cb2df7419fb0b62b90739f19c8e07707ae45',
+        license: 'OFL-1.1'
+    }
+];
 const fonts = [
     {
         file: 'OpenSans-Regular.woff',
@@ -63,6 +75,7 @@ export function addCoreFonts(details, files) {
             continue;
         }
         const openSans = file === 'OpenSans-Regular.woff';
+        const reference = comparisonPackages[openSans ? 0 : 1];
         const ref = 'highcharts:font:' + file;
         references.push(ref);
         details.components.push({
@@ -74,13 +87,18 @@ export function addCoreFonts(details, files) {
                 'Copyright 2018 IBM Corp. All rights reserved.',
             description: 'Example font distributed after a lossy UTF-8 conversion of the release source.',
             hashes: [{ alg: 'SHA-256', content: shipped }],
+            licenses: [{ license: { id: reference.license } }],
             externalReferences: [{
                 type: 'vcs',
                 url: 'https://github.com/highcharts/highcharts/blob/' + revision + '/samples/' + location,
                 hashes: [{ alg: 'SHA-256', content: source }]
+            }, {
+                type: 'distribution',
+                url: reference.url,
+                hashes: [{ alg: 'SHA-512', content: reference.sha512 }],
+                comment: 'This comparison archive contains the byte-identical original font and its license.'
             }],
-            evidence: { occurrences: [{ location }] },
-            ...(!openSans && { licenses: [{ license: { name: 'SIL Open Font License', url: 'https://openfontlicense.org/' } }] })
+            evidence: { occurrences: [{ location }] }
         });
     }
     if (references.length) {

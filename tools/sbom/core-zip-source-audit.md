@@ -13,14 +13,16 @@ revisions for source copies and data.
 
 | Supplier | Mapped npm sources per build | Supplier source paths per build |
 | --- | ---: | ---: |
-| jsPDF | 15 files from four npm tarballs with exact content | 46 paths. Forty embedded texts match the Git revision exactly. Two differ only in line endings. Four include the UMD-specific preprocessing differences listed below. |
-| svg2pdf.js | 11 files from five npm tarballs with exact content | 56 paths. The map omits the source content for all 56. The pinned supplier Git tree contains each path. The RGBColor declaration also matches the TypeScript replay. |
+| jsPDF | 15 files from four npm tarballs with exact content | 46 paths. Both complete UMDs and maps reproduce byte for byte from the pinned release. Two source inputs require CRLF. Four mapped texts include the UMD preprocessing or version substitution listed below. |
+| svg2pdf.js | 11 files from five npm tarballs with exact content | 56 mapped paths. The pinned source tree, release lock and Rollup configuration reproduce both UMDs and both complete maps byte for byte. |
 
 The [replay procedure](core-zip-replay.md) verifies the seven jsPDF Babel
-helpers, their 230 minified spans, and the svg2pdf RGBColor declaration. The
-supplier source map places are evaluated per build. Source references and
-copyright notices with insufficient evidence for a separate component remain
-open below.
+helpers, their 230 minified spans, the svg2pdf RGBColor declaration and both
+supplier UMD pairs and maps. The jsPDF replay also verifies the exact mapped
+preprocessor outputs for `src/jspdf.js`, `fileloading.js`, `html.js` and
+`svg.js`. The complete file hashes cover the generated wrapper, interop
+code, license and source map trailer. Source references and copyright
+notices with insufficient evidence for a separate component remain open below.
 
 ## Embedded source data
 
@@ -59,8 +61,10 @@ open below.
 | Source and region | Upstream comparison | Positive spans, source / minified |
 | --- | --- | ---: |
 | jsPDF `jpeg_support.js` 34–53 | The [64lines C example](https://web.archive.org/web/20131016210645id_/http://www.64lines.com/jpeg-width-height) by Michael Petrov uses the same marker scan, offsets for width and height, and segment-length progression. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js) carries the attribution. The archive preserves the copyright notice. The reuse terms and copied revision are unresolved. | 697 / 312 |
+| jsPDF `addimage.js` 211–288 | [Jason Siefken's first jsPDF attribution](https://github.com/parallax/jsPDF/commit/b648c52e63e9f714fefa54ed88b05449f2eab31c) and [2012 pull request](https://github.com/parallax/jsPDF/pull/16) name pdf.js. The [fork's image writer](https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/lib/pdf.js#L287-L324) has exactly the same body up to line endings, including its unusual transparency indexing and mask output inside the loop. The [first fork commit](https://github.com/stepanini15/pdf.js/commit/2dd1a6242a2c94b74a1bc5cc33f4fb4345ec47dc) retains the commented PHP statements whose order and text match [FPDF 1.7](https://www.fpdf.org/en/dl.php?v=17&f=zip), `fpdf.php` 1629–1661. [The fork's MIT notice](https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/MIT-LICENSE) and the FPDF archive's `license.txt` apply to the lineage. | 2,044 / 1,022 |
+| jsPDF `context2d.js` 2535–2566 | `createSmallArc` uses Riškus's formula as corrected in [Hans Muller's article](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html). The independent [2013 Java translation](https://github.com/uq-eresearch/aorra/blob/3aed6ae8c0fe0bbd881634efecef92375410042d/app/graphics/GraphUtils.java#L324-L377) names `PathArcUtils.as` and shares the same distinctive comments, intermediate names, ordered symmetry operations and return-point rotations as [the first jsPDF version](https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L365-L414). [Muller grants CC BY 3.0 for the example code](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html?showComment=1319145463173#c2014794967924015357). The original ActionScript download remains unavailable. | 641 / 275 |
 | jsPDF `ttffont.js` 512–531 and 1467–1526 | `HeadTable.parse` and the `GlyfTable.glyphFor` and `encode` assignment bodies correspond to the MIT-licensed JavaScript in `js/font/tables/head.js` and `js/font/tables/glyf.js` from [PDFKit 0.2.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz) and [0.3.0](https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz). Both integrity-verified comparison packages carry identical bytes for those two files. The adopted release remains unresolved. | 1,755 / 1,078 |
-| `pako@2.1.0/dist/pako.esm.mjs` 1212–1234 | [pako port notice](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/README) names zlib 1.2.8 and distinguishes the Zlib license and JavaScript contributions under MIT. Its [JavaScript checksum](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/adler32.js) adapts the upstream [C code](https://github.com/madler/zlib/blob/50893291621658f355bc5b4d450a8d06a563053d/adler32.c). The mapped witness covers Adler-32. | 437 / 128 |
+| `pako@2.1.0/dist/pako.esm.mjs`, eleven port regions | The [pako port notice](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/README) names zlib 1.2.8 and distinguishes the Zlib license and JavaScript contributions under MIT. The [pako release notes](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/CHANGELOG.md#L9-L12) record the sync to 1.2.12. The [updated zlib symbol buffer](https://github.com/madler/zlib/blob/21767c654d31d2dccdde4330529775c6c5fd5389/deflate.c#L327-L377) and [pako port](https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/deflate.js#L1514-L1564) verify that sync in shipped code. | 167,311 / 34,997 |
 | `fflate@0.8.1/esm/browser.js` 428–443 and 457–485 | [fflate](https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L431-L489) credits UZIP.js in the Huffman tree builder. Both the three-index queue merge and the code-length debt adjustment correspond to the historical [Photopea implementation](https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/UZIP.js#L510-L544), whose [MIT notice](https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/LICENSE) is preserved. The adopted revision remains unresolved. | 1,325 / 431 |
 | `svgpath@2.5.0/lib/path_parse.js` 114–173 | The file credits Esprima in the digit scan, decimal and exponent branches. The distinctive leading-zero comment and sequence agree with [historical Esprima](https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/esprima.js#L839-L898), under [BSD-2-Clause](https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/LICENSE.BSD). The adopted release remains unresolved. | 1,330 / 147 |
 | `svgpath@2.5.0/lib/path_parse.js` 185–207 | The file credits Raphaël in command grouping. The repeated moveto, Catmull–Rom and ordinary command branches agree with [historical Raphaël](https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L946-L982), under [MIT](https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L1-L19). The adopted release remains unresolved. | 527 / 63 |
@@ -75,15 +79,35 @@ identified in the embedded files of `fast-png`, `iobuffer`, `tslib`,
 `cssesc` or `specificity`. The PNG and SVG arc specification references
 describe formats and algorithms implemented in those modules.
 
-## Remaining provenance gaps
+- The pako `lib/zlib` sources account for all eleven port regions. The
+  component covers compression, decompression, Adler-32, CRC-32, zlib
+  messages and constants, stream and gzip-header structures, Huffman
+  trees and decoding tables, and the fast decode path. The DEFLATE length
+  and distance arrays match the zlib 1.2.8 C tables, including the older
+  sentinel values for the last two invalid length codes. The copied symbol
+  buffer and the retained arrays give evidence of both upstream versions.
+  Pako's higher-level JavaScript wrappers, buffer utility and UTF-8 routines
+  carry no separate origin in the reviewed source. The version record
+  identifies the original zlib base and later re-sync as ancestry of the
+  JavaScript port. [Pinned pako source](https://github.com/nodeca/pako/tree/3c06216518c259b569a5168dee867e6dabbe5160/lib) · [zlib 1.2.8 decode tables](https://github.com/madler/zlib/blob/50893291621658f355bc5b4d450a8d06a563053d/inftrees.c#L59-L74)
+- The mapped part of fflate consists primarily of compression, Adler-32
+  and initialization. The inflate function and ZIP handling have no
+  generated spans. The fixed DEFLATE tables are format values, and fflate
+  creates the reverse-bit table at runtime. The source attributes its
+  four-stage reversal to Stack Overflow, and the comparisons reproduce
+  the familiar parallel bit reversal. The exact cited post and applicable
+  notice were not identified. The region 61–64 has 178 source-build and
+  109 minified spans. The two previously matched UZIP.js adaptations retain
+  their source component. [fflate source](https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts) · [Parallel reversal comparator](https://graphics.stanford.edu/~seander/bithacks.html#ReverseParallel)
+- The original svgpath `a2c.js` change translates the SVG endpoint-to-center
+  equations and the cited unit-arc approximation into its own
+  implementation. Its Math Stack Exchange citation contains calculations
+  and no program listing. The package's Git history follows the changing
+  port's own implementation and the later standalone package explicitly
+  credits extraction from svgpath. [Original svgpath commit](https://github.com/fontello/svgpath/commit/6747e2d86f15b216ff588b767eabd9ee934f92f6) · [SVG 1.1 equations](https://www.w3.org/TR/SVG11/implnote.html#ArcImplementationNotes) · [Cited arc derivation](https://math.stackexchange.com/a/873589) · [Downstream extraction](https://github.com/colinmeinke/svg-arc-to-cubic-bezier)
 
-- The [`putImage` comment and body](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/addimage.js#L200-L319)
-  declare an image writer port from `pdf.js`. The [2012 jsPDF plugin](https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js)
-  carries the same attribution. The function has 3,258 source-build and 1,645
-  minified spans. An upstream repository, revision and applicable license
-  for this writer are unresolved. Mozilla's contemporaneous [PDF.js
-  announcement](https://andreasgal.com/2011/06/15/pdf-js/) describes its reader
-  and supplies no match for this PDF image stream writer.
+## Source references and remaining gaps
+
 - The [jsPDF auto-print plugin](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/autoprint.js)
   cites a [PDF.js compatibility commit](https://github.com/Rob--W/pdf.js/commit/c676ecb5a0f54677b9f3340c3ef2cf42225453bb).
   It writes named or JavaScript actions that the viewer detects. The
@@ -96,20 +120,15 @@ describe formats and algorithms implemented in those modules.
   [FPDF extension](https://www.fpdf.org/en/script/script37.php) and
   jsPDF share standard PDF password padding and permission bits. The review
   confirmed the FPDF RC4 copy. The wrapper has no further verified copy.
-- [`createSmallArc`](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/context2d.js#L2535-L2566)
-  implements Riškus's published circular-arc formula. The
-  [cited Hans Muller article](https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html)
-  discusses the same intermediate values and grants CC BY 3.0 for its
-  ActionScript example. The example source could not be recovered for a
-  direct comparison, so the extent of any software adaptation and any
-  applicable example terms remain unresolved.
 
-The PDF vendors' composition remains partial. A complete claim needs the
-image-writer provenance, the arc example comparison, and a reproducible
-source pairing for the remaining svg2pdf TypeScript paths or equivalent
-supplier evidence for code retained in each wrapper. The original data
-release and adaptations' license gaps stay visible with their matched
-shipped regions.
+The PDF vendors' composition remains partial. A complete claim needs
+resolution of the remaining copied-source boundaries, including more of
+the TrueType implementation and the broader circular arc splitting code.
+The original Arabic data release and reuse terms for 64lines stay visible
+as gaps with their matched shipped regions. The unidentified bit-reversal
+citation is a source lineage gap. The complete UMD replays establish
+which source was built. Establishing lineage for additional copied code
+requires upstream evidence.
 
 ## UMD runtime requirements
 
@@ -152,14 +171,14 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/libs/pdfname.js` | Exact Git content | Supplier source |
 | `src/jspdf.js` | UMD preprocessor branches differ | Supplier source |
 | `src/modules/acroform.js` | Exact Git content | Supplier source |
-| `src/modules/addimage.js` | Exact Git content | Image writer 201–319 declares a pdf.js port. Original repository, revision and license unresolved |
+| `src/modules/addimage.js` | Exact Git content | Matched the historical pdf.js fork and earlier FPDF code to the mapped image writer region 211–288 |
 | `src/modules/annotations.js` | Exact Git content | Supplier source |
 | `src/modules/arabic.js` | Exact Git content | Matched Arabic presentation forms data in 24–101. Exact data release and license unresolved |
 | `src/modules/autoprint.js` | Exact Git content | Supplier action writer with PDF.js viewer compatibility requirement |
 | `src/modules/canvas.js` | Exact Git content | Supplier source |
 | `src/modules/cell.js` | Exact Git content | Supplier source |
 | `src/libs/fontFace.js` | Exact Git content | Supplier source |
-| `src/modules/context2d.js` | Exact Git content | Formula and cited arc example verified. Example code comparison unresolved |
+| `src/modules/context2d.js` | Exact Git content | PathArcUtils adaptation corroborated by prior translation in `createSmallArc`. Broader arc splitting extent unresolved |
 | `fflate@0.8.1/esm/browser.js` | Exact lock-pinned npm content | Two mapped UZIP.js-derived Huffman tree regions |
 | `src/modules/filters.js` | Exact Git content | Supplier source |
 | `src/modules/fileloading.js` | UMD preprocessor branches differ | Supplier source |
@@ -169,7 +188,7 @@ listed retain the supplier attribution and reviewed evidence level.
 | `src/modules/jpeg_support.js` | Exact Git content | Matched adaptation of 64lines JPEG dimensions algorithm. License unresolved |
 | `iobuffer@5.4.0/lib-esm/text.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `iobuffer@5.4.0/lib-esm/IOBuffer.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `pako@2.1.0/dist/pako.esm.mjs` | Exact lock-pinned npm content | Declared zlib port with mapped Adler-32 adaptation |
+| `pako@2.1.0/dist/pako.esm.mjs` | Exact lock-pinned npm content | Mapped zlib port regions with upstream base and later sync evidence |
 | `fast-png@6.4.0/lib-esm/helpers/crc.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `fast-png@6.4.0/lib-esm/helpers/unfilter.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `fast-png@6.4.0/lib-esm/helpers/applyUnfilter.js` | Exact lock-pinned npm content | Embedded npm dependency |
@@ -208,69 +227,69 @@ listed retain the supplier attribution and reviewed evidence level.
 | Source | Evidence | Origin or gap |
 | --- | --- | --- |
 | `tslib@2.4.0/tslib.es6.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `src/utils/rgbcolor.ts` | Pinned Git path, absent map content | Adapted Stoyan Stefanov RGB parser, TypeScript and minified UMD replay verified. License identifier unresolved |
-| `src/fill/ColorFill.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/context/attributestate.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/context/context.ts` | Pinned Git path, absent map content | Supplier source |
+| `src/utils/rgbcolor.ts` | Exact full UMD replay, source omitted from the map | Adapted Stoyan Stefanov RGB parser, TypeScript and minified UMD replay verified. License identifier unresolved |
+| `src/fill/ColorFill.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/context/attributestate.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/context/context.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
 | `cssesc@3.0.0/cssesc.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `src/context/referenceshandler.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/geometry.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/path.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/node.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/markerlist.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/constants.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/misc.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/parsing.ts` | Pinned Git path, absent map content | Supplier source |
+| `src/context/referenceshandler.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/geometry.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/path.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/node.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/markerlist.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/constants.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/misc.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/parsing.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
 | `font-family-papandreou@0.2.0-patch1/index.js` | Exact lock-pinned npm content | Fork of font-family 0.2.0, recorded as pedigree |
-| `src/utils/fonts.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/bbox.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/transform.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/svgnode.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/nonrenderednode.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/gradient.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/lineargradient.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/radialgradient.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/fill/GradientFill.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/pattern.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/fill/PatternFill.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/fill/parseFill.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/applyparseattributes.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/applyclippath.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/renderednode.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/graphicsnode.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/geometrynode.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/line.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/symbol.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/context/viewport.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/use.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/rect.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/ellipsebase.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/ellipse.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/utils/text.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/textchunk.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/text.ts` | Pinned Git path, absent map content | Supplier source |
+| `src/utils/fonts.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/bbox.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/transform.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/svgnode.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/nonrenderednode.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/gradient.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/lineargradient.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/radialgradient.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/fill/GradientFill.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/pattern.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/fill/PatternFill.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/fill/parseFill.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/applyparseattributes.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/applyclippath.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/renderednode.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/graphicsnode.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/geometrynode.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/line.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/symbol.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/context/viewport.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/use.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/rect.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/ellipsebase.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/ellipse.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/utils/text.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/textchunk.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/text.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
 | `svgpath@2.5.0/lib/path_parse.js` | Exact lock-pinned npm content | Esprima and Raphaël adaptations in two separate mapped regions |
 | `svgpath@2.5.0/lib/matrix.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `svgpath@2.5.0/lib/transform_parse.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `svgpath@2.5.0/lib/a2c.js` | Exact lock-pinned npm content | Embedded npm dependency |
+| `svgpath@2.5.0/lib/a2c.js` | Exact lock-pinned npm content | Supplier implementation of cited SVG and arc approximation equations |
 | `svgpath@2.5.0/lib/ellipse.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `svgpath@2.5.0/lib/svgpath.js` | Exact lock-pinned npm content | Embedded npm dependency |
 | `svgpath@2.5.0/index.js` | Exact lock-pinned npm content | Embedded npm dependency |
-| `src/nodes/path.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/image.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/traverse.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/polygon.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/void.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/marker.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/circle.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/polyline.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/containernode.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/svg.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/group.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/anchor.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/nodes/clippath.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/parse.ts` | Pinned Git path, absent map content | Supplier source |
+| `src/nodes/path.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/image.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/traverse.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/polygon.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/void.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/marker.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/circle.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/polyline.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/containernode.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/svg.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/group.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/anchor.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/nodes/clippath.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/parse.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
 | `specificity@0.4.1/dist/specificity.mjs` | Exact lock-pinned npm content | Embedded npm dependency |
-| `src/context/stylesheets.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/context/textmeasure.ts` | Pinned Git path, absent map content | Supplier source |
-| `src/svg2pdf.ts` | Pinned Git path, absent map content | Supplier source |
+| `src/context/stylesheets.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/context/textmeasure.ts` | Exact full UMD replay, source omitted from the map | Supplier source |
+| `src/svg2pdf.ts` | Exact full UMD replay, source omitted from the map | Supplier source |

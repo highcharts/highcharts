@@ -18,7 +18,11 @@ The source revision is `81b13135ebaf3a2bedc9383b7f4aa84bde77eda6` from the
 The independently regenerated `code/es5/polyfills.js` is 4,290 bytes with
 SHA-256 `e755e854b623786569fe6d25271c1b3ed97fb104407ab6459ba90ddf6c656d51`. The
 ES5 Webpack configuration uses the compiled
-`ts/masters-es5/polyfills.ts` as its entry point. The three modern modules
+`ts/masters-es5/polyfills.ts` as its sole source module and resolves no
+externals for the wrapper. The whole rebuild resolved 621 distinct
+resource paths under the staged ESM tree in each target. Webpack emitted
+runtime code and external references separately from those source modules.
+The three modern modules
 with source and map differences are annotations, annotations-advanced, and
 drilldown, each in both UMD and ESM layouts. All six minified files match the
 independent rebuild.
@@ -68,9 +72,9 @@ for (const configFile of ['highcharts', 'highcharts-es5']) {
 EOF
 ```
 
-Run the pinned checkout's `scripts-compile` task on the rebuilt bundles. It
-uses SWC module mode for `/esm/` paths and applies the release's license and
-file-extension postprocessing. Compare the resulting files with both
+Run `npx gulp scripts-compile` in the pinned checkout. It uses SWC module
+mode for `/esm/` paths and applies the release's license and file-extension
+postprocessing. Compare the resulting files with both
 archives independently. npm file paths are relative to the checkout's
 output `code/`. ZIP bundle paths already start with `code/`. Compare each
 `.src.js`, `.js`, and `.js.map` separately to its archive member. The
@@ -105,10 +109,36 @@ tree matches the locked compiler, so the remaining bundle differences need
 independent evidence for the alternate generation stage.
 
 The standalone wrapper provides an exact link to the checked-in Highcharts
-polyfill source. The upstream code history needs separate evidence. The
-Highcharts commits adding Array `fill` and `CustomEvent` do not name a
-supplier. The `fill` implementation shares terminology and structure with
-the [ECMAScript algorithm](https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.fill).
-The `CustomEvent` implementation closely resembles a historical MDN code
-sample with changes to the guard, argument name, and document lookup. A
-supplier license or exact source revision needs a verified upstream link.
+polyfill source. The [Array fill change](https://github.com/highcharts/highcharts/commit/3b703b9f24f0b0090299c3dacd6d21e6a73aa2b2)
+and the [CustomEvent change](https://github.com/highcharts/highcharts/commit/33acc29252cc687091dbc1dd34c6f14b8b7422b2)
+identify the Highcharts introduction points.
+
+The `fill` implementation shares terminology and structure with
+the [ECMAScript algorithm](https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.fill)
+and the [historical MDN sample](https://github.com/mdn/content/blob/e27f21b3e9a102810101922e8db6b464db4215c5/files/en-us/web/javascript/reference/global_objects/array/fill/index.md#polyfill).
+Highcharts uses its own conversion and property setup. The
+`CustomEvent` implementation closely resembles the
+[historical MDN sample](https://github.com/mdn/content/blob/2279e5ae6c229c707a014a22aa1ec4635a0f981f/files/en-us/web/api/customevent/customevent/index.md#polyfill)
+with differences in the guard, argument name, event detail, document
+lookup, and prototype assignment. Both introductions omit an upstream
+source reference. A [historical standalone package](https://github.com/d4tocchini/customevent-polyfill/tree/a4d3bc1941713de90f999874d482ab6c2a6cd4a2)
+also shares the implementation body, cites MDN, and declares MIT in its
+manifest. These similarities leave the upstream path into Highcharts and
+its supplier license unverified.
+
+
+## Observable ES5 source difference
+
+In the 13.1.1 ZIP the ES5 `annotations`, `annotations-advanced`, and
+`stock-tools` bundles format the popup icon URL differently from
+[the tagged BaseFormUtils source](https://github.com/highcharts/highcharts/blob/81b13135ebaf3a2bedc9383b7f4aa84bde77eda6/ts/Shared/BaseFormUtils.ts#L49).
+With `iconsURL = "/icons/"` and `iconName = "edit.svg"`, the released ES5
+expression returns `url("/icons/edit.svg"`. The tagged source and the
+modern bundle return `url("/icons/edit.svg")`. The ZIP report records the
+difference on the three unminified files and their three SWC-verified
+minified counterparts.
+
+To reproduce the comparison, search each `code/es5/modules/*.src.js` file
+above for `iconString =` and compare that assignment with the same file under
+`code/modules/` and the tagged TypeScript source. The original ES5 producer
+step responsible for the dropped character is unknown.

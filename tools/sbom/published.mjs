@@ -13,9 +13,11 @@ import { parseArgs } from 'node:util';
 
 import { coreRuntimeRequirements } from './core-runtime-requirements.mjs';
 import { addCoreFonts } from './core-fonts.mjs';
-import { addCoreEsmGraph, observeCoreEsm } from './core-esm-graph.mjs';
+import { addCoreEsmGraph } from './core-esm-graph.mjs';
+import { addCoreUmdGraph, observeCoreModuleGraphs } from './core-umd-graph.mjs';
 import { additionalCoreNpmPaths, analyzeAdditionalCoreNpmBundles } from './core-npm-bundles.mjs';
 import { coreFileProvenance } from './core-provenance.mjs';
+import { recordLegacyIconDifference } from './core-webpack-provenance.mjs';
 import { productDefinitions, readZip } from './core-zip.mjs';
 import { analyzeGridDashboards, analyzeGridDashboardsNpm, gridDashboardsEntryPaths } from './grid-dashboards.mjs';
 import { inspectNpmTar } from './npm-archive.mjs';
@@ -59,11 +61,16 @@ export async function readPublishedTarball({ file, name, version, integrity, ent
     const bytes = await readFile(file);
     assert.equal(integrity, 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
         `npm integrity mismatch: ${name}@${version}`);
-    const observer = scanCoreEsm ? observeCoreEsm() : undefined;
+    const observer = scanCoreEsm ? observeCoreModuleGraphs() : null;
     const contents = await inspectNpmTar(bytes, { entryPaths, observer });
     assert.equal(contents.manifest.name, name, 'Packed npm name mismatch');
     assert.equal(contents.manifest.version, version, 'Packed npm version mismatch');
-    return { ...contents, version, sha256: sha256(bytes), ...(observer && { esmMembers: observer.members }) };
+    return {
+        ...contents,
+        version,
+        sha256: sha256(bytes),
+        ...(observer && { esmMembers: observer.esmMembers, umdMembers: observer.umdMembers })
+    };
 }
 
 async function readRelease(name, requestedVersion, temp, entryPaths, includeCore) {
@@ -192,6 +199,7 @@ async function writeArtifact(output, stem, name, artifact, details, source, summ
                 }
             }
             if (source.channel === 'zip') {
+                recordLegacyIconDifference(components);
                 for (const component of components) {
                     if (component.purl === 'pkg:npm/jspdf@4.2.1' || component.purl === 'pkg:npm/svg2pdf.js@2.7.0') {
                         for (const { location } of component.evidence.occurrences) {
@@ -360,6 +368,10 @@ export async function analyzeRelease(keys, release, temp, output, records) {
     if (summarizeFiles && release.npm.esmMembers) {
         const { files, esmMembers: members, version } = release.npm;
         addCoreEsmGraph(details, { files, members, version });
+    }
+    if (summarizeFiles && release.npm.umdMembers) {
+        const { files, umdMembers: members, version } = release.npm;
+        addCoreUmdGraph(details, { files, members, version });
     }
     const artifact = await writeNpm(output, packages[firstKey], release, details, summarizeFiles);
     for (const key of keys) {

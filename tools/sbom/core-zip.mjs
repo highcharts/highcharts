@@ -10,8 +10,9 @@ import scriptsMinify from '../libs/scripts-minify.js';
 import { attributeBundle } from './core-bundle.mjs';
 import { addMinifiedCompilerHelpers, coreCompilerHelperMember, inventoryCoreCompilerHelpers } from './core-compiler-helpers.mjs';
 import { analyzePublishedCoreExamples, publishedCoreExampleMember } from './core-examples.mjs';
-import { addCoreEsmGraph, observeCoreEsm } from './core-esm-graph.mjs';
+import { addCoreEsmGraph } from './core-esm-graph.mjs';
 import { analyzePublishedCoreBundles, publishedCoreBundleMember } from './core-published-bundles.mjs';
+import { addCoreUmdGraph, observeCoreModuleGraphs } from './core-umd-graph.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
 // Supplier tarball and source-map evidence is documented in .github/workflows/nightly.md.
@@ -222,6 +223,7 @@ async function addCopiedSources(result, digests, productId, supplier, resolvePac
     const { files } = supplier;
     const copiedSources = sources.filter(({ product }) => !product || product === productId)
         .map(source => ({ ...source, builds: [] }));
+    const replayedFiles = [];
     for (const [location, evidence] of Object.entries(files)) {
         const expectedDigest = vendor.files[location].sha256;
         if (digests.get(location) !== expectedDigest || (evidence.sha256 && evidence.sha256 !== expectedDigest)) {
@@ -238,6 +240,14 @@ async function addCopiedSources(result, digests, productId, supplier, resolvePac
                 result.notes.push(`${name} attribution unavailable for ${location}. ${error.message}`);
             }
             continue;
+        }
+        if (supplier.sourceReplay && productId === 'core') {
+            try {
+                verifySourceReplayMap(map, supplier.sourceReplay);
+                replayedFiles.push({ location, mapSha256: evidence.mapSha256 });
+            } catch (error) {
+                result.notes.push(`Supplier replay unavailable for ${location}. ${error.message}`);
+            }
         }
         for (const source of copiedSources) {
             try {
@@ -264,6 +274,56 @@ async function addCopiedSources(result, digests, productId, supplier, resolvePac
             });
         }
     }
+    if (replayedFiles.length) {
+        recordSupplierReplay(result, supplier, replayedFiles);
+    }
+}
+
+function verifySourceReplayMap({ map, spansBySource }, {
+    sourceCount, packageSourceCount, packageSourceCohortSha256, transformedSourceSha256
+}) {
+    const sourcePaths = map.sources.filter(path => path.startsWith('../src/'));
+    const packagePaths = map.sources.filter(path => path.startsWith('../node_modules/'));
+    assert(sourcePaths.length === sourceCount && packagePaths.length === packageSourceCount &&
+        new Set(map.sources).size === sourceCount + packageSourceCount &&
+        spansBySource.size === map.sources.length, 'Supplier replay source coverage differs from the pinned maps.');
+    if (packageSourceCohortSha256) {
+        const cohorts = packagePaths.sort().map(path => [path, sha256(map.sourcesContent[map.sources.indexOf(path)])]);
+        assert.equal(sha256(JSON.stringify(cohorts)), packageSourceCohortSha256, 'Package source replay cohort differs.');
+    }
+    for (const [path, expected] of Object.entries(transformedSourceSha256 ?? {})) {
+        assert.equal(sha256(map.sourcesContent[map.sources.indexOf(path)]), expected, path);
+    }
+}
+
+function recordSupplierReplay(result, supplier, replayedFiles) {
+    const component = result.components.find(candidate => candidate['bom-ref'] === `pkg:npm/${supplier.package}`);
+    const {
+        rollupVersion, buildTimestamp, sourceCount, packageSourceCount, sourceCohortSha256, packageSourceCohortSha256,
+        transformedSourceSha256
+    } = supplier.sourceReplay;
+    component.externalReferences.push({
+        type: 'vcs',
+        url: `${supplier.repository}/tree/${supplier.revision}`,
+        comment: 'Release-lock replay matched the complete verified UMD files and supplier maps for the listed locations.'
+    });
+    component.properties = [
+        { name: 'highcharts:pdf-source-replay:rollup-version', value: rollupVersion },
+        { name: 'highcharts:pdf-source-replay:source-count', value: String(sourceCount) },
+        { name: 'highcharts:pdf-source-replay:package-source-count', value: String(packageSourceCount) },
+        { name: 'highcharts:pdf-source-replay:source-cohort-sha256', value: sourceCohortSha256 },
+        { name: 'highcharts:pdf-source-replay:release-lock-sha256', value: supplier.lockSha256 },
+        ...(buildTimestamp ? [{ name: 'highcharts:pdf-source-replay:build-timestamp', value: buildTimestamp }] : []),
+        ...(packageSourceCohortSha256 ? [
+            { name: 'highcharts:pdf-source-replay:package-source-cohort-sha256', value: packageSourceCohortSha256 }
+        ] : []),
+        ...Object.entries(transformedSourceSha256 ?? {}).map(([path, digest]) => (
+            { name: `highcharts:pdf-source-replay:transformed-source-sha256:${path.slice('../'.length)}`, value: digest }
+        )),
+        ...replayedFiles.map(({ location, mapSha256 }) => (
+            { name: `highcharts:pdf-source-replay:map-sha256:${location}`, value: mapSha256 }
+        ))
+    ];
 }
 
 function verifyReplayedSource({ map, spansBySource }, { sourcePath }, expectedSpans) {
@@ -426,12 +486,12 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
         inputs.add('code/' + sourceEntry);
         inputs.add('code/' + mapEntry);
     }
-    const esm = replayArchiveBundles ? observeCoreEsm('code/') : undefined;
+    const observer = replayArchiveBundles ? observeCoreModuleGraphs('code/') : undefined;
     const archive = await inspectZip(filePath, {
         include: path => indexFiles || inputs.has(path) || Object.hasOwn(vendor.files, path),
         read: path => inputs.has(path) || (replayArchiveBundles &&
             (publishedCoreBundleMember(path) || publishedCoreExampleMember(path) || coreCompilerHelperMember(path))),
-        observer: esm
+        observer
     });
     const { sha256, files, members, names, directories } = archive;
     assertProductEntries(product, names, directories);
@@ -471,7 +531,8 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
         result.compilerHelperEvidence = compilerHelpers.summary;
         result.notes.push('Compiler helper evidence covers matching bodies in shipped standalone or unminified ES5 JavaScript ' +
             'and positive source-map ranges in the corresponding verified minified files.');
-        addCoreEsmGraph(result, { files, members: esm.members, version, prefix: 'code/' });
+        addCoreEsmGraph(result, { files, members: observer.esmMembers, version, prefix: 'code/' });
+        addCoreUmdGraph(result, { files, members: observer.umdMembers, version, prefix: 'code/' });
         return result;
     }
     if (bundle) {

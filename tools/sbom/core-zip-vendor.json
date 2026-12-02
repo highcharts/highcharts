@@ -23,6 +23,26 @@
     "repository": "https://github.com/parallax/jsPDF",
     "revision": "4562ce8aa35bd5ecd98cd5e262e3da2af96476f6",
     "lockSha256": "2c31f527597a2377711aa01bc4643abd83af4f4bf137d73737456e3d068d0b8e",
+    "sourceReplay": {
+      "rollupVersion": "2.80.0",
+      "buildTimestamp": "2026-03-17T11:11:27.056Z",
+      "sourceCount": 46,
+      "packageSourceCount": 15,
+      "sourceCohortSha256": "c6918392caf41841497bb182e37287b6d9b228a4af9421c4f8541a2a283869fc",
+      "packageSourceCohortSha256": "294b9fadb0f66c33725e04d4f0cffd0e24961ed9b5e086a23e3238238516a9c2",
+      "transformedSourceSha256": {
+        "../src/jspdf.js": "96f617bb7db444a9e2b2371c6e5550d6c10e14eb0b574bf80a9983ba20586e77",
+        "../src/modules/fileloading.js": "f41c5095c754bffa60dbad50f688be2206711d0831ec226a9a340f5037e063d3",
+        "../src/modules/html.js": "c8ff6b3bbc1618ece9a36438c134a9ff791c0a42fe3073013776e72842741fa2",
+        "../src/modules/svg.js": "41c2a8f04daeee0d606f7c1ca1e515b18dad36f72883253c34460406c581da16"
+      },
+      "buildInputSha256": {
+        "package.json": "856536611c0103535ec8c995c31299fdcc8e67cf052e8a61abe8ab02eebfac4d",
+        "rollup.config.js": "f903a3d8feadaa2e1e36964b68e24af8f1b304fd3a542e108a0e072cbdda61a9",
+        ".babelrc.json": "d317660d0dd2d285c6bf79240a70283ee50f5ffeb9ad1b7c101c4a67c7b5b936",
+        "src/license.js": "0c76997d956d4e165d176e2e84d9df4190dce4442c7d78d15b6ab4c8fa08f4dc"
+      }
+    },
     "sources": {
       "fileSaver": {
         "name": "FileSaver.js",
@@ -162,9 +182,67 @@
           }
         ]
       },
-      "zlibAdler32": {
-        "id": "zlib-adler32",
-        "name": "zlib Adler-32 JavaScript adaptation",
+      "pdfJsImageWriter": {
+        "id": "pdf-js-image-writer",
+        "name": "pdf.js image writer adaptation (stepanini15)",
+        "product": "core",
+        "sourcePath": "../src/modules/addimage.js",
+        "sourceSha256": "d3e8789142196b08d4788750877d81b218a671693c154b9c07aed44960ec387a",
+        "sourceLines": [211, 288],
+        "licenses": [
+          { "id": "MIT", "url": "https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/MIT-LICENSE" },
+          { "name": "FPDF", "url": "https://www.fpdf.org/en/FAQ.php#q1" }
+        ],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/lib/pdf.js#L287-L324",
+            "comment": "This putImg body matches the first jsPDF port.",
+            "hashes": [{ "alg": "SHA-256", "content": "45c4d548d052666f51205fc24874e3ff76f4c0cb50c0080d65944bcf208cfcd4" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/stepanini15/pdf.js/commit/2dd1a6242a2c94b74a1bc5cc33f4fb4345ec47dc",
+            "comment": "The first JavaScript version includes the PHP statements it ports."
+          },
+          {
+            "type": "distribution",
+            "url": "https://www.fpdf.org/en/dl.php?v=17&f=zip",
+            "comment": "Historical FPDF 1.7 comparison, fpdf.php lines 1629–1661 and license.txt.",
+            "hashes": [{ "alg": "SHA-256", "content": "e6d9eed6f3d55a8ba86e40043d2fb6aa59ba18762a4178e11db7a6e7a53e219b" }]
+          }
+        ]
+      },
+      "pathArcUtils": {
+        "id": "path-arc-utils",
+        "name": "PathArcUtils circular arc adaptation",
+        "product": "core",
+        "sourcePath": "../src/modules/context2d.js",
+        "sourceSha256": "cc7a117e56848c20b1ed3b2a736a34d1089de7cabb42ae95d16ed2b5a11ef98d",
+        "sourceLines": [2535, 2566],
+        "licenses": [{ "id": "CC-BY-3.0", "url": "https://creativecommons.org/licenses/by/3.0/" }],
+        "originReferences": [
+          {
+            "type": "website",
+            "url": "https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html?showComment=1319145463173#c2014794967924015357",
+            "comment": "Hans Muller grants CC BY 3.0 for the example source. The original ActionScript download could not be retrieved."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/uq-eresearch/aorra/blob/3aed6ae8c0fe0bbd881634efecef92375410042d/app/graphics/GraphUtils.java#L324-L377",
+            "comment": "The 2013 Java comparison credits the same ActionScript example and predates the jsPDF adaptation.",
+            "hashes": [{ "alg": "SHA-256", "content": "d47096f56e96afdd4d4789adfb7360b9e5a4c93255c2069783db050911cc03a9" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L365-L414",
+            "comment": "The 2014 jsPDF implementation shares distinctive names, comments and rotation of control points with the Java translation."
+          }
+        ]
+      },
+      "zlibPort": {
+        "id": "zlib-port",
+        "name": "zlib JavaScript port",
         "product": "core",
         "owner": {
           "package": "pako@2.1.0",
@@ -172,7 +250,10 @@
         },
         "sourcePath": "../node_modules/pako/dist/pako.esm.mjs",
         "sourceSha256": "94d300905740b5f3d1200df0bc79348319d080bce8e6474ed852bda4c22690ee",
-        "sourceLines": [1212, 1234],
+        "sourceRegions": [
+          [31, 1187], [1212, 1237], [1263, 1295], [1316, 1326], [1347, 1392], [1414, 3452],
+          [3704, 3729], [4131, 4452], [4473, 4791], [4817, 6372], [6393, 6429]
+        ],
         "sourceReference": {
           "type": "distribution",
           "url": "https://registry.npmjs.org/pako/-/pako-2.1.0.tgz",
@@ -190,9 +271,22 @@
           {
             "type": "vcs",
             "url": "https://github.com/madler/zlib/blob/50893291621658f355bc5b4d450a8d06a563053d/adler32.c"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/CHANGELOG.md#L9-L12",
+            "comment": "pako 2.1.0 synchronized the port with zlib 1.2.12."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/madler/zlib/tree/21767c654d31d2dccdde4330529775c6c5fd5389",
+            "comment": "zlib 1.2.12 contains the updated symbol-buffer code and matching source-module layout."
           }
         ],
-        "properties": [{ "name": "highcharts:copied-source:upstream-base-version", "value": "1.2.8" }]
+        "properties": [
+          { "name": "highcharts:copied-source:upstream-base-version", "value": "1.2.8" },
+          { "name": "highcharts:copied-source:upstream-sync-version", "value": "1.2.12" }
+        ]
       },
       "uzipHuffman": {
         "id": "uzip-huffman",
@@ -262,6 +356,18 @@
     "repository": "https://github.com/yWorks/svg2pdf.js",
     "revision": "886439cd56a4de05db4e92d2afc264e51b1d6a16",
     "lockSha256": "e3ee8a94839e19997a19c178811d55c34c2faeb1a260b85481e568308e8ae073",
+    "sourceReplay": {
+      "rollupVersion": "4.22.4",
+      "sourceCount": 56,
+      "packageSourceCount": 11,
+      "sourceCohortSha256": "757b53ba3379b112cd07273563622bec69c1f0bba691eb4ba7ec7b77af73c12b",
+      "buildInputSha256": {
+        "LICENSE": "c56fccd1f9b617c44b9e83477cabcbbbceef1d4adea859cfcd34442a8e3b91bd",
+        "package.json": "91614e57a57757f9b304cbafd4f6f84be6cc10b11206e5756c8ad5e8c8fe597c",
+        "rollup.config.mjs": "acbaec9c346ce97f7c3a11833e8b748d0975250d13a03d406026def01e7c3c67",
+        "tsconfig.json": "076b1f683037512b8619c96c9006ee5682dc2d2d0ee919f9bd98d8cbdce5be0d"
+      }
+    },
     "source": {
       "name": "rgbcolor.ts",
       "sourcePath": "../src/utils/rgbcolor.ts",
