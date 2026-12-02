@@ -38,7 +38,6 @@ declare module '../../Core/Series/PointBase' {
         isInside?: boolean;
         negative?: boolean;
         stackBox?: BBoxObject;
-        stackTotal?: number;
         stackY?: (number|null);
         yBottom?: number;
         zone?: Series.ZoneObject;

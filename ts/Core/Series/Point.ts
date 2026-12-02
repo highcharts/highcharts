@@ -381,6 +381,18 @@ class Point {
     public tooltipPos?: Array<number>;
 
     /**
+     * The total of values in a stack for stacked series.
+     *
+     * @sample highcharts/demo/column-stacked
+     *         Stacked column demo using `point.stackTotal` in tooltips.
+     *
+     * @name Highcharts.Point#stackTotal
+     * @type {number|undefined}
+     * @since next
+     */
+    public stackTotal?: number;
+
+    /**
      * The total of values in either a stack for stacked series, or a pie in a
      * pie series.
      *
@@ -560,6 +572,16 @@ class Point {
      * @readonly
      * @name Highcharts.Point#tooltipPos
      * @type {Readonly<Array<number>>|undefined}
+     */
+    /**
+     * The total of values in a stack for stacked series.
+     *
+     * @sample highcharts/demo/column-stacked
+     *         Stacked column demo using `point.stackTotal` in tooltips.
+     *
+     * @name Highcharts.Point#stackTotal
+     * @type {number|undefined}
+     * @since next
      */
     /**
      * The total of values in either a stack for stacked series, or a pie in a
