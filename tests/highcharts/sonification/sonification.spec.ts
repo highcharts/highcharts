@@ -189,3 +189,21 @@ test('Sonification: mapping functions', async ({ page }) => {
         );
     });
 });
+
+test('Destroying a chart before audio playback is allowed (#25724)', async ({
+    page
+}) => {
+    await page.addInitScript(() => {
+        window.AudioContext = class extends AudioContext {
+            public override resume(): Promise<void> {
+                const pending = super.resume();
+                // Destroy the chart with its resume request still pending.
+                queueMicrotask(() => window.Highcharts.charts[0]?.destroy());
+                return pending;
+            }
+        };
+    });
+    await page.goto('/highcharts/sonification/chart-sequential');
+    await expect(page.locator('#container')).toBeEmpty();
+    expect(await page.pageErrors()).toEqual([]);
+});
