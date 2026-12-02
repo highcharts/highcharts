@@ -115,9 +115,6 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     await Promise.all([mkdir(output), mkdir(downloads)]);
     const archives = new Map();
     const files = [];
-    const otherComponents = verified.components.filter(component => component['bom-ref'] !== omggifRef);
-    const otherDependencies = verified.dependencies.filter(node => node.ref !== omggifRef).map(({ ref, dependsOn }) =>
-        ({ ref, dependsOn: dependsOn.filter(dependency => dependency !== omggifRef) }));
     for (const product of products) {
         const definition = productDefinitions[product];
         const result = product === 'core' ? verified : await inventory(releaseVersion, product);
@@ -125,10 +122,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         const bytes = product === 'core' ? archive : await readFile(join(root, 'core.zip'));
         archives.set(`/zips/${zipName}-${releaseVersion}.zip`, bytes);
         files.push([definition.entry, result.entrySha256]);
-        if (product !== 'core') {
-            assert.deepEqual(result.components, otherComponents);
-            assert.deepEqual(result.dependencies, otherDependencies);
-        }
+        assert.deepEqual(result.components, verified.components);
+        assert.deepEqual(result.dependencies, verified.dependencies);
 
         for (const version of ['13.1.0', `${releaseVersion}-modified`]) {
             const otherVersion = await inventory(version, product);
@@ -151,18 +146,14 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const npmBom = JSON.parse(await readFile(join(output, npmArtifact.sbom), 'utf8'));
     assertNoComponent(npmBom, fileSaverRef);
     assertNoComponent(npmBom, omggifRef);
-    for (const [product, record] of Object.entries(records)) {
+    for (const record of Object.values(records)) {
         assert(!Object.hasOwn(record, 'error'));
         assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
         assert.equal(record.artifacts[0], npmArtifact);
         const zipBom = JSON.parse(await readFile(join(output, record.artifacts[1].sbom), 'utf8'));
         assert.deepEqual(locations(zipBom, fileSaverName), jsPdfLocations);
-        assert.deepEqual(zipBom.dependencies, product === 'core' ? verified.dependencies : otherDependencies);
-        if (product === 'core') {
-            assert.deepEqual(locations(zipBom, omggifName), jsPdfLocations);
-        } else {
-            assertNoComponent(zipBom, omggifRef);
-        }
+        assert.deepEqual(locations(zipBom, omggifName), jsPdfLocations);
+        assert.deepEqual(zipBom.dependencies, verified.dependencies);
     }
 
     const jsPdfMembers = ['jspdf.js', 'jspdf.src.js'];
@@ -173,9 +164,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         for (const product of products) {
             const partial = await inventory(releaseVersion, product);
             assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
-            if (product === 'core') {
-                assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
-            }
+            assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, 'fflate'), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, 'tslib'), locations(verified, 'tslib'));
             assert(partial.notes.some(note => note.includes(`code/lib/${changed} SHA-256 differs`) &&
@@ -199,11 +188,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             for (const product of products) {
                 const partial = await inventory(releaseVersion, product);
                 assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
-                if (product === 'core') {
-                    assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
-                    assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
-                        note.includes('Supplier map SHA-256 differs')));
-                }
+                assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
+                assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
+                    note.includes('Supplier map SHA-256 differs')));
                 assert.deepEqual(locations(partial, 'fflate'), locations(verified, 'fflate'));
                 assert(partial.notes.some(note => note.includes(`FileSaver.js attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
@@ -214,15 +201,20 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         }
     }
 
+    const otherComponents = verified.components.filter(component => component['bom-ref'] !== omggifRef);
+    const otherDependencies = verified.dependencies.filter(node => node.ref !== omggifRef).map(({ ref, dependsOn }) =>
+        ({ ref, dependsOn: dependsOn.filter(dependency => dependency !== omggifRef) }));
     const omggifSha256 = sources.omggif.sourceSha256;
     sources.omggif.sourceSha256 = '0'.repeat(64);
     try {
-        const partial = await inventory();
-        assert.deepEqual(partial.components, otherComponents);
-        assert.deepEqual(partial.dependencies, otherDependencies);
-        for (const location of jsPdfLocations) {
-            assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
-                note.includes('Supplier map source does not match')));
+        for (const product of products) {
+            const partial = await inventory(releaseVersion, product);
+            assert.deepEqual(partial.components, otherComponents);
+            assert.deepEqual(partial.dependencies, otherDependencies);
+            for (const location of jsPdfLocations) {
+                assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
+                    note.includes('Supplier map source does not match')));
+            }
         }
     } finally {
         sources.omggif.sourceSha256 = omggifSha256;

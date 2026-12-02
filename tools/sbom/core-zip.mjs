@@ -176,11 +176,9 @@ function recordCopiedJsPdfSource(result, { name, license, sourcePath, sourceSha2
     result.dependencies.push({ ref, dependsOn: [] });
 }
 
-async function addCopiedJsPdfSources(result, digests, productId) {
+async function addCopiedJsPdfSources(result, digests) {
     const { files, sources } = vendor.copiedJsPdf;
-    const selected = Object.values(sources)
-        .filter(({ product }) => !product || product === productId)
-        .map(source => ({ ...source, builds: [] }));
+    const copiedSources = Object.values(sources).map(source => ({ ...source, builds: [] }));
     for (const [location, evidence] of Object.entries(files)) {
         if (digests.get(location) !== vendor.files[location].sha256) {
             continue;
@@ -192,12 +190,12 @@ async function addCopiedJsPdfSources(result, digests, productId) {
             const url = new URL(evidence.supplierFile + '.map', import.meta.resolve('jspdf'));
             map = readSupplierMap(await readFile(url), evidence);
         } catch (error) {
-            for (const { name } of selected) {
+            for (const { name } of copiedSources) {
                 result.notes.push(`${name} attribution unavailable for ${location}. ${error.message}`);
             }
             continue;
         }
-        for (const source of selected) {
+        for (const source of copiedSources) {
             try {
                 const spans = verifySource(map, source);
                 source.builds.push({ location, mapSha256: evidence.mapSha256, spans });
@@ -206,7 +204,7 @@ async function addCopiedJsPdfSources(result, digests, productId) {
             }
         }
     }
-    for (const source of selected) {
+    for (const source of copiedSources) {
         if (source.builds.length) {
             recordCopiedJsPdfSource(result, source);
         }
@@ -262,7 +260,7 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
         ...inventoryVendors(digests)
     };
     if (version === vendor.copiedJsPdf.releaseVersion) {
-        await addCopiedJsPdfSources(result, digests, productId);
+        await addCopiedJsPdfSources(result, digests);
     }
     if (bundle) {
         let evidence;

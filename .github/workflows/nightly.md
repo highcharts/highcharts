@@ -138,13 +138,11 @@ and its [release lock](https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de0
 
 For the Core, Stock, Maps and Gantt 13.1.1 ZIPs, the reader checks each
 archive's jsPDF files against their respective supplier maps from the
-locked jsPDF installation. It records a FileSaver.js
-occurrence only when the shipped file and map match their pinned hashes and
-the map ties generated code to the
-[copied FileSaver.js source](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/FileSaver.js).
-The Core 13.1.1 ZIP report also checks the
-[omggif decoder](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/omggif.js)
-in each jsPDF file. The reader verifies each copied source independently.
+locked jsPDF installation. For both
+[FileSaver.js](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/FileSaver.js)
+and the [omggif decoder](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/omggif.js),
+an occurrence requires a matching shipped file, a matching supplier map and
+generated spans tied to that component's pinned source.
 Both components identify the MIT-licensed copy by its source hash and jsPDF
 revision. Their upstream versions are unknown.
 

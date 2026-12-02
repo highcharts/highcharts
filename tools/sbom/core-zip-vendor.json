@@ -32,8 +32,7 @@
         "name": "omggif",
         "sourcePath": "../src/libs/omggif.js",
         "sourceSha256": "e55d025344185da2720a8ef3c70fc84a76a2fbce14720880bdeb8d77573d38eb",
-        "license": "MIT",
-        "product": "core"
+        "license": "MIT"
       }
     },
     "files": {
