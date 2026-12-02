@@ -1,0 +1,41 @@
+@import url("https://code.highcharts.com/dashboards/css/dashboards.css");
+
+/* One gradient behind the whole board, so the inner layers stay transparent */
+.highcharts-dashboards-wrapper {
+    background: #011748;
+    background: radial-gradient(circle, rgba(1, 23, 72, 1) 0%, rgba(0, 1, 26, 1) 100%);
+}
+
+.highcharts-dashboards {
+    background: transparent;
+}
+
+.highcharts-dashboards-cell {
+    --highcharts-background-color: transparent;
+}
+
+/* Keep all cells of a row side by side, sharing the width equally */
+.highcharts-dashboards-row {
+    display: flex;
+    flex-wrap: nowrap;
+}
+
+.highcharts-dashboards-cell {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.highcharts-dashboards-cell > .highcharts-dashboards-component {
+    border: 1px solid #13275d;
+    border-radius: 8px;
+}
+
+/* First donut slice */
+#donut-chart .highcharts-point.highcharts-color-0 {
+    filter: url(#neonBlue);
+}
+
+/* Column chart, on the unclipped parent so the glow can extend past the plot */
+#column-chart .highcharts-series-group {
+    filter: url(#neonBlue);
+}

@@ -2,17 +2,17 @@
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
 
 .highcharts-dashboards-cell {
-    --highcharts-background-color: #111b4d;
+    --highcharts-background-color: #02061c;
 }
 
 .highcharts-dashboards,
 .highcharts-dashboards-wrapper {
-    background-color: #0e153a;
+    background-color: #02061c;
     padding: 5px;
 }
 
 .highcharts-dashboards-cell > .highcharts-dashboards-component {
-    box-shadow: inset 0 0 0 1px #ffffff20;
+    box-shadow: inset 0 0 0 1px #02061c;
 }
 
 /*
@@ -44,6 +44,26 @@
 #column-chart .highcharts-series-group,
 #line-chart .highcharts-series-group {
     filter: url(#neon);
+}
+
+/* Map, on the series group so the glow is not clipped */
+#world-map .highcharts-series-group {
+    filter: url(#neonCyan);
+}
+
+/* First donut slice */
+#donut-chart .highcharts-point.highcharts-color-0 {
+    filter: url(#neonPink);
+}
+
+/* Second donut slice */
+#donut-chart .highcharts-point.highcharts-color-1 {
+    filter: url(#neonBlue);
+}
+
+/* Third donut slice */
+#donut-chart .highcharts-point.highcharts-color-2 {
+    filter: url(#neonCyan);
 }
 
 #line-chart .highcharts-point {
