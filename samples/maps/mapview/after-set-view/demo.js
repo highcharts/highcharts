@@ -1,6 +1,8 @@
 (async () => {
     const play = document.getElementById('play'),
         reset = document.getElementById('reset'),
+        zoomIn = document.getElementById('zoom-in'),
+        zoomOut = document.getElementById('zoom-out'),
         status = document.getElementById('status'),
         mapData = await fetch(
             'https://code.highcharts.com/mapdata/custom/world.topo.json'
@@ -23,8 +25,8 @@
             linkedDescription: '#camera-description'
         },
         mapNavigation: {
-            enabled: true,
-            enableMouseWheelZoom: false
+            enableDoubleClickZoom: true,
+            enableTouchZoom: true
         },
         mapView: {
             center: [-15, 42],
@@ -108,7 +110,7 @@
         };
         flight.startedAt = performance.now() - flight.elapsed;
         play.textContent = 'Pause';
-        status.textContent = 'Drag the map or zoom to take control.';
+        status.textContent = 'Pan or zoom to take control.';
         frame = requestAnimationFrame(animate);
     }
 
@@ -118,18 +120,50 @@
         view.setView(startingCenter, startingZoom, true, false);
     }
 
-    play.addEventListener('click', togglePlayback);
-    reset.addEventListener('click', resetCamera);
+    function panWithArrowKey(event) {
+        const offset = {
+            ArrowLeft: [-1, 0],
+            ArrowRight: [1, 0],
+            ArrowUp: [0, -1],
+            ArrowDown: [0, 1]
+        }[event.key];
+
+        if (offset) {
+            event.preventDefault();
+            const center = view.pixelsToLonLat({
+                x: chart.plotWidth * (0.5 + offset[0] * 0.1),
+                y: chart.plotHeight * (0.5 + offset[1] * 0.1)
+            });
+            if (center) {
+                view.setView([center.lon, center.lat], view.zoom, true, false);
+            }
+        }
+    }
+
+    // Native buttons leave the camera in place when focus moves away.
+    const controls = [
+            [play, togglePlayback],
+            [reset, resetCamera],
+            [zoomIn, () => view.zoomBy(1, undefined, undefined, false)],
+            [zoomOut, () => view.zoomBy(-1, undefined, undefined, false)]
+        ],
+        controlEvents = new AbortController(),
+        listenerOptions = { signal: controlEvents.signal };
+
+    for (const [button, onClick] of controls) {
+        button.addEventListener('click', onClick, listenerOptions);
+        button.disabled = false;
+    }
+    zoomIn.addEventListener('keydown', panWithArrowKey, listenerOptions);
+    zoomOut.addEventListener('keydown', panWithArrowKey, listenerOptions);
     status.textContent = 'Ready.';
-    play.disabled = false;
-    reset.disabled = false;
 
     Highcharts.addEvent(chart, 'destroy', () => {
         pause(status.textContent);
         unbindViewChange();
-        play.removeEventListener('click', togglePlayback);
-        reset.removeEventListener('click', resetCamera);
-        play.disabled = true;
-        reset.disabled = true;
+        controlEvents.abort();
+        for (const [button] of controls) {
+            button.disabled = true;
+        }
     });
 })();

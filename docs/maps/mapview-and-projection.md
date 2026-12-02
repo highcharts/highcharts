@@ -1,7 +1,7 @@
 ---
 description: >-
-  Set the map center and zoom, choose or supply a projection, and place
-  insets for non-contiguous regions. The article also describes coordinate
+  Set the map center and zoom, observe view changes with afterSetView, choose
+  or supply a projection, and place insets. The article also covers coordinate
   conversions and reading longitude and latitude from pointer events.
 ---
 
