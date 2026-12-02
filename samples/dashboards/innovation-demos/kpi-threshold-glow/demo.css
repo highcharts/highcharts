@@ -1,0 +1,38 @@
+@import url("https://code.highcharts.com/dashboards/css/dashboards.css");
+
+/* Gauge arc, on the unclipped parent so the glow is not cut off */
+#kpi-00 .highcharts-series-group {
+    filter: url(#neonBlue);
+}
+
+/* Dark blue behind the whole board, with the inner layers left transparent */
+.highcharts-dashboards-wrapper {
+    background: #020919;
+}
+
+.highcharts-dashboards {
+    background: transparent;
+}
+
+.highcharts-dashboards-cell {
+    --highcharts-background-color: transparent;
+}
+
+/*
+ * Value label centred inside the gauge ring. Taken out of the flow, so the
+ * chart fills the content area and its centre matches the label's.
+ */
+#kpi-00 .highcharts-dashboards-component-kpi-content {
+    position: relative;
+}
+
+#kpi-00 .highcharts-dashboards-component-kpi-value {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    pointer-events: none;
+    white-space: nowrap;
+    filter: url(#neonBlue);
+}
