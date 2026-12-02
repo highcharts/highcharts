@@ -18,6 +18,7 @@ test_seriesColumn();
 test_seriesDependencyWheel();
 test_seriesLine();
 test_seriesPie();
+test_stacking();
 test_templating();
 test_tooltip();
 test_yAxis();
@@ -316,6 +317,30 @@ function test_seriesColumn() {
             data: [42.4, 33.2, 34.5, 39.7, 52.6, 75.5, 57.4, 60.4, 47.6, 39.1, 46.8, 51.1]
         }]
     });
+}
+
+/**
+ * Tests that stacking accepts null and rejects the string `"null"`. #25738
+ */
+function test_stacking() {
+    Highcharts.chart('container', {
+        plotOptions: {
+            series: {
+                stacking: null
+            }
+        },
+        series: [{
+            type: 'column',
+            data: [1, 2]
+        }, {
+            type: 'column',
+            data: [3, 4]
+        }]
+    });
+
+    // @ts-expect-error The string "null" is not a valid stacking value.
+    const invalidStacking: Highcharts.OptionsStackingValue = 'null';
+    void invalidStacking;
 }
 
 /**
