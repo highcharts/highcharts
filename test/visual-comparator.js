@@ -117,6 +117,16 @@
                             '<style>' + demoCSS.innerText + '</style></defs>'
                         );
                 }
+            } else {
+                const styleElement = document.querySelector('style.highcharts-palette');
+                if (styleElement) {
+                    svg = svg
+                        // Insert highcharts-palette
+                        .replace(
+                            '</defs>',
+                            '<style>' + styleElement.innerText + '</style></defs>'
+                        );
+                }
             }
 
             // Renderer samples
