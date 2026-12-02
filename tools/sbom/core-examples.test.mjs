@@ -5,8 +5,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { pinnedExampleReferences } from './core-example-urls.mjs';
-import { addCoreDocumentGraph, analyzePublishedCoreExamples, publishedCoreExampleMember } from './core-examples.mjs';
+import {
+    addCoreDocumentGraph,
+    analyzePublishedCoreExamples,
+    pinnedExampleReferences,
+    publishedCoreExampleMember
+} from './core-examples.mjs';
 
 function sha256(bytes) {
     return createHash('sha256').update(bytes).digest('hex');
