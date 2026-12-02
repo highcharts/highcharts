@@ -152,6 +152,10 @@ in each UMD file. Its source carries WebM licensing terms, the WebM
 additional IP rights grant, and an MIT notice for the RIFF parser.
 The SBOM identifies this copy by source hash and jsPDF revision.
 
+In the same four 13.1.1 ZIPs, the reader also checks eleven zlib port
+regions in the pako source embedded in each jsPDF file. Each verified
+occurrence is recorded under `pako@2.1.0`.
+
 Published Core 13.1.1 reports also cover the copied JPEGEncoder, rgbcolor,
 md5, RC4, and bidiEngine sources. Each source is checked independently.
 The report carries the license wording available for that source.

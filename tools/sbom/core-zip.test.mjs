@@ -52,6 +52,7 @@ const pathArcRef = 'highcharts:copied-source:jspdf:path-arc-utils';
 const pathArcName = 'PathArcUtils circular arc adaptation';
 const zlibRef = 'highcharts:copied-source:pako:zlib-port';
 const zlibName = 'zlib JavaScript port';
+const pakoRef = 'pkg:npm/pako@2.1.0';
 const uzipRef = 'highcharts:copied-source:fflate:uzip-huffman';
 const uzipName = 'UZIP.js Huffman tree adaptations';
 const bitReversalRef = 'highcharts:copied-source:fflate:bit-reversal-snippet';
@@ -63,11 +64,11 @@ const raphaelName = 'Raphaël repeated SVG command adaptation';
 const scopedJsPdfSources = [
     ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
     arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName,
-    zlibName, uzipName, bitReversalName
+    uzipName, bitReversalName
 ];
 const coreCopiedRefs = [
     ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
-    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, zlibRef, uzipRef, bitReversalRef,
+    jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, uzipRef, bitReversalRef,
     esprimaRef, raphaelRef
 ];
 const releaseVersion = '13.1.1';
@@ -108,6 +109,12 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     function locations(result, component) {
         return result.components.find(c => c.name === component)
             .evidence.occurrences.map(({ location }) => location).sort();
+    }
+
+    function assertZlibOccurrences(result, expectedLocations) {
+        assert.deepEqual(locations(result, zlibName), expectedLocations);
+        assert.deepEqual(result.dependencies.filter(({ dependsOn }) => dependsOn.includes(zlibRef))
+            .map(({ ref }) => ref), [pakoRef]);
     }
 
     const unmatched = await inventory();
@@ -337,7 +344,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             sources.pdfkitTrueType.sourceRegions.map(lines => lines.join('-')), '18166', '11709', ['MIT']],
         [pathArcRef, pathArcName, jsPdf.ref, ['2495-2526', '2535-2566'], '1422', '466', ['CC-BY-3.0']],
         [uzipRef, uzipName, 'pkg:npm/fflate@0.8.1', ['428-443', '457-485'], '1325', '431', ['MIT']],
-        [zlibRef, zlibName, 'pkg:npm/pako@2.1.0',
+        [zlibRef, zlibName, pakoRef,
             vendor.copiedJsPdf.sources.zlibPort.sourceRegions.map(lines => lines.join('-')), '167311', '34997', ['Zlib', 'MIT']]
     ]) {
         const component = verified.components.find(component => component['bom-ref'] === ref);
@@ -416,6 +423,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             assertNoComponent(otherVersion, fileSaverRef);
             assertNoComponent(otherVersion, omggifRef);
             assertNoComponent(otherVersion, webpDecoderRef);
+            assertNoComponent(otherVersion, zlibRef);
             for (const ref of coreCopiedRefs) {
                 assertNoComponent(otherVersion, ref);
             }
@@ -437,6 +445,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assertNoComponent(npmBom, fileSaverRef);
     assertNoComponent(npmBom, omggifRef);
     assertNoComponent(npmBom, webpDecoderRef);
+    assertNoComponent(npmBom, zlibRef);
+    assertNoComponent(npmBom, pakoRef);
     for (const ref of coreCopiedRefs) {
         assertNoComponent(npmBom, ref);
     }
@@ -451,6 +461,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         assert.deepEqual(locations(zipBom, webpDecoderName), jsPdfLocations);
         assert.deepEqual(zipBom.components.find(component => component['bom-ref'] === webpDecoderRef),
             verified.components.find(component => component['bom-ref'] === webpDecoderRef));
+        assertZlibOccurrences(zipBom, jsPdfLocations);
+        assert.deepEqual(zipBom.components.find(component => component['bom-ref'] === zlibRef), zlib);
         if (product === 'core') {
             for (const name of scopedJsPdfSources) {
                 assert.deepEqual(locations(zipBom, name), jsPdfLocations);
@@ -496,6 +508,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, webpDecoderName), ['code/lib/' + retained]);
+            assertZlibOccurrences(partial, ['code/lib/' + retained]);
+            assert.deepEqual(locations(partial, 'pako'), ['code/lib/' + retained]);
             if (product === 'core') {
                 for (const name of scopedJsPdfSources) {
                     assert.deepEqual(locations(partial, name), ['code/lib/' + retained]);
@@ -527,6 +541,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
                 assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
                 assert.deepEqual(locations(partial, webpDecoderName), ['code/lib/' + retained]);
+                assertZlibOccurrences(partial, ['code/lib/' + retained]);
+                assert.deepEqual(locations(partial, 'pako'), jsPdfLocations);
                 if (product === 'core') {
                     for (const name of scopedJsPdfSources) {
                         assert.deepEqual(locations(partial, name), ['code/lib/' + retained]);
@@ -541,6 +557,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
                 assert(partial.notes.some(note => note.includes(`${webpDecoderName} attribution unavailable for ${location}`) &&
+                    note.includes('Supplier map SHA-256 differs')));
+                assert(partial.notes.some(note => note.includes(`${zlibName} attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
                 assert.deepEqual(locations(partial, 'fflate'), locations(verified, 'fflate'));
                 assert(partial.notes.some(note => note.includes(`FileSaver.js attribution unavailable for ${location}`) &&
@@ -560,7 +578,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         [sources.pdfkitTrueType, pdfkitRef, ['core']],
         [sources.pdfJsImageWriter, pdfJsWriterRef, ['core']],
         [sources.pathArcUtils, pathArcRef, ['core']],
-        [sources.zlibPort, zlibRef, ['core']],
+        [sources.zlibPort, zlibRef, products],
         [sources.uzipHuffman, uzipRef, ['core']],
         [sources.fflateBitReversal, bitReversalRef, ['core']],
         ...vendor.copiedSvg2Pdf.nestedSources.map((source, index) => [source, [esprimaRef, raphaelRef][index], ['core']])

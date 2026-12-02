@@ -337,7 +337,6 @@
       "zlibPort": {
         "id": "zlib-port",
         "name": "zlib JavaScript port",
-        "product": "core",
         "owner": {
           "package": "pako@2.1.0",
           "revision": "3c06216518c259b569a5168dee867e6dabbe5160"
