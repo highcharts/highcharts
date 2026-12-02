@@ -16,7 +16,7 @@ import { analyzeGridDashboards, analyzeGridDashboardsNpm, gridDashboardsEntryPat
 import { analyzeRelease } from './published.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
-const gridName = '@highcharts/grid-lite';
+const gridProducts = ['grid-lite', 'grid-pro'];
 const entry = 'grid-lite.js';
 const sourceEntry = 'grid-lite.src.js';
 const mapEntry = 'grid-lite.js.map';
@@ -27,50 +27,53 @@ function sha256(value) {
     return createHash('sha256').update(value).digest('hex');
 }
 
-async function fixture(t, version, changeNpm = () => {}) {
+async function fixture(t, version, { product = 'grid-lite', changeNpm = () => {} } = {}) {
     const root = await mkdtemp(join(tmpdir(), 'grid-sbom-'));
     t.after(() => rm(root, { recursive: true, force: true }));
+    const name = `@highcharts/${product}`;
+    const [entryPath, sourcePath, mapPath] = gridDashboardsEntryPaths(name);
+    const title = product === 'grid-pro' ? 'Highcharts Grid Pro' : 'Highcharts Grid';
     const source = `/**
- * @license Highcharts Grid v${version}
- * @module grid/grid-lite
+ * @license ${title} v${version}
+ * @module grid/${product}
  */
 (function(root, factory) { root.Grid = factory(); })(this, () => {
 /******/ (() => {
 ;// ./code/grid/${globals}
-globalThis.gridFixture = globalThis.gridFixture + 'grid-lite.src.js';
+globalThis.gridFixture = globalThis.gridFixture + '${sourcePath}';
 ;// ./code/grid/${utilities}
 globalThis.utilityFixture = globalThis.utilityFixture + 10;
-;// ./code/grid/es-modules/masters/grid-lite.src.js
+;// ./code/grid/es-modules/masters/${sourcePath}
 globalThis.gridEmbed = '<script src="false-example.js"></script>';
 /******/ })();
 });`;
     const compiled = await scriptsMinify(source);
     const contents = new Map([
-        [entry, compiled.code],
-        [sourceEntry, source],
-        [mapEntry, compiled.map],
+        [entryPath, compiled.code],
+        [sourcePath, source],
+        [mapPath, compiled.map],
         [globals, 'export const globals = {};'],
         [utilities, 'export const util = {};']
     ]);
-    changeNpm(contents);
+    changeNpm(contents, entryPath, mapPath);
     const files = [...contents].map(([path, text]) => [path, sha256(text)]);
     const npm = {
-        manifest: { name: gridName, version, main: entry },
+        manifest: { name, version, main: entryPath },
         version,
         files,
         sha256: 'a'.repeat(64),
-        entryText: new Map(gridDashboardsEntryPaths(gridName).map(path => [path, contents.get(path)]))
+        entryText: new Map([entryPath, sourcePath, mapPath].map(path => [path, contents.get(path)]))
     };
     async function writeZip(changes = {}) {
         const input = join(root, 'input');
         for (const [path, text] of [
             ...[...contents].map(([member, bytes]) => ['code/' + member, bytes]),
             ['examples/demo/index.html',
-                `<script src="https://cdn.jsdelivr.net/npm/@highcharts/grid-lite/grid-lite.js"></script>
-                <script src="../../code/grid-lite.js"></script>
+                `<script src="https://cdn.jsdelivr.net/npm/${name}/${entryPath}"></script>
+                <script src="../../code/${entryPath}"></script>
                 <script src="../../code/highcharts.js?debug"></script>
-                <script data-label="x > y" src="../../code/grid%2Dlite.js?one=1&amp;two=2"></script>
-                <script src=" /grid-lite.js "></script>
+                <script data-label="x > y" src="../../code/${entryPath.replace('-', '%2D')}?one=1&amp;two=2"></script>
+                <script src=" /${entryPath} "></script>
                 <textarea><script src="ignored.js"></script></textarea>
                 <!-- <script src="ignored.js"></script> -->`],
             ...Object.entries(changes)
@@ -83,7 +86,7 @@ globalThis.gridEmbed = '<script src="false-example.js"></script>';
         return join(root, 'grid.zip');
     }
     async function analyze(changes) {
-        return analyzeGridDashboards({ name: gridName, version, npm, zipPath: await writeZip(changes) });
+        return analyzeGridDashboards({ name, version, npm, zipPath: await writeZip(changes) });
     }
     return { root, npm, analyze, writeZip };
 }
@@ -135,85 +138,92 @@ test('attributes matched Grid source and records shipped example scripts', async
     }
 });
 
-test('does not reuse npm evidence for an unmatched ZIP member', async t => {
-    const { analyze } = await fixture(t, '3.2.1');
-    const { npmDetails, zip } = await analyze({ 'code/grid-lite.src.js': 'changed source bytes' });
-    assert.deepEqual(zip.npmComparison.changedCode, ['code/grid-lite.src.js']);
-    assert.deepEqual(zip.bundles, []);
-    assert(npmDetails.bundleEvidence.attributedBytes > 0);
-    assert(!Object.hasOwn(zip, 'bundleEvidence'));
-    assert.match(zip.notes.join('\n'), /unmatched code\/grid-lite\.src\.js/u);
-    assert(zip.components.every(component => component.evidence.occurrences
-        .every(occurrence => occurrence.location !== 'code/grid-lite.src.js')));
-});
-
-test('rejects a ZIP whose main entry differs from the npm entry', async t => {
-    const { analyze } = await fixture(t, '3.2.1');
-    await assert.rejects(analyze({ 'code/grid-lite.js': 'different entry' }), /ZIP entry differs from npm/u);
-});
-
-test('leaves bytes for a changed ZIP module unattributed', async t => {
-    const { analyze } = await fixture(t, '3.2.1');
-    const { npmDetails, zip } = await analyze({ ['code/' + globals]: 'export const changed = true;' });
-    assert.deepEqual(zip.npmComparison.changedCode, ['code/' + globals]);
-    assert.deepEqual(zip.bundleEvidence.modules.map(module => module.path), [utilities]);
-    const globalsBytes = npmDetails.bundleEvidence.modules.find(module => module.path === globals).attributedBytes;
-    assert.equal(zip.bundleEvidence.attributedBytes, npmDetails.bundleEvidence.attributedBytes - globalsBytes);
-    assert.equal(zip.bundleEvidence.unattributedBytes, npmDetails.bundleEvidence.unattributedBytes + globalsBytes);
-    assert(!zip.components.some(component => component.type === 'file' && component.name === globals));
-});
-
-for (const [scenario, changeNpm, npmError, zipError] of [
-    ['changed entry', contents => contents.set(entry, contents.get(entry) + 'void 0;'),
-        /entry differs from SWC replay/u, /matching npm inputs have no verified replay/u],
-    ['stale mappings', contents => {
-        const map = JSON.parse(contents.get(mapEntry));
-        // The embedded source still matches. Only the generated mapping has changed.
-        map.mappings = map.mappings.slice(0, map.mappings.lastIndexOf(','));
-        contents.set(mapEntry, JSON.stringify(map));
-    }, /source map differs from SWC replay/u, /matching npm inputs have no verified replay/u],
-    ['missing map', contents => contents.delete(mapEntry), /missing .*\.js\.map/iu, /missing .*\.js\.map/iu]
-]) {
-    test(`retains partial Grid Lite inventories with ${scenario}`, async t => {
-        const { analyze } = await fixture(t, '3.2.1', changeNpm);
-        const { npmDetails, zip } = await analyze();
-        assert.deepEqual(zip.npmComparison.changedCode, []);
-        for (const [details, error] of [[npmDetails, npmError], [zip, zipError]]) {
-            assert(!Object.hasOwn(details, 'bundleEvidence'));
-            assert.match(details.notes.join('\n'), error);
-            assert(details.components.some(component => component['bom-ref'] === 'highsoft-source:Grid'));
-            assert(!details.components.some(component => component.type === 'file'));
-        }
+for (const product of gridProducts) {
+    test(`${product} does not reuse npm evidence for an unmatched ZIP member`, async t => {
+        const { analyze } = await fixture(t, '3.2.1', { product });
+        const changedSource = `code/${product}.src.js`;
+        const { npmDetails, zip } = await analyze({ [changedSource]: 'changed source bytes' });
+        assert.deepEqual(zip.npmComparison.changedCode, [changedSource]);
+        assert.deepEqual(zip.bundles, []);
+        assert(npmDetails.bundleEvidence.attributedBytes > 0);
+        assert(!Object.hasOwn(zip, 'bundleEvidence'));
+        assert(zip.notes.some(note => note.includes('unmatched ' + changedSource)));
+        assert(zip.components.every(component => component.evidence.occurrences
+            .every(occurrence => occurrence.location !== changedSource)));
     });
-}
 
-for (const version of ['3.2.1', '3.2.0']) {
-    test(`writes published Grid Lite ${version} attribution for each verified archive`, async t => {
-        const { root, npm, writeZip } = await fixture(t, version);
-        const output = join(root, 'reports');
-        const zipBytes = await readFile(await writeZip());
-        await mkdir(output);
-        t.mock.method(globalThis, 'fetch', async () => new Response(zipBytes));
-        const record = { artifacts: [] };
-        await analyzeRelease(['grid-lite'], { npm }, root, output, { 'grid-lite': record });
-
-        if (version === '3.2.0') {
-            assert.match(record.error, /Published ZIP SHA-256 mismatch/u);
-            assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm']);
-        } else {
-            assert(!Object.hasOwn(record, 'error'));
-            assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
-        }
-        for (const artifact of record.artifacts) {
-            assert.equal(artifact.coverage, 'partial');
-            assert(artifact.bundleEvidence.attributedBytes > 0);
-            assert.equal(artifact.bundleEvidence.mapSha256, new Map(npm.files).get(mapEntry));
-            const bom = JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'));
-            const component = bom.components.find(candidate => candidate.name === globals);
-            const location = artifact.channel === 'zip' ? 'code/' + entry : entry;
-            assert.deepEqual(component.evidence.occurrences, [{ location }]);
-        }
+    test(`${product} rejects a ZIP whose main entry differs from the npm entry`, async t => {
+        const { analyze } = await fixture(t, '3.2.1', { product });
+        await assert.rejects(analyze({ [`code/${product}.js`]: 'different entry' }), /ZIP entry differs from npm/u);
     });
+
+    test(`${product} leaves bytes for a changed ZIP module unattributed`, async t => {
+        const { analyze } = await fixture(t, '3.2.1', { product });
+        const { npmDetails, zip } = await analyze({ ['code/' + globals]: 'export const changed = true;' });
+        assert.deepEqual(zip.npmComparison.changedCode, ['code/' + globals]);
+        assert.deepEqual(zip.bundleEvidence.modules.map(module => module.path), [utilities]);
+        const globalsBytes = npmDetails.bundleEvidence.modules.find(module => module.path === globals).attributedBytes;
+        assert.equal(zip.bundleEvidence.attributedBytes, npmDetails.bundleEvidence.attributedBytes - globalsBytes);
+        assert.equal(zip.bundleEvidence.unattributedBytes, npmDetails.bundleEvidence.unattributedBytes + globalsBytes);
+        assert(!zip.components.some(component => component.type === 'file' && component.name === globals));
+    });
+
+    for (const [scenario, changeNpm, npmError, zipError] of [
+        ['changed entry', (contents, entryPath) => contents.set(entryPath, contents.get(entryPath) + 'void 0;'),
+            /entry differs from SWC replay/u, /matching npm inputs have no verified replay/u],
+        ['stale mappings', (contents, entryPath, mapPath) => {
+            const map = JSON.parse(contents.get(mapPath));
+            // Preserve the embedded source and change only the generated mapping.
+            map.mappings = map.mappings.slice(0, map.mappings.lastIndexOf(','));
+            contents.set(mapPath, JSON.stringify(map));
+        }, /source map differs from SWC replay/u, /matching npm inputs have no verified replay/u],
+        ['missing map', (contents, entryPath, mapPath) => contents.delete(mapPath),
+            /missing .*\.js\.map/iu, /missing .*\.js\.map/iu]
+    ]) {
+        test(`retains partial ${product} inventories with ${scenario}`, async t => {
+            const { analyze } = await fixture(t, '3.2.1', { product, changeNpm });
+            const { npmDetails, zip } = await analyze();
+            assert.deepEqual(zip.npmComparison.changedCode, []);
+            for (const [details, error] of [[npmDetails, npmError], [zip, zipError]]) {
+                assert(!Object.hasOwn(details, 'bundleEvidence'));
+                assert.match(details.notes.join('\n'), error);
+                assert(details.components.some(component => component['bom-ref'] === 'highsoft-source:Grid'));
+                assert(!details.components.some(component => component.type === 'file'));
+            }
+        });
+    }
+
+    for (const version of ['3.2.1', '3.2.0']) {
+        test(`writes published ${product} ${version} attribution for each verified archive`, async t => {
+            const { root, npm, writeZip } = await fixture(t, version, { product });
+            const output = join(root, 'reports');
+            const zipBytes = await readFile(await writeZip());
+            await mkdir(output);
+            t.mock.method(globalThis, 'fetch', async () => new Response(zipBytes));
+            const record = { artifacts: [] };
+            await analyzeRelease([product], { npm }, root, output, { [product]: record });
+
+            if (version === '3.2.0') {
+                assert.match(record.error, /Published ZIP SHA-256 mismatch/u);
+                assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm']);
+            } else {
+                assert(!Object.hasOwn(record, 'error'));
+                assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
+            }
+            const digests = new Map(npm.files);
+            const entryPath = npm.manifest.main;
+            for (const artifact of record.artifacts) {
+                assert.equal(artifact.coverage, 'partial');
+                assert(artifact.bundleEvidence.attributedBytes > 0);
+                assert.equal(artifact.bundleEvidence.entrySha256, digests.get(entryPath));
+                assert.equal(artifact.bundleEvidence.mapSha256, digests.get(entryPath + '.map'));
+                const bom = JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'));
+                const component = bom.components.find(candidate => candidate.name === globals);
+                const location = artifact.channel === 'zip' ? 'code/' + entryPath : entryPath;
+                assert.deepEqual(component.evidence.occurrences, [{ location }]);
+            }
+        });
+    }
 }
 
 test('recognizes older Dashboards release banners and checks any module tag', async () => {
