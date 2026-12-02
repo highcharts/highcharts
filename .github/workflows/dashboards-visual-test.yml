@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cypress_visual_test:
+  dashboards_visual_test:
     timeout-minutes: 25
     runs-on: ubuntu-latest
     env:

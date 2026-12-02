@@ -133,8 +133,6 @@ export default defineConfig({
             testDir: './tests/dashboards/visual',
             snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}{ext}',
             expect: {
-                // Like Cypress `compareSnapshot(name, 0.1)`, which compared
-                // the square root of the share of differing pixels with 0.1
                 toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.1 }
             },
             use: { ...devices['Desktop Chrome'] },
