@@ -4,12 +4,12 @@ import { Title, Credits, Tooltip } from '@highcharts/react';
 import { MapSeries } from '@highcharts/react/series/Map';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
-
-import 'highcharts/es-modules/masters/modules/data.src.js';
 import { csv } from './data';
 
+import 'highcharts/es-modules/masters/modules/data.src.js';
+
 export default function BasicMapChart() {
-    const [loaded, setLoaded] = useState<{
+    const [chartData, setChartData] = useState<{
         topology: Highcharts.TopoJSON;
         dataTable: Highcharts.DataTable;
     } | null>(null);
@@ -23,7 +23,7 @@ export default function BasicMapChart() {
                 const dataTable = new Highcharts.Data({
                     csv
                 }).getDataTable();
-                setLoaded({ topology, dataTable });
+                setChartData({ topology, dataTable });
             })
             .catch((error) => console.error(error));
         return () => {
@@ -31,14 +31,14 @@ export default function BasicMapChart() {
         };
     }, []);
 
-    if (!loaded) return null;
+    if (!chartData) return null;
 
     return (
         <MapsChart
-            dataTable={loaded.dataTable}
+            dataTable={chartData.dataTable}
             options={{
                 chart: {
-                    map: loaded.topology
+                    map: chartData.topology
                 },
                 mapNavigation: {
                     enabled: true,
