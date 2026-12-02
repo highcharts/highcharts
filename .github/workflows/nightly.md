@@ -178,13 +178,13 @@ products through Nightly.
 For Grid Lite and Grid Pro 3.2.0 and Dashboards 4.2.3, the reader replays the
 minifier on the shipped `.src.js` file for the main entry. The minified entry
 (`grid-lite.js`, `grid-pro.js`, or `dashboards.js`) and its map must both
-match byte for byte. Dashboards also replays `modules/layout.js` independently.
-The math-modifier bundle retains its source inventory.
+match byte for byte. Dashboards independently replays `modules/layout.js`
+and `modules/math-modifier.js` against their own source maps.
 Each artifact's `bundleEvidence` in `index.json` lists packed modules with
 verified spans, their hashes, and the attributed and unattributed byte totals.
-Dashboards records the layout totals under
-`additionalBundleEvidence["modules/layout.js"]`. A module present in both
-entries has one CycloneDX component with both occurrences.
+Dashboards records each additional entry's totals under its npm-relative path
+in `additionalBundleEvidence`. A module used by multiple bundles has one
+CycloneDX component with an occurrence for each verified bundle.
 The ZIP report credits a module when the ZIP's `code/` directory contains
 matching copies of the replay inputs and the packed module.
 

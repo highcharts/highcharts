@@ -23,7 +23,9 @@ const globals = 'es-modules/Grid/Core/Globals.js';
 const utilities = 'es-modules/Core/Utilities.js';
 const layoutEntry = 'modules/layout.js';
 const layoutModule = 'es-modules/Dashboards/Layout/Layout.js';
+const mathEntry = 'modules/math-modifier.js';
 const mathModule = 'es-modules/Data/Modifiers/MathModifier.js';
+const dashboardsModules = [[layoutEntry, layoutModule], [mathEntry, mathModule]];
 const externalLiteral = 'external-layout-fixture'.repeat(12);
 const products = {
     'grid-lite': { title: 'Highcharts Grid', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
@@ -125,6 +127,8 @@ globalThis.externalFixture('external-end');
 globalThis.layoutFixture = globalThis.layoutFixture + 1;
 /******/`,
         'modules/math-modifier': `
+;// ./code/dashboards/${products.dashboards.modulePath}
+globalThis.boardFixture = globalThis.boardFixture + 1;
 ;// ./code/dashboards/${mathModule}
 globalThis.mathFixture = globalThis.mathFixture + 1;
 /******/`
@@ -281,7 +285,7 @@ for (const [product, { group, pinned, unpinned, modulePath }] of Object.entries(
     }
 }
 
-test('writes independent Dashboards layout evidence and merges module occurrences in both reports', async t => {
+test('writes independent Dashboards module evidence and merges occurrences in both reports', async t => {
     const { root, npm, writeZip } = await dashboardsModulesFixture(t);
     const output = join(root, 'reports');
     const zipBytes = await readFile(await writeZip());
@@ -299,17 +303,9 @@ test('writes independent Dashboards layout evidence and merges module occurrence
         const { bundleEvidence, additionalBundleEvidence } = artifact;
         assert.equal(artifact.coverage, 'partial');
         assert.equal(bundleEvidence.entrySha256, digests.get('dashboards.js'));
-        assert.deepEqual(Object.keys(additionalBundleEvidence), [layoutEntry]);
-        const layout = additionalBundleEvidence[layoutEntry];
-        assert.equal(layout.entrySha256, digests.get(layoutEntry));
-        assert.equal(layout.mapSha256, digests.get(layoutEntry + '.map'));
-        assert.equal(layout.sourceSha256, digests.get('modules/layout.src.js'));
-        assert(layout.attributedBytes > 0);
         assert(npm.entryText.get(layoutEntry).includes(externalLiteral));
-        assert(layout.unattributedBytes >= Buffer.byteLength(externalLiteral));
-        assert.equal(layout.attributedBytes + layout.unattributedBytes, layout.bundleBytes);
-        assert.deepEqual(layout.modules.map(module => [module.path, module.packedSha256]),
-            [sharedModule, layoutModule].map(path => [path, digests.get(path)]));
+        assert(additionalBundleEvidence[layoutEntry].unattributedBytes >= Buffer.byteLength(externalLiteral));
+        assert.deepEqual(Object.keys(additionalBundleEvidence), dashboardsModules.map(([moduleEntry]) => moduleEntry));
 
         const bom = JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'));
         const refs = bom.components.map(component => component['bom-ref']);
@@ -320,51 +316,71 @@ test('writes independent Dashboards layout evidence and merges module occurrence
         assert.deepEqual(new Set(dependsOn), new Set(refs));
         const shared = bom.components.find(component => component.name === sharedModule);
         assert.deepEqual(shared.evidence.occurrences,
-            ['dashboards.js', layoutEntry].map(path => ({ location: prefix + path })));
-        const layoutOnly = bom.components.find(component => component.name === layoutModule);
-        assert.deepEqual(layoutOnly.evidence.occurrences, [{ location: prefix + layoutEntry }]);
-        assert(!bom.components.some(component => component.type === 'file' && component.name === mathModule));
-        const math = artifact.bundles.find(bundle => bundle.path === prefix + 'modules/math-modifier.src.js');
-        assert.equal(math.minifiedSourceMap, prefix + 'modules/math-modifier.js.map');
-        assert.deepEqual(math.modules, [prefix + mathModule]);
+            ['dashboards.js', layoutEntry, mathEntry].map(path => ({ location: prefix + path })));
+        for (const [moduleEntry, modulePath] of dashboardsModules) {
+            const evidence = additionalBundleEvidence[moduleEntry];
+            const moduleSource = moduleEntry.replace(/\.js$/u, '.src.js');
+            assert.equal(evidence.entrySha256, digests.get(moduleEntry));
+            assert.equal(evidence.mapSha256, digests.get(moduleEntry + '.map'));
+            assert.equal(evidence.sourceSha256, digests.get(moduleSource));
+            assert(evidence.attributedBytes > 0);
+            assert.equal(evidence.attributedBytes + evidence.unattributedBytes, evidence.bundleBytes);
+            const moduleDigests = [sharedModule, modulePath].sort().map(path => [path, digests.get(path)]);
+            assert.deepEqual(evidence.modules.map(module => [module.path, module.packedSha256]), moduleDigests);
+            const component = bom.components.find(candidate => candidate.name === modulePath);
+            assert.deepEqual(component.evidence.occurrences, [{ location: prefix + moduleEntry }]);
+            const bundle = artifact.bundles.find(candidate => candidate.path === prefix + moduleSource);
+            assert.equal(bundle.minifiedSourceMap, prefix + moduleEntry + '.map');
+            assert.deepEqual(bundle.modules, [prefix + sharedModule, prefix + modulePath]);
+        }
     }
 });
 
-for (const [scenario, changeNpm, error] of [
-    ['changed layout entry', files => files.set(layoutEntry, files.get(layoutEntry) + 'void 0;'),
-        /modules\/layout\.js.*entry differs from SWC replay/u],
-    ['stale layout mapping', files => files.set(layoutEntry + '.map', staleMappings(files.get(layoutEntry + '.map'))),
-        /modules\/layout\.js.*source map differs from SWC replay/u]
-]) {
-    test(`preserves main Dashboards attribution with a ${scenario}`, async t => {
-        const { analyze, npm } = await dashboardsModulesFixture(t, changeNpm);
-        const { npmDetails, zip } = await analyze();
-        assert.deepEqual(zip.npmComparison.changedCode, []);
-        assert.match(npmDetails.notes.join('\n'), error);
-        assert.match(zip.notes.join('\n'), /code\/modules\/layout\.js.*matching npm inputs have no verified replay/u);
-        for (const [prefix, details] of [['', npmDetails], ['code/', zip]]) {
-            assert.equal(details.bundleEvidence.entrySha256, new Map(npm.files).get('dashboards.js'));
-            assert(details.bundleEvidence.attributedBytes > 0);
-            assert(!details.additionalBundleEvidence?.[layoutEntry]);
-            for (const component of details.components.filter(item => item.type === 'file')) {
-                assert.deepEqual(component.evidence.occurrences, [{ location: prefix + 'dashboards.js' }]);
+for (const [moduleEntry, modulePath] of dashboardsModules) {
+    const retainedEntry = moduleEntry === layoutEntry ? mathEntry : layoutEntry;
+    const mapPath = moduleEntry + '.map';
+    for (const [scenario, changeNpm, error] of [
+        ['changed entry', files => files.set(moduleEntry, files.get(moduleEntry) + 'void 0;'),
+            /entry differs from SWC replay/u],
+        ['stale mapping', files => files.set(mapPath, staleMappings(files.get(mapPath))),
+            /source map differs from SWC replay/u]
+    ]) {
+        test(`preserves other Dashboards attribution with a ${scenario} for ${moduleEntry}`, async t => {
+            const { analyze, npm } = await dashboardsModulesFixture(t, changeNpm);
+            const { npmDetails, zip } = await analyze();
+            assert.deepEqual(zip.npmComparison.changedCode, []);
+            assert(npmDetails.notes.some(note => note.includes(moduleEntry) && error.test(note)));
+            assert(zip.notes.some(note => note.includes('code/' + moduleEntry) &&
+                note.includes('matching npm inputs have no verified replay')));
+            const digests = new Map(npm.files);
+            for (const [prefix, details] of [['', npmDetails], ['code/', zip]]) {
+                assert.equal(details.bundleEvidence.entrySha256, digests.get('dashboards.js'));
+                assert(details.bundleEvidence.attributedBytes > 0);
+                assert(!details.additionalBundleEvidence?.[moduleEntry]);
+                assert.equal(details.additionalBundleEvidence[retainedEntry].entrySha256, digests.get(retainedEntry));
+                const fileComponents = details.components.filter(component => component.type === 'file');
+                assert(!fileComponents.some(component => component.name === modulePath));
+                const shared = fileComponents.find(component => component.name === products.dashboards.modulePath);
+                assert.deepEqual(shared.evidence.occurrences,
+                    ['dashboards.js', retainedEntry].map(path => ({ location: prefix + path })));
             }
-        }
-    });
-}
+        });
+    }
 
-for (const path of [layoutEntry, layoutEntry + '.map']) {
-    test(`limits changes to ZIP ${path} to that bundle and channel`, async t => {
-        const { analyze } = await dashboardsModulesFixture(t);
-        const zipPath = 'code/' + path;
-        const { npmDetails, zip } = await analyze({ [zipPath]: 'different bytes' });
-        assert.deepEqual(zip.npmComparison.changedCode, [zipPath]);
-        assert.deepEqual(zip.bundleEvidence, npmDetails.bundleEvidence);
-        assert(npmDetails.additionalBundleEvidence[layoutEntry].attributedBytes > 0);
-        assert(!zip.additionalBundleEvidence?.[layoutEntry]);
-        assert(zip.notes.some(note => note.includes('unmatched ' + zipPath)));
-        assert(!zip.components.some(component => component.type === 'file' && component.name === layoutModule));
-    });
+    for (const path of [moduleEntry, mapPath]) {
+        test(`keeps other attribution when ZIP ${path} differs`, async t => {
+            const { analyze } = await dashboardsModulesFixture(t);
+            const zipPath = 'code/' + path;
+            const { npmDetails, zip } = await analyze({ [zipPath]: 'different bytes' });
+            assert.deepEqual(zip.npmComparison.changedCode, [zipPath]);
+            assert.deepEqual(zip.bundleEvidence, npmDetails.bundleEvidence);
+            assert(npmDetails.additionalBundleEvidence[moduleEntry].attributedBytes > 0);
+            assert(!zip.additionalBundleEvidence?.[moduleEntry]);
+            assert.deepEqual(zip.additionalBundleEvidence[retainedEntry], npmDetails.additionalBundleEvidence[retainedEntry]);
+            assert(zip.notes.some(note => note.includes('unmatched ' + zipPath)));
+            assert(!zip.components.some(component => component.type === 'file' && component.name === modulePath));
+        });
+    }
 }
 
 test('recognizes older Dashboards release banners and checks any module tag', async () => {

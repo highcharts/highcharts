@@ -20,7 +20,6 @@ const products = {
         module: 'dashboards/dashboards',
         legacyModuleTagOptional: true,
         entries: ['dashboards', 'modules/layout', 'modules/math-modifier'],
-        additionalReplayEntries: ['modules/layout'],
         sourceRoot: './code/dashboards/',
         digests: { '4.2.3': 'b6478a2f5ce7df63ae9b912c40b518484095e51786374fff12457c1261dc43c8' }
     },
@@ -54,10 +53,10 @@ function bundleSourcePaths(entry) {
     return [entry + '.src.js', entry + '.js.map'];
 }
 
-function replayBundles({ entries: [main], additionalReplayEntries = [] }) {
-    return [main, ...additionalReplayEntries].map(stem => {
+function replayBundles({ entries }) {
+    return entries.map((stem, index) => {
         const entry = stem + '.js';
-        return { entry, inputs: [entry, ...bundleSourcePaths(stem)], isMain: stem === main };
+        return { entry, inputs: [entry, ...bundleSourcePaths(stem)], isMain: index === 0 };
     });
 }
 
