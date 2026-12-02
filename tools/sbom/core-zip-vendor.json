@@ -26,13 +26,32 @@
         "name": "FileSaver.js",
         "sourcePath": "../src/libs/FileSaver.js",
         "sourceSha256": "90f84f49f622b9be90d1fa2935b265d365a87c22b6212bc7307fdaa000d89fb9",
-        "license": "MIT"
+        "licenses": [{ "id": "MIT" }]
       },
       "omggif": {
         "name": "omggif",
         "sourcePath": "../src/libs/omggif.js",
         "sourceSha256": "e55d025344185da2720a8ef3c70fc84a76a2fbce14720880bdeb8d77573d38eb",
-        "license": "MIT"
+        "licenses": [{ "id": "MIT" }]
+      },
+      "webpDecoder": {
+        "name": "WebPDecoder.js",
+        "sourcePath": "../src/libs/WebPDecoder.js",
+        "sourceSha256": "f817a37c898425e8df7f85f9797479acef32b5e649d0b86873992eb09dbe6e23",
+        "product": "core",
+        "licenses": [
+          { "id": "BSD-3-Clause", "url": "https://www.webmproject.org/license/software/" },
+          {
+            "id": "MIT",
+            "url": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/WebPDecoder.js#L5254-L5265"
+          }
+        ],
+        "licenseReferences": [
+          {
+            "url": "https://www.webmproject.org/license/additional/",
+            "comment": "WebM Additional IP Rights Grant (Patents) for the decoder."
+          }
+        ]
       }
     },
     "files": {

@@ -149,19 +149,23 @@ export function verifyMappedSource(mapBytes, evidence) {
     return verifySource(readSupplierMap(mapBytes, evidence), evidence);
 }
 
-function recordCopiedJsPdfSource(result, { name, license, sourcePath, sourceSha256, builds }) {
+function recordCopiedJsPdfSource(result, { name, licenses, licenseReferences = [], sourcePath, sourceSha256, builds }) {
     const { package: packageId, revision } = vendor.copiedJsPdf;
     const ref = 'highcharts:copied-source:jspdf:' + name;
     result.components.push({
         type: 'library',
         'bom-ref': ref,
         name,
-        licenses: [{ license: { id: license } }],
-        externalReferences: [{
-            type: 'vcs',
-            url: `https://github.com/parallax/jsPDF/blob/${revision}/${sourcePath.slice('../'.length)}`,
-            hashes: [{ alg: 'SHA-256', content: sourceSha256 }]
-        }],
+        licenses: licenses.map(license => ({ license })),
+        externalReferences: [
+            {
+                type: 'vcs',
+                url: `https://github.com/parallax/jsPDF/blob/${revision}/${sourcePath.slice('../'.length)}`,
+                hashes: [{ alg: 'SHA-256', content: sourceSha256 }]
+            },
+            ...licenses.flatMap(({ url }) => url ? [{ type: 'license', url }] : []),
+            ...licenseReferences.map(reference => ({ type: 'license', ...reference }))
+        ],
         properties: [
             { name: 'highcharts:copied-source:revision', value: revision },
             ...builds.flatMap(({ location, mapSha256, spans }) => [
@@ -176,9 +180,11 @@ function recordCopiedJsPdfSource(result, { name, license, sourcePath, sourceSha2
     result.dependencies.push({ ref, dependsOn: [] });
 }
 
-async function addCopiedJsPdfSources(result, digests) {
+async function addCopiedJsPdfSources(result, digests, productId) {
     const { files, sources } = vendor.copiedJsPdf;
-    const copiedSources = Object.values(sources).map(source => ({ ...source, builds: [] }));
+    const copiedSources = Object.values(sources)
+        .filter(({ product }) => !product || product === productId)
+        .map(source => ({ ...source, builds: [] }));
     for (const [location, evidence] of Object.entries(files)) {
         if (digests.get(location) !== vendor.files[location].sha256) {
             continue;
@@ -260,7 +266,7 @@ export async function readZip(filePath, productId = 'core', { bundle } = {}) {
         ...inventoryVendors(digests)
     };
     if (version === vendor.copiedJsPdf.releaseVersion) {
-        await addCopiedJsPdfSources(result, digests);
+        await addCopiedJsPdfSources(result, digests, productId);
     }
     if (bundle) {
         let evidence;

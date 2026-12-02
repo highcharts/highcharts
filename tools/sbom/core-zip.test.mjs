@@ -22,6 +22,8 @@ const fileSaverName = 'FileSaver.js';
 const fileSaverRef = 'highcharts:copied-source:jspdf:FileSaver.js';
 const omggifName = 'omggif';
 const omggifRef = 'highcharts:copied-source:jspdf:omggif';
+const webpDecoderName = 'WebPDecoder.js';
+const webpDecoderRef = 'highcharts:copied-source:jspdf:WebPDecoder.js';
 const releaseVersion = '13.1.1';
 const products = ['core', 'stock', 'maps', 'gantt'];
 const jsPdfLocations = ['code/lib/jspdf.js', 'code/lib/jspdf.src.js'];
@@ -29,6 +31,14 @@ const jsPdfLocations = ['code/lib/jspdf.js', 'code/lib/jspdf.src.js'];
 function assertNoComponent(result, ref) {
     assert(!result.components.some(component => component['bom-ref'] === ref));
     assert(!result.dependencies.some(node => node.ref === ref || node.dependsOn.includes(ref)));
+}
+
+function withoutComponent({ components, dependencies }, omittedRef) {
+    return {
+        components: components.filter(component => component['bom-ref'] !== omittedRef),
+        dependencies: dependencies.filter(node => node.ref !== omittedRef).map(({ ref, dependsOn }) =>
+            ({ ref, dependsOn: dependsOn.filter(dependency => dependency !== omittedRef) }))
+    };
 }
 
 test('records embedded PDF occurrences only for members with matching bytes', async t => {
@@ -69,18 +79,31 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     assert.equal(verified.sha256, createHash('sha256').update(archive).digest('hex'));
     assert.equal(verified.entrySha256, createHash('sha256').update(await readFile(entry)).digest('hex'));
     assert.equal(verified.version, releaseVersion);
-    assert.equal(verified.components.length, 13);
+    assert.equal(verified.components.length, 14);
     const { revision, files: variants, sources } = vendor.copiedJsPdf;
     const jsPdf = verified.dependencies.find(node => node.ref === 'pkg:npm/jspdf@4.2.1');
     for (const [ref, expectedName, sourceEvidence] of [
-        [fileSaverRef, fileSaverName, sources.fileSaver], [omggifRef, omggifName, sources.omggif]
+        [fileSaverRef, fileSaverName, sources.fileSaver], [omggifRef, omggifName, sources.omggif],
+        [webpDecoderRef, webpDecoderName, sources.webpDecoder]
     ]) {
         const component = verified.components.find(candidate => candidate['bom-ref'] === ref);
         assert.equal(component.name, expectedName);
         assert.equal(component.type, 'library');
         assert(!Object.hasOwn(component, 'version'));
         assert(!Object.hasOwn(component, 'purl'));
-        assert.deepEqual(component.licenses, [{ license: { id: 'MIT' } }]);
+        if (ref === webpDecoderRef) {
+            assert.deepEqual(component.licenses, [
+                { license: { id: 'BSD-3-Clause', url: 'https://www.webmproject.org/license/software/' } },
+                { license: { id: 'MIT', url: `https://github.com/parallax/jsPDF/blob/${revision}/src/libs/WebPDecoder.js#L5254-L5265` } }
+            ]);
+            assert.deepEqual(component.externalReferences.filter(({ type }) => type === 'license').map(({ url }) => url), [
+                'https://www.webmproject.org/license/software/',
+                `https://github.com/parallax/jsPDF/blob/${revision}/src/libs/WebPDecoder.js#L5254-L5265`,
+                'https://www.webmproject.org/license/additional/'
+            ]);
+        } else {
+            assert.deepEqual(component.licenses, [{ license: { id: 'MIT' } }]);
+        }
         const source = component.externalReferences.find(reference => reference.type === 'vcs');
         assert(source.url.endsWith(`/${revision}/${sourceEvidence.sourcePath.slice(3)}`));
         assert.deepEqual(source.hashes, [{ alg: 'SHA-256', content: sourceEvidence.sourceSha256 }]);
@@ -91,6 +114,10 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             assert.equal(properties.get(`highcharts:copied-source:map-sha256:${location}`), mapSha256);
             assert(Number(properties.get(`highcharts:copied-source:mapped-spans:${location}`)) > 0);
         }
+        if (ref === webpDecoderRef) {
+            assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.src.js'), '113137');
+            assert.equal(properties.get('highcharts:copied-source:mapped-spans:code/lib/jspdf.js'), '55790');
+        }
         assert.equal(jsPdf.dependsOn.filter(dependency => dependency === ref).length, 1);
     }
     assert.equal(verified.components.find(c => c.name === 'fflate').version, '0.8.1');
@@ -99,6 +126,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const leaves = verified.dependencies.filter(({ dependsOn }) => dependsOn.length === 0);
     assert.deepEqual(leaves.map(({ ref }) => ref).sort(), [
         fileSaverRef,
+        webpDecoderRef,
         omggifRef,
         'pkg:npm/cssesc@3.0.0',
         'pkg:npm/fflate@0.8.1',
@@ -115,6 +143,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     await Promise.all([mkdir(output), mkdir(downloads)]);
     const archives = new Map();
     const files = [];
+    const existingEvidence = withoutComponent(verified, webpDecoderRef);
     for (const product of products) {
         const definition = productDefinitions[product];
         const result = product === 'core' ? verified : await inventory(releaseVersion, product);
@@ -122,14 +151,16 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         const bytes = product === 'core' ? archive : await readFile(join(root, 'core.zip'));
         archives.set(`/zips/${zipName}-${releaseVersion}.zip`, bytes);
         files.push([definition.entry, result.entrySha256]);
-        assert.deepEqual(result.components, verified.components);
-        assert.deepEqual(result.dependencies, verified.dependencies);
+        const expected = product === 'core' ? verified : existingEvidence;
+        assert.deepEqual(result.components, expected.components);
+        assert.deepEqual(result.dependencies, expected.dependencies);
 
         for (const version of ['13.1.0', `${releaseVersion}-modified`]) {
             const otherVersion = await inventory(version, product);
             assert.equal(otherVersion.version, version);
             assertNoComponent(otherVersion, fileSaverRef);
             assertNoComponent(otherVersion, omggifRef);
+            assertNoComponent(otherVersion, webpDecoderRef);
             assert.deepEqual(locations(otherVersion, 'fflate'), locations(verified, 'fflate'));
         }
     }
@@ -146,14 +177,21 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const npmBom = JSON.parse(await readFile(join(output, npmArtifact.sbom), 'utf8'));
     assertNoComponent(npmBom, fileSaverRef);
     assertNoComponent(npmBom, omggifRef);
-    for (const record of Object.values(records)) {
+    assertNoComponent(npmBom, webpDecoderRef);
+    for (const [product, record] of Object.entries(records)) {
         assert(!Object.hasOwn(record, 'error'));
         assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm', 'zip']);
         assert.equal(record.artifacts[0], npmArtifact);
         const zipBom = JSON.parse(await readFile(join(output, record.artifacts[1].sbom), 'utf8'));
         assert.deepEqual(locations(zipBom, fileSaverName), jsPdfLocations);
         assert.deepEqual(locations(zipBom, omggifName), jsPdfLocations);
-        assert.deepEqual(zipBom.dependencies, verified.dependencies);
+        if (product === 'core') {
+            assert.deepEqual(locations(zipBom, webpDecoderName), jsPdfLocations);
+            assert.deepEqual(zipBom.dependencies, verified.dependencies);
+        } else {
+            assertNoComponent(zipBom, webpDecoderRef);
+            assert.deepEqual(zipBom.dependencies, existingEvidence.dependencies);
+        }
     }
 
     const jsPdfMembers = ['jspdf.js', 'jspdf.src.js'];
@@ -165,6 +203,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             const partial = await inventory(releaseVersion, product);
             assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
+            if (product === 'core') {
+                assert.deepEqual(locations(partial, webpDecoderName), ['code/lib/' + retained]);
+            }
             assert.deepEqual(locations(partial, 'fflate'), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, 'tslib'), locations(verified, 'tslib'));
             assert(partial.notes.some(note => note.includes(`code/lib/${changed} SHA-256 differs`) &&
@@ -189,6 +230,12 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 const partial = await inventory(releaseVersion, product);
                 assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
                 assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
+                if (product === 'core') {
+                    assert.deepEqual(locations(partial, webpDecoderName), ['code/lib/' + retained]);
+                    assert(partial.notes.some(note =>
+                        note.includes(`${webpDecoderName} attribution unavailable for ${location}`) &&
+                        note.includes('Supplier map SHA-256 differs')));
+                }
                 assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
                 assert.deepEqual(locations(partial, 'fflate'), locations(verified, 'fflate'));
@@ -201,23 +248,26 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         }
     }
 
-    const otherComponents = verified.components.filter(component => component['bom-ref'] !== omggifRef);
-    const otherDependencies = verified.dependencies.filter(node => node.ref !== omggifRef).map(({ ref, dependsOn }) =>
-        ({ ref, dependsOn: dependsOn.filter(dependency => dependency !== omggifRef) }));
-    const omggifSha256 = sources.omggif.sourceSha256;
-    sources.omggif.sourceSha256 = '0'.repeat(64);
-    try {
-        for (const product of products) {
-            const partial = await inventory(releaseVersion, product);
-            assert.deepEqual(partial.components, otherComponents);
-            assert.deepEqual(partial.dependencies, otherDependencies);
-            for (const location of jsPdfLocations) {
-                assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
-                    note.includes('Supplier map source does not match')));
+    for (const [source, omittedRef, scopedProducts] of [
+        [sources.omggif, omggifRef, products], [sources.webpDecoder, webpDecoderRef, ['core']]
+    ]) {
+        const { sourceSha256 } = source;
+        source.sourceSha256 = '0'.repeat(64);
+        try {
+            for (const product of scopedProducts) {
+                const partial = await inventory(releaseVersion, product);
+                const expected = withoutComponent(product === 'core' ? verified : existingEvidence, omittedRef);
+                assert.deepEqual(partial.components, expected.components);
+                assert.deepEqual(partial.dependencies, expected.dependencies);
+                for (const location of jsPdfLocations) {
+                    assert(partial.notes.some(note =>
+                        note.includes(`${source.name} attribution unavailable for ${location}`) &&
+                        note.includes('Supplier map source does not match')));
+                }
             }
+        } finally {
+            source.sourceSha256 = sourceSha256;
         }
-    } finally {
-        sources.omggif.sourceSha256 = omggifSha256;
     }
 });
 
