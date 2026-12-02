@@ -12,14 +12,6 @@
  *
  * */
 
-/**
- * @internal
- * @todo
- * - Check update, remove etc.
- * - Custom icons like persons, carts etc. Either as images, font icons or
- *   Highcharts symbols.
- */
-
 'use strict';
 
 /* *
@@ -122,7 +114,7 @@ class DotPlotSeries extends ColumnSeries {
     /**
      * The number of dot rows that the stacked series below a point fill
      * in the same column. The dots of a point continue above those rows
-     * instead of above the point's own bar, so that the column holds one
+     * instead of starting at the threshold, so that the column holds one
      * grid of dots rather than one grid per series.
      *
      * The rows are counted from the stacks of the axis, which hold the
@@ -172,6 +164,10 @@ class DotPlotSeries extends ColumnSeries {
             renderer = series.chart.renderer,
             seriesMarkerOptions = options.marker,
             itemPadding = options.itemPadding || 0,
+            // From this many points in the chart the attributes are set
+            // instead of animated, as in the column series
+            updateVerb = series.chart.pointCount <
+                (options.animationLimit || 250) ? 'animate' : 'attr',
             columnWidth = this.points[0]?.shapeArgs?.width || 0,
             threshold = series.translatedThreshold,
             // The pixel height of one value on the axis. A dot stands for
@@ -246,7 +242,7 @@ class DotPlotSeries extends ColumnSeries {
 
             if (typeof point.y === 'number') {
 
-                const verb = point.graphic ? 'animate' : 'attr';
+                const verb = point.graphic ? updateVerb : 'attr';
 
                 if (!point.graphic) {
                     point.graphic = renderer.g('point').add(series.group);
@@ -272,7 +268,7 @@ class DotPlotSeries extends ColumnSeries {
 
                     let graphic = graphics[val];
                     if (graphic) {
-                        graphic.animate(attr);
+                        graphic[updateVerb](attr);
                     } else {
                         graphic = renderer
                             .symbol(symbol)

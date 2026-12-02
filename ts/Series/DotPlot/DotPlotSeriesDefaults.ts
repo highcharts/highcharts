@@ -28,17 +28,153 @@ import type DotPlotSeriesOptions from './DotPlotSeriesOptions';
  *
  * */
 
+/**
+ * Dot plot series display each value as a column of dots, where one dot
+ * stands for one unit. The dots are laid out along the X and Y axes, which
+ * keeps the individual units countable.
+ *
+ * For items laid out sequentially in a rectangular or circular pattern,
+ * without axes, see the
+ * [item series](https://api.highcharts.com/highcharts/plotOptions.item).
+ *
+ * @sample {highcharts} highcharts/demo/dotplot/
+ *         Dot plot
+ * @sample {highcharts} highcharts/css/dotplot/
+ *         Dot plot in styled mode
+ *
+ * @extends      plotOptions.column
+ * @since        next
+ * @product      highcharts
+ * @excluding    borderRadius, nullInteraction, shadow
+ * @requires     modules/dotplot
+ * @optionparent plotOptions.dotplot
+ */
 const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
+
+    /**
+     * The padding between the dots, given in relative size where the size of
+     * the dot is 1.
+     *
+     * @sample {highcharts} highcharts/demo/dotplot/
+     *         A tenth of the dot size as padding on each side
+     */
     itemPadding: 0.1,
+
+    /**
+     * The marker options for the dots.
+     */
     marker: {
-        symbol: 'circle',
-        states: {
-            hover: {},
-            select: {}
-        }
+
+        /**
+         * The symbol of the dots. The `rect` symbol fills the full width of
+         * its slot, while the other symbols are drawn as squares centered in
+         * it. The legend symbol follows this option, unless
+         * [legendSymbol](https://api.highcharts.com/highcharts/plotOptions.series.legendSymbol)
+         * is set.
+         *
+         * @sample {highcharts} highcharts/plotoptions/series-marker-symbol/
+         *         Predefined, graphic and custom symbols
+         *
+         * @type {Highcharts.SymbolKeyValue|"rect"|string}
+         */
+        symbol: 'circle'
     },
+
+    /**
+     * The maximum number of dots in one row of a column. The dots fill
+     * the column row by row, so this is also the number of slots they are
+     * lined up in across the column.
+     *
+     * A row is as tall as the number of units it holds, so the series
+     * uses fewer dots per row when the given number would make the dots
+     * narrower than they are tall. By default the number follows from
+     * the column width and the axis scale, giving the largest dots that
+     * fit.
+     *
+     * A column is drawn as whole rows, so with more than one dot per row
+     * the top row can reach above the value of the point, by less than
+     * the height of one dot.
+     *
+     * @sample {highcharts} highcharts/plotoptions/dotplot-slotsperbar/
+     *         Three dots per row
+     *
+     * @type  {undefined|number}
+     * @since next
+     */
     slotsPerBar: void 0
 };
+
+/**
+ * A `dotplot` series. If the [type](#series.dotplot.type) option is not
+ * specified, it is inherited from [chart.type](#chart.type).
+ *
+ * @extends   series,plotOptions.dotplot
+ * @excluding boostBlending, boostThreshold
+ * @product   highcharts
+ * @requires  modules/dotplot
+ * @apioption series.dotplot
+ */
+
+/**
+ * An array of data points for the series. For the `dotplot` series type,
+ * points can be given in the following ways:
+ *
+ * 1. An array of numerical values. In this case, the numerical values will be
+ *    interpreted as `y` options. The `x` values will be automatically
+ *    calculated, either starting at 0 and incremented by 1, or from
+ *    `pointStart` and `pointInterval` given in the series options. If the axis
+ *    has categories, these will be used. Example:
+ *    ```js
+ *    data: [0, 5, 3, 5]
+ *    ```
+ *
+ * 2. An array of arrays with 2 values. In this case, the values correspond to
+ *    `x,y`. If the first value is a string, it is applied as the name of the
+ *    point, and the `x` value is inferred.
+ *    ```js
+ *    data: [
+ *        [0, 6],
+ *        [1, 2],
+ *        [2, 6]
+ *    ]
+ *    ```
+ *
+ * 3. An array of objects with named values. The following snippet shows only a
+ *    few settings, see the complete options set below. If the total number of
+ *    data points exceeds the series'
+ *    [turboThreshold](#series.dotplot.turboThreshold), this option is not
+ *    available.
+ *    ```js
+ *    data: [{
+ *        x: 1,
+ *        y: 9,
+ *        name: "Point2",
+ *        color: "#00FF00"
+ *    }, {
+ *        x: 1,
+ *        y: 6,
+ *        name: "Point1",
+ *        color: "#FF00FF"
+ *    }]
+ *    ```
+ *
+ * @sample {highcharts} highcharts/chart/reflow-true/
+ *         Numerical values
+ * @sample {highcharts} highcharts/series/data-array-of-arrays/
+ *         Arrays of numeric x and y
+ * @sample {highcharts} highcharts/series/data-array-of-name-value/
+ *         Arrays of point.name and y
+ * @sample {highcharts} highcharts/series/data-array-of-objects/
+ *         Config objects
+ *
+ * @basic
+ * @type      {Array<number|Array<(number|string),(number|null)>|null|*>}
+ * @extends   series.column.data
+ * @product   highcharts
+ * @apioption series.dotplot.data
+ */
+
+''; // Keeps the doclets above separate
 
 /* *
  *

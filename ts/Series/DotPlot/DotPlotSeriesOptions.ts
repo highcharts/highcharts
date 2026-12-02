@@ -17,6 +17,11 @@
  * */
 
 import type ColumnSeriesOptions from '../Column/ColumnSeriesOptions';
+import type DotPlotPointOptions from './DotPlotPointOptions';
+import type {
+    PointMarkerOptions,
+    PointShortOptions
+} from '../../Core/Series/PointOptions';
 import type { SeriesStatesOptions } from '../../Core/Series/SeriesOptions';
 
 /* *
@@ -25,11 +30,90 @@ import type { SeriesStatesOptions } from '../../Core/Series/SeriesOptions';
  *
  * */
 
+/**
+ * Dot plot series display each value as a column of dots, where one dot
+ * stands for one unit. The dots are laid out along the X and Y axes, which
+ * keeps the individual units countable.
+ *
+ * For items laid out sequentially in a rectangular or circular pattern,
+ * without axes, see the
+ * [item series](https://api.highcharts.com/highcharts/plotOptions.item).
+ *
+ * A `dotplot` series. If the [type](#series.dotplot.type) option is not
+ * specified, it is inherited from [chart.type](#chart.type).
+ *
+ * @sample {highcharts} highcharts/demo/dotplot/
+ *         Dot plot
+ *
+ * @sample {highcharts} highcharts/css/dotplot/
+ *         Dot plot in styled mode
+ *
+ * @extends plotOptions.column
+ *
+ * @extends series,plotOptions.dotplot
+ *
+ * @since next
+ *
+ * @product highcharts
+ *
+ * @excluding borderRadius, nullInteraction, shadow
+ *
+ * @excluding boostBlending, boostThreshold
+ *
+ * @requires modules/dotplot
+ */
 export interface DotPlotSeriesOptions extends ColumnSeriesOptions {
-    /** @default 0.1 */
+
+    /**
+     * An array of data points for the series, where every point is drawn
+     * as a column of dots.
+     *
+     * @extends series.column.data
+     *
+     * @product highcharts
+     */
+    data?: Array<(DotPlotPointOptions|PointShortOptions)>;
+
+    /**
+     * The padding between the dots, given in relative size where the size of
+     * the dot is 1.
+     *
+     * @sample {highcharts} highcharts/demo/dotplot/
+     *         A tenth of the dot size as padding on each side
+     *
+     * @default 0.1
+     */
     itemPadding?: number;
-    /** @default undefined */
+
+    /**
+     * The marker options for the dots.
+     */
+    marker?: PointMarkerOptions;
+
+    /**
+     * The maximum number of dots in one row of a column. The dots fill
+     * the column row by row, so this is also the number of slots they are
+     * lined up in across the column.
+     *
+     * A row is as tall as the number of units it holds, so the series
+     * uses fewer dots per row when the given number would make the dots
+     * narrower than they are tall. By default the number follows from
+     * the column width and the axis scale, giving the largest dots that
+     * fit.
+     *
+     * A column is drawn as whole rows, so with more than one dot per row
+     * the top row can reach above the value of the point, by less than
+     * the height of one dot.
+     *
+     * @sample {highcharts} highcharts/plotoptions/dotplot-slotsperbar/
+     *         Three dots per row
+     *
+     * @default undefined
+     *
+     * @since next
+     */
     slotsPerBar?: number;
+
     states?: SeriesStatesOptions<DotPlotSeriesOptions>;
 }
 
