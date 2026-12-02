@@ -181,12 +181,6 @@ class ColumnFiltering {
      */
     private valueList?: ValueListFilter;
 
-    /**
-     * The controls of the rendered value list, in the order the arrow keys
-     * navigate them.
-     */
-    private valueListControls?: HTMLElement[];
-
 
     /* *
     *
@@ -324,14 +318,10 @@ class ColumnFiltering {
         }
         if (this.getActiveCondition() === 'oneOf') {
             this.valueList ??= new ValueListFilter(this);
-            this.valueListControls = this.valueList.render(inputWrapper);
+            this.valueList.render(inputWrapper);
             delete this.filterInput;
-        } else {
-            delete this.valueListControls;
-
-            if (columnType !== 'boolean') {
-                this.renderFilteringInput(inputWrapper, columnType);
-            }
+        } else if (columnType !== 'boolean') {
+            this.renderFilteringInput(inputWrapper, columnType);
         }
 
         this.renderClearButton(inputWrapper);
@@ -749,7 +739,8 @@ class ColumnFiltering {
     /**
      * Focuses the first filter control in tab order for inline filtering.
      */
-    public focusFirstControl(): void {
+    public async focusFirstControl(): Promise<void> {
+        await this.valueList?.loading;
         this.getFocusableControls()[0]?.focus();
     }
 
@@ -769,8 +760,8 @@ class ColumnFiltering {
             if (!input.disabled) {
                 controls.push(input);
             }
-        } else if (this.valueListControls) {
-            controls.push(...this.valueListControls);
+        } else if (this.valueList && this.getActiveCondition() === 'oneOf') {
+            controls.push(...this.valueList.getControls());
         }
 
         if (this.clearButton && !this.clearButton.disabled) {

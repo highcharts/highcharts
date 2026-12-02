@@ -86,7 +86,7 @@ class ValueListPopup extends Popup {
 
     public override show(anchorElement?: HTMLElement): void {
         super.show(anchorElement);
-        this.valueList.focusList();
+        void this.valueList.focusList();
     }
 
     protected override renderContent(contentElement: HTMLElement): void {

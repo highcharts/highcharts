@@ -30,7 +30,6 @@ import type {
 
 import Globals from '../../../Globals.js';
 import ValueListPopup from './ValueListPopup.js';
-import { hasDataTableProvider } from '../../../Data/DataProvider.js';
 import {
     focusNextControl,
     formatText,
@@ -81,6 +80,11 @@ class ValueListFilter implements Button {
      * The popup holding the list in inline filtering.
      */
     public popup?: ValueListPopup;
+
+    /**
+     * Resolves once the values of the last rendered list are loaded.
+     */
+    public loading?: Promise<void>;
 
     /**
      * The unique values of the column, blanks first.
@@ -137,20 +141,21 @@ class ValueListFilter implements Button {
      * */
 
     /**
-     * Renders the value editor and returns its controls, in the order the
-     * arrow keys navigate them.
+     * Renders the value editor.
      *
      * @param container
      * The element to render the editor in.
      */
-    public render(container: HTMLElement): HTMLElement[] {
+    public render(container: HTMLElement): void {
         const column = this.filtering.column;
 
         if (
             !column.viewport.grid.columnPolicy
                 .isColumnInlineFilteringEnabled(column.id)
         ) {
-            return this.renderList(container);
+            delete this.toggleButton;
+            this.renderList(container);
+            return;
         }
 
         // The list does not fit the filter row, so it opens in a popup.
@@ -170,42 +175,54 @@ class ValueListFilter implements Button {
         });
 
         this.toggleButton = button;
-
-        return [button];
     }
 
     /**
-     * Renders the checkbox of every value, and the one toggling them all.
+     * Renders the checkbox of every value, and the one toggling them all,
+     * once the values are loaded.
      *
      * @param container
      * The element to render the list in.
      */
-    public renderList(container: HTMLElement): HTMLElement[] {
-        this.values = this.getUniqueValues();
-        this.loadSelection();
-
+    public renderList(container: HTMLElement): void {
         const items = this.itemsElement = makeHTMLElement('div', {
             className: classNames.items
         }, container);
 
-        this.itemInputs = [];
-        this.selectAllInput = this.renderItem(
-            items,
-            this.getLang().selectAll || '',
-            (checked): void => this.toggle(this.values, checked)
-        );
+        this.loading = this.getUniqueValues().then((values): void => {
+            // A newer list replaced this one while the values were loading.
+            if (this.itemsElement !== items) {
+                return;
+            }
 
-        for (const value of this.values) {
-            this.itemInputs.push(this.renderItem(
+            this.values = values;
+            this.loadSelection();
+
+            this.itemInputs = [];
+            this.selectAllInput = this.renderItem(
                 items,
-                this.getLabel(value),
-                (checked): void => this.toggle([value], checked)
-            ));
-        }
+                this.getLang().selectAll || '',
+                (checked): void => this.toggle(values, checked)
+            );
 
-        this.refreshChecked();
+            for (const value of values) {
+                this.itemInputs.push(this.renderItem(
+                    items,
+                    this.getLabel(value),
+                    (checked): void => this.toggle([value], checked)
+                ));
+            }
 
-        return this.getControls();
+            this.refreshChecked();
+        });
+    }
+
+    /**
+     * Returns the controls of the editor, in the order the arrow keys navigate
+     * them.
+     */
+    public getControls(): HTMLElement[] {
+        return this.toggleButton ? [this.toggleButton] : this.getListControls();
     }
 
     /**
@@ -216,7 +233,7 @@ class ValueListFilter implements Button {
      * The keyboard event.
      */
     public onKeyDown(e: KeyboardEvent): void {
-        focusNextControl(this.getControls(), e);
+        focusNextControl(this.getListControls(), e);
     }
 
     /**
@@ -236,9 +253,10 @@ class ValueListFilter implements Button {
     }
 
     /**
-     * Focuses the first checkbox of the rendered list.
+     * Focuses the first checkbox of the rendered list, once it is loaded.
      */
-    public focusList(): void {
+    public async focusList(): Promise<void> {
+        await this.loading;
         this.selectAllInput?.focus();
     }
 
@@ -292,7 +310,7 @@ class ValueListFilter implements Button {
     /**
      * Returns the checkboxes in the order the arrow keys navigate them.
      */
-    private getControls(): HTMLElement[] {
+    private getListControls(): HTMLElement[] {
         return this.selectAllInput ?
             [this.selectAllInput, ...this.itemInputs] :
             [];
@@ -370,10 +388,10 @@ class ValueListFilter implements Button {
 
     /**
      * Returns the values offered in the list: the `filtering.values` option
-     * when it is set, otherwise the unique values of the column data, sorted,
-     * with a blank entry when the column holds empty cells.
+     * when it is set, otherwise the unique values of the column from the data
+     * provider, sorted, with a blank entry when the column holds empty cells.
      */
-    private getUniqueValues(): FilteringRuleItem[] {
+    private async getUniqueValues(): Promise<FilteringRuleItem[]> {
         const column = this.filtering.column;
         const optionValues = column.options.filtering?.values;
         if (optionValues) {
@@ -381,26 +399,21 @@ class ValueListFilter implements Button {
         }
 
         const grid = column.viewport.grid;
-        const dataProvider = grid.dataProvider;
         const sourceColumnId = grid.columnPolicy.getColumnSourceId(column.id);
-        if (!hasDataTableProvider(dataProvider) || !sourceColumnId) {
+        if (!grid.dataProvider || !sourceColumnId) {
             return [];
         }
 
-        // Read from the unfiltered data, so that excluding a value does not
-        // remove it from the list.
-        const data = dataProvider.getDataTable()?.getColumn(sourceColumnId);
+        // The provider lists the values regardless of the filters, so that
+        // excluding a value does not remove it from the list.
+        const data = await grid.dataProvider.getUniqueValues(sourceColumnId);
         const values: FilteringRuleItem[] = [];
-        const seen = new Set<FilteringRuleItem>();
         let hasBlanks = false;
 
-        for (let i = 0, iEnd = data?.length || 0; i < iEnd; ++i) {
-            const value = data?.[i];
-
+        for (const value of data) {
             if (value === null || value === '' || value === void 0) {
                 hasBlanks = true;
-            } else if (!seen.has(value)) {
-                seen.add(value);
+            } else {
                 values.push(value);
             }
         }
