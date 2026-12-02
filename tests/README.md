@@ -729,9 +729,19 @@ seconds to recover a result. Its timeout diagnostics name the active case.
 Samples that declare QUnit in `demo.details` must register at least one case.
 Skipped cases count as registered cases. Chart-only demos can finish with
 zero cases. Errors in their scripts or chart destruction fail the sample.
-If an uncaught error or rejection arrives between shared samples, the next
-sample still runs. At worker teardown, Playwright reports the error with
-the preceding shared sample's path and fails the run.
+An uncaught error or rejection delivered through a shared sample’s final
+teardown turn fails that sample. Playwright can select it with `--last-failed`.
+Errors delivered while the shared page is idle between samples fail the worker.
+The message names the last active shared sample as a debugging lead. An error
+that arrives during the next sample can surface there instead. To rerun the
+named sample, use its path and the project that failed, for example:
+
+```sh
+QUNIT_TEST_PATH='unit-tests/series-heatmap/marker' npx playwright test --project=qunit-firefox --workers=1
+```
+
+If the sample passes alone, repeat the original warm selection and worker
+count. A fresh-page run helps check whether the failure needs shared state.
 
 When QUnit tests fail, browser logs are written to per-worker files:
 

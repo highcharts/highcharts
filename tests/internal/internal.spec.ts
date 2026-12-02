@@ -427,7 +427,7 @@ test('QUnit shared page resets samples and reports teardown errors', async ({
     }
 
     try {
-        const first = await runSample('changes state', `
+        const first = runSample('changes state', `
             QUnit.test('changes state', assert => {
                 window.warmSampleProperty = true;
                 window.addEventListener('warmSampleEvent', () => {
@@ -455,9 +455,12 @@ test('QUnit shared page resets samples and reports teardown errors', async ({
             void Promise.reject(new Error('rejection before restore'));
             await delivered;
         }));
-        expect(first.qunitResults).toMatchObject({
-            status: 'passed', passed: 1, failed: 0
-        });
+        await expect(first).rejects.toThrow(
+            'After shared sample changes state: error before restore\n' +
+            'After shared sample changes state: rejection before restore'
+        );
+        expect(await page.evaluate(() => window.__qunitResults__))
+            .toMatchObject({ status: 'passed', passed: 1, failed: 0 });
         expect(await nativeTimers.evaluate(timers =>
             timers.setTimeout === window.setTimeout &&
             timers.clearTimeout === window.clearTimeout
@@ -513,10 +516,8 @@ test('QUnit shared page resets samples and reports teardown errors', async ({
         ).then(() => '', (error: Error) => error.message);
         const attributedErrors = finishError.match(/After shared sample .*/g);
         expect(attributedErrors).toEqual([
-            'error before restore', 'rejection before restore', 'idle rejection'
-        ].map(message =>
-            `After shared sample changes state: ${message}`
-        ));
+            'After shared sample changes state: idle rejection'
+        ]);
         await expect(page.evaluate(() => window.__qunitWarmState.finish()))
             .resolves.toBeUndefined();
     } finally {

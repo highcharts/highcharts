@@ -156,16 +156,23 @@ export async function initializeWarmPage(
         const state: Window['__qunitWarmState'] = {
             initialized: false,
             resultsFinalized: false,
-            checkErrors(): void {
-                if (errors.length) {
-                    const error = new Error(errors.splice(0).join('\n'));
+            beginSample(path): () => Promise<void> {
+                // Earlier idle errors still belong to worker teardown.
+                const start = errors.length;
+                state.sample = path;
+                state.resultsFinalized = false;
+                return () => state.finish(start);
+            },
+            checkErrors(start = 0): void {
+                if (errors.length > start) {
+                    const error = new Error(errors.splice(start).join('\n'));
                     reported.add(error);
                     throw error;
                 }
             },
-            async finish(): Promise<void> {
+            async finish(start = 0): Promise<void> {
                 await new Promise(resolve => nativeSetTimeout(resolve, 0));
-                state.checkErrors();
+                state.checkErrors(start);
             }
         };
         window.__qunitWarmState = state;
@@ -212,7 +219,7 @@ export async function initializeWarmPage(
 interface WarmSample {
     trackTimers(): void;
     reset(): void;
-    restore(): void;
+    restore(): Promise<void>;
 }
 
 export async function prepareWarmSample(
@@ -274,8 +281,7 @@ export async function prepareWarmSample(
             };
         }
 
-        state.sample = samplePath;
-        state.resultsFinalized = false;
+        const finishSample = state.beginSample(samplePath);
         window.QUnit = {
             config: {
                 autostart: false,
@@ -341,7 +347,7 @@ export async function prepareWarmSample(
                     window.QUnit.onUncaughtException(error);
                 }
             },
-            restore(): void {
+            restore(): Promise<void> {
                 for (const remove of removeListeners) {
                     remove();
                 }
@@ -362,6 +368,7 @@ export async function prepareWarmSample(
                         Reflect.deleteProperty(window, key);
                     }
                 }
+                return finishSample();
             }
         };
     }, { qunitSource, body: sampleBody, samplePath });

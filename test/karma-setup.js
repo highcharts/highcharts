@@ -145,7 +145,7 @@ Highcharts.setOptions({
 
 });
 Highcharts.clonedDefaultOptions = deepClone(Highcharts.defaultOptions);
-var warmOriginalTime = !window.QUnit && Highcharts.time;
+var warmOriginalTime = window.__qunitWarmState && Highcharts.time;
 var warmOriginalTemplates = warmOriginalTime && window.TestTemplate &&
     { ...TestTemplate.templates };
 Highcharts.callbacksRaw = Highcharts.Chart.prototype.callbacks.slice(0);

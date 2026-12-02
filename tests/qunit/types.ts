@@ -98,8 +98,9 @@ declare global {
             initialized: boolean;
             resultsFinalized: boolean;
             sample?: string;
-            checkErrors(): void;
-            finish(): Promise<void>;
+            beginSample(path: string): () => Promise<void>;
+            checkErrors(start?: number): void;
+            finish(start?: number): Promise<void>;
         };
         QUnit: BrowserQUnit;
         getFinalQUnitResults(): Promise<QUnitTestCounts>;

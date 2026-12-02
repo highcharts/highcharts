@@ -141,13 +141,15 @@ const test = base.extend<{
         async ({ browser, warmPage }, use, testInfo) => {
             const sample = readSample(testInfo.title);
             // Packed-bubble charts share parent nodes until #24134 is fixed.
-            if (
-                sample.loadSonification ||
+            const fresh = sample.loadSonification ||
                 testInfo.title.endsWith(
                     '/samples/unit-tests/series-packedbubble/packedbubble/demo.js'
                 ) ||
-                requiresFreshPage(sample.script ?? '')
-            ) {
+                requiresFreshPage(sample.script ?? '');
+            testInfo.annotations.push({
+                type: 'QUnit page', description: fresh ? 'fresh' : 'shared'
+            });
+            if (fresh) {
                 const context = await browser.newContext(
                     warmPage.contextOptions
                 );
@@ -167,13 +169,21 @@ const test = base.extend<{
                 await use({ page, sample, warm });
             } finally {
                 try {
-                    await warm.evaluate(sample => sample.restore());
+                    await warm.evaluate(sample => sample.restore())
+                        .catch(async (error: unknown) => {
+                            await writeQUnitFailureLogs(
+                                page, testInfo.title,
+                                getQUnitConsoleLogPath(testInfo.parallelIndex)
+                            );
+                            throw error;
+                        });
                 } finally {
                     await warm.dispose();
                 }
             }
         } :
-        async ({ page }, use) => {
+        async ({ page }, use, testInfo) => {
+            testInfo.annotations.push({ type: 'QUnit page', description: 'fresh' });
             await use({ page });
         }
 });
