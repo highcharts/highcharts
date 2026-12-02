@@ -3,8 +3,23 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import scriptsMinify from '../libs/scripts-minify.js';
+import { attributeBundle, bundleInventory } from './core-bundle.mjs';
 import { inspectZip } from './zip-archive.mjs';
+
+const gridLite = '@highcharts/grid-lite';
+const gridLiteReplayPaths = ['grid-lite.js', 'grid-lite.src.js', 'grid-lite.js.map'];
+
+function inventoryNotes(name) {
+    return [
+        'Inventory covers first-party ESM files and source-bundle module annotations where present.',
+        'Matching minifier source maps identify their input. ' + (name === gridLite ?
+            'Copied third-party code requires further evidence.' :
+            'The retained per-module minified output and copied third-party code require further evidence.')
+    ];
+}
 
 const products = {
     '@highcharts/dashboards': {
@@ -14,7 +29,7 @@ const products = {
         entries: ['dashboards', 'modules/layout', 'modules/math-modifier'],
         digests: { '4.2.3': 'b6478a2f5ce7df63ae9b912c40b518484095e51786374fff12457c1261dc43c8' }
     },
-    '@highcharts/grid-lite': {
+    [gridLite]: {
         title: 'Highcharts Grid(?: Lite)?',
         module: 'grid/grid-lite',
         entries: ['grid-lite'],
@@ -164,6 +179,65 @@ function inventoryCode(product, npm, files, prefix) {
     return { components, dependencies, bundles, externalModules };
 }
 
+function recordGridLiteReplay(details, { components }, summary, location) {
+    details.components.push(...components);
+    details.dependencies = [{ ref: 'product', dependsOn: details.components.map(component => component['bom-ref']) }];
+    details.bundleEvidence = { ...summary, swcVersion: scriptsMinify.swcVersion };
+    details.notes.push(`Verified SWC attribution covers ${location}. Other entries and unattributed bytes remain partial.`);
+}
+
+async function addGridLiteNpmReplay(details, npm, version) {
+    const digests = new Map(npm.files);
+    const [entry] = gridLiteReplayPaths;
+    let evidence;
+    try {
+        const [bundle, source, map] = gridLiteReplayPaths.map(path => {
+            const input = npm.entryText.get(path);
+            assert(input !== undefined && digests.has(path), `Missing ${path}`);
+            const bytes = Buffer.from(input);
+            assert.equal(createHash('sha256').update(bytes).digest('hex'), digests.get(path),
+                `Bytes do not match the archived digest for ${path}`);
+            return bytes;
+        });
+        evidence = await attributeBundle({
+            entry, source, bundle, map, files: npm.files, version, sourceRoot: './code/grid/'
+        });
+        assert(evidence.summary.modules.length, `No packed module has a verified generated span in ${entry}`);
+    } catch (error) {
+        details.notes.push(`Module attribution unavailable for ${entry}. ${error.message}`);
+        return;
+    }
+    recordGridLiteReplay(details, evidence.npm, evidence.summary, entry);
+}
+
+function addGridLiteZipReplay(zip, npmDetails, matchingCode) {
+    const [entry] = gridLiteReplayPaths;
+    const location = 'code/' + entry;
+    const missing = gridLiteReplayPaths.find(path => !matchingCode.has(path));
+    const unavailable = `Module attribution unavailable for ${location}.`;
+    if (missing) {
+        zip.notes.push(`${unavailable} Missing or unmatched code/${missing}`);
+        return;
+    }
+    const { bundleEvidence } = npmDetails;
+    if (!bundleEvidence) {
+        zip.notes.push(`${unavailable} The matching npm inputs have no verified replay.`);
+        return;
+    }
+
+    // The ZIP hashes match all three replay inputs. Include spans only where
+    // the ZIP also ships the same packed ESM member used by the npm evidence.
+    const modules = bundleEvidence.modules.filter(module => matchingCode.has(module.path));
+    if (!modules.length) {
+        zip.notes.push(`${unavailable} No module has a matching packed ESM member in the ZIP.`);
+        return;
+    }
+    const attributedBytes = modules.reduce((total, module) => total + module.attributedBytes, 0);
+    recordGridLiteReplay(zip, bundleInventory(modules, zip.version, location), {
+        ...bundleEvidence, modules, attributedBytes, unattributedBytes: bundleEvidence.bundleBytes - attributedBytes
+    }, location);
+}
+
 function exampleScripts(zip) {
     const root = new URL('https://example.invalid/archive/');
     const virtualConsole = new VirtualConsole();
@@ -199,25 +273,26 @@ function exampleScripts(zip) {
     return scripts;
 }
 
-export function analyzeGridDashboardsNpm({ name, version, npm }) {
+export async function analyzeGridDashboardsNpm({ name, version, npm }) {
     const product = products[name];
     assert(product && npm.manifest.name === name && npm.manifest.version === version,
         'Unexpected Grid or Dashboards npm release');
     verifyEntry(product, version, npm);
     const files = new Set(npm.files.map(([path]) => path));
-    return {
+    const details = {
         ...inventoryCode(product, npm, files, ''),
-        notes: [
-            'Inventory covers first-party ESM files and source-bundle module annotations where present.',
-            'Matching minifier source maps identify their input. The retained per-module minified output and copied third-party code require further evidence.'
-        ]
+        notes: inventoryNotes(name)
     };
+    if (name === gridLite) {
+        await addGridLiteNpmReplay(details, npm, version);
+    }
+    return details;
 }
 
 export async function analyzeGridDashboards({
-    name, version, npm, zipPath,
-    npmDetails = analyzeGridDashboardsNpm({ name, version, npm })
+    name, version, npm, zipPath, npmDetails
 }) {
+    npmDetails ??= await analyzeGridDashboardsNpm({ name, version, npm });
     const product = products[name];
     const archive = await inspectZip(zipPath, {
         read: path => path.startsWith('examples/') && path.endsWith('.html')
@@ -227,25 +302,26 @@ export async function analyzeGridDashboards({
         assert.equal(archive.sha256, expectedDigest, `Published ZIP SHA-256 mismatch: ${name}@${version}`);
     }
     const { matchingCode, ...differences } = compareCode(npm, archive, product.entries[0] + '.js');
-    return {
-        npmDetails,
-        zip: {
-            version,
-            sha256: archive.sha256,
-            files: archive.files,
-            ...inventoryCode(product, npm, matchingCode, 'code/'),
-            npmComparison: {
-                artifactSha256: npm.sha256,
-                matchingCodeFiles: matchingCode.size,
-                ...differences
-            },
-            exampleScripts: exampleScripts(archive),
-            notes: [
-                ...(expectedDigest ? [] :
-                    ['The ZIP digest was measured from the downloaded artifact. A pinned release digest is unavailable.']),
-                ...npmDetails.notes,
-                'Example script evidence covers static script elements in shipped HTML. External scripts were not downloaded or inventoried.'
-            ]
-        }
+    const zip = {
+        version,
+        sha256: archive.sha256,
+        files: archive.files,
+        ...inventoryCode(product, npm, matchingCode, 'code/'),
+        npmComparison: {
+            artifactSha256: npm.sha256,
+            matchingCodeFiles: matchingCode.size,
+            ...differences
+        },
+        exampleScripts: exampleScripts(archive),
+        notes: [
+            ...(expectedDigest ? [] :
+                ['The ZIP digest was measured from the downloaded artifact. A pinned release digest is unavailable.']),
+            ...(name === gridLite ? inventoryNotes(name) : npmDetails.notes),
+            'Example script evidence covers static script elements in shipped HTML. External scripts were not downloaded or inventoried.'
+        ]
     };
+    if (name === gridLite) {
+        addGridLiteZipReplay(zip, npmDetails, matchingCode);
+    }
+    return { npmDetails, zip };
 }

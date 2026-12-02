@@ -118,7 +118,7 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
     let npmDetails;
     if (!chart) {
         npmDetails = Object.hasOwn(zipNames, key) ?
-            analyzeGridDashboardsNpm({ name, version: npm.version, npm }) :
+            await analyzeGridDashboardsNpm({ name, version: npm.version, npm }) :
             analyzeReact({ name, version: npm.version, npm });
         npmEvidence.push(npmDetails);
     }
@@ -138,13 +138,15 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
         zip = evidence.zip;
     }
     assert.equal(zip.version, npm.version, 'Published ZIP version mismatch');
-    if (zip.bundleEvidence) {
-        npmEvidence.push(zip.bundleEvidence.npm);
-    }
     if (chart) {
         record.matchedEntry = { npm: chart.entry, zip: 'code/' + chart.entry, sha256: zip.entrySha256 };
     }
-    const { version, sha256: digest, bundleEvidence, ...details } = zip;
+    const { version, sha256: digest, ...details } = zip;
+    const bundleEvidence = chart && details.bundleEvidence;
+    if (bundleEvidence) {
+        delete details.bundleEvidence;
+        npmEvidence.push(bundleEvidence.npm);
+    }
     record.artifacts.push(await writeArtifact(output, key + '-zip', chart?.name ?? title.replaceAll('-', ' '),
         { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }));
     if (bundleEvidence) {

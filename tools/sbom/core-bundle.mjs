@@ -13,10 +13,11 @@ function sha256(bytes) {
     return createHash('sha256').update(bytes).digest('hex');
 }
 
-function moduleLines(lines, files) {
+function moduleLines(lines, files, sourceRoot) {
     const digests = new Map(files);
     const modules = new Map();
     const origins = new Array(lines.length);
+    const prefix = ';// ' + sourceRoot;
     let start = 0;
     let current;
 
@@ -33,7 +34,8 @@ function moduleLines(lines, files) {
 
         // Every marker closes the preceding range, including externals and unknown paths.
         // The final module also needs a closing boundary from the Webpack runtime.
-        const path = /^;\/\/ \.\/code\/(es-modules\/.+\.js)\r?$/u.exec(text)?.[1];
+        const path = text.startsWith(prefix) &&
+            /^(es-modules\/.+\.js)\r?$/u.exec(text.slice(prefix.length))?.[1];
         const packedSha256 = path && isPackagePath(path) && digests.get(path);
         current = undefined;
         if (packedSha256 && /^[a-f0-9]{64}$/u.test(packedSha256)) {
@@ -140,7 +142,7 @@ function countMappedBytes(sourceMap, source, origins, rawCode, code) {
     return attributedBytes;
 }
 
-function inventory(modules, version, location) {
+export function bundleInventory(modules, version, location) {
     const components = modules.map(({ path, packedSha256 }) => ({
         type: 'file',
         'bom-ref': 'highcharts:module:' + path,
@@ -159,7 +161,7 @@ function inventory(modules, version, location) {
     };
 }
 
-export async function attributeBundle({ entry, source, bundle, map, files, version }) {
+export async function attributeBundle({ entry, source, bundle, map, files, version, sourceRoot = './code/' }) {
     const sourceBytes = Buffer.from(source);
     const bundleBytes = Buffer.from(bundle);
     const mapBytes = Buffer.from(map);
@@ -176,7 +178,7 @@ export async function attributeBundle({ entry, source, bundle, map, files, versi
         `SWC map for ${entry} does not describe the verified source`);
 
     const lines = sourceText.split('\n');
-    const { origins, modules } = moduleLines(lines, files);
+    const { origins, modules } = moduleLines(lines, files, sourceRoot);
     const attributedBytes = countMappedBytes(sourceMap, lines, origins, replay.raw.code, replay.code);
     assert(attributedBytes <= bundleBytes.length, `SWC attributed more bytes than shipped in ${entry}`);
     const included = [...modules.values()]
@@ -184,8 +186,8 @@ export async function attributeBundle({ entry, source, bundle, map, files, versi
         .sort((left, right) => (left.path < right.path ? -1 : Number(left.path > right.path)));
 
     return {
-        npm: inventory(included, version, entry),
-        zip: inventory(included, version, 'code/' + entry),
+        npm: bundleInventory(included, version, entry),
+        zip: bundleInventory(included, version, 'code/' + entry),
         summary: {
             entrySha256: sha256(bundleBytes),
             sourceSha256: sha256(sourceBytes),
