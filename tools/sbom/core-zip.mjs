@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { decode } from '@jridgewell/sourcemap-codec';
 import scriptsMinify from '../libs/scripts-minify.js';
 import { attributeBundle } from './core-bundle.mjs';
+import { analyzePublishedCoreBundles, publishedCoreBundleMember } from './core-published-bundles.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
 // Supplier tarball and source-map evidence is documented in .github/workflows/nightly.md.
@@ -149,14 +150,16 @@ export function verifyMappedSource(mapBytes, evidence) {
     return verifySource(readSupplierMap(mapBytes, evidence), evidence);
 }
 
-function recordCopiedJsPdfSource(result, { name, licenses, licenseReferences = [], sourcePath, sourceSha256, builds }) {
+function recordCopiedJsPdfSource(result, {
+    name, licenses = [], licenseNotice, licenseReferences = [], sourcePath, sourceSha256, builds
+}) {
     const { package: packageId, revision } = vendor.copiedJsPdf;
     const ref = 'highcharts:copied-source:jspdf:' + name;
     result.components.push({
         type: 'library',
         'bom-ref': ref,
         name,
-        licenses: licenses.map(license => ({ license })),
+        ...(licenses.length && { licenses: licenses.map(license => ({ license })) }),
         externalReferences: [
             {
                 type: 'vcs',
@@ -168,6 +171,10 @@ function recordCopiedJsPdfSource(result, { name, licenses, licenseReferences = [
         ],
         properties: [
             { name: 'highcharts:copied-source:revision', value: revision },
+            ...(licenseNotice ? [
+                { name: 'highcharts:copied-source:license-status', value: 'unresolved' },
+                { name: 'highcharts:copied-source:license-notice', value: licenseNotice }
+            ] : []),
             ...builds.flatMap(({ location, mapSha256, spans }) => [
                 { name: `highcharts:copied-source:map-sha256:${location}`, value: mapSha256 },
                 { name: `highcharts:copied-source:mapped-spans:${location}`, value: String(spans) }
@@ -217,6 +224,40 @@ async function addCopiedJsPdfSources(result, digests, productId) {
     }
 }
 
+function addGeneratedJsPdfHelpers(result, digests) {
+    const { name, version, sha512, files, helpers, replay, definitionSha256 } = vendor.generatedJsPdfHelpers;
+    const occurrences = Object.entries(files)
+        .filter(([location, digest]) => digests.get(location) === digest && vendor.files[location].sha256 === digest)
+        .map(([location]) => ({ location }));
+    if (!occurrences.length) {
+        return;
+    }
+    const ref = `pkg:npm/%40babel/helpers@${version}`;
+    result.components.push({
+        type: 'library', 'bom-ref': ref, name, version, purl: ref,
+        licenses: [{ license: { id: 'MIT' } }],
+        externalReferences: [{
+            type: 'distribution',
+            url: `https://registry.npmjs.org/@babel/helpers/-/helpers-${version}.tgz`,
+            hashes: [{ alg: 'SHA-512', content: sha512 }]
+        }],
+        properties: [
+            { name: 'highcharts:generated-helpers:definition-sha256', value: definitionSha256 },
+            { name: 'highcharts:generated-helpers:definitions', value: helpers.map(helper => helper.name).join(', ') },
+            ...(occurrences.some(({ location }) => location === 'code/lib/jspdf.js') ? [
+                { name: 'highcharts:generated-helpers:terser-version', value: replay.terserVersion },
+                { name: 'highcharts:generated-helpers:replay-sha256', value: replay.normalizedSha256 },
+                { name: 'highcharts:generated-helpers:mapped-spans',
+                    value: String(helpers.reduce((total, helper) => total + helper.minifiedSpans, 0)) }
+            ] : [])
+        ],
+        evidence: { occurrences }
+    });
+    const parent = result.dependencies.find(({ ref }) => ref === `pkg:npm/${vendor.copiedJsPdf.package}`);
+    parent.dependsOn.push(ref);
+    result.dependencies.push({ ref, dependsOn: [] });
+}
+
 async function readBundle({ entry, sourceEntry, mapEntry }, { files, producer }, members, digests, version) {
     const bundle = members.get('code/' + entry);
     const source = members.get('code/' + sourceEntry);
@@ -239,10 +280,43 @@ async function readBundle({ entry, sourceEntry, mapEntry }, { files, producer },
     return attributeBundle({ entry, source, bundle, map, files, version });
 }
 
-export async function readZip(filePath, productId = 'core', { bundle, indexFiles = false } = {}) {
+function addBundleComponents(result, inventory) {
+    result.components.push(...inventory.components);
+    const root = result.dependencies.find(node => node.ref === 'product');
+    for (const dependency of inventory.dependencies) {
+        if (root && dependency.ref === 'product') {
+            root.dependsOn.push(...dependency.dependsOn);
+        } else {
+            result.dependencies.push(dependency);
+        }
+    }
+}
+
+async function addArchiveBundleEvidence(result, archive, entry, npmFiles) {
+    const { summary, zip, npm } = await analyzePublishedCoreBundles({ zip: archive, npmFiles, version: result.version });
+    addBundleComponents(result, zip);
+    result.archiveBundleEvidence = summary;
+    result.bundleEvidence = { npm };
+    const main = summary.entries.find(candidate => candidate.entry === entry);
+    if (main?.modules.length) {
+        const mainSummary = { ...main, swcVersion: summary.swcVersion };
+        delete mainSummary.entry;
+        delete mainSummary.npm;
+        result.bundleEvidence.summary = mainSummary;
+    } else {
+        const reason = summary.unavailable.find(candidate => candidate.entry === entry)?.reason ??
+            (main ? 'No packed module has a verified generated span.' : `Missing ${entry.replace(/\.js$/u, '.src.js')} or ${entry}.map in the download ZIP.`);
+        result.notes.push(`Module attribution unavailable for ${entry}. ${reason}`);
+    }
+    result.notes.push('The archive bundle summary includes verified source-map spans and coverage gaps for the replay candidates.');
+}
+
+export async function readZip(filePath, productId = 'core', { bundle, indexFiles = false, replayArchiveBundles = false } = {}) {
     if (!Object.hasOwn(productDefinitions, productId)) {
         throw new Error(`Unknown chart product ${productId}.`);
     }
+    assert(!replayArchiveBundles || (bundle && indexFiles && !bundle.producer),
+        'Archive bundle replay requires published npm inputs and a complete ZIP file index.');
     const product = productDefinitions[productId];
     const { entry } = product;
     const mainEntry = `code/${entry}`;
@@ -253,10 +327,11 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
         inputs.add('code/' + sourceEntry);
         inputs.add('code/' + mapEntry);
     }
-    const { sha256, files, members, names, directories } = await inspectZip(filePath, {
+    const archive = await inspectZip(filePath, {
         include: path => indexFiles || inputs.has(path) || Object.hasOwn(vendor.files, path),
-        read: path => inputs.has(path)
+        read: path => inputs.has(path) || (replayArchiveBundles && publishedCoreBundleMember(path))
     });
+    const { sha256, files, members, names, directories } = archive;
     assertProductEntries(product, names, directories);
     const digests = new Map(files);
     const version = versionFrom(members.get(mainEntry), product, mainEntry);
@@ -268,6 +343,13 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
     };
     if (version === vendor.copiedJsPdf.releaseVersion) {
         await addCopiedJsPdfSources(result, digests, productId);
+        if (productId === 'core') {
+            addGeneratedJsPdfHelpers(result, digests);
+        }
+    }
+    if (replayArchiveBundles) {
+        await addArchiveBundleEvidence(result, archive, entry, bundle.files);
+        return result;
     }
     if (bundle) {
         let evidence;
@@ -282,15 +364,7 @@ export async function readZip(filePath, productId = 'core', { bundle, indexFiles
             result.notes.push(`Module attribution unavailable for ${entry}. ${error.message}`);
             return result;
         }
-        result.components.push(...evidence.zip.components);
-        const root = result.dependencies.find(node => node.ref === 'product');
-        for (const dependency of evidence.zip.dependencies) {
-            if (root && dependency.ref === 'product') {
-                root.dependsOn.push(...dependency.dependsOn);
-            } else {
-                result.dependencies.push(dependency);
-            }
-        }
+        addBundleComponents(result, evidence.zip);
         result.bundleEvidence = {
             npm: evidence.npm,
             summary: { ...evidence.summary, swcVersion: scriptsMinify.swcVersion }

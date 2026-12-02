@@ -35,7 +35,7 @@ function moduleLines(lines, files, sourceRoot) {
         // Every marker closes the preceding range, including externals and unknown paths.
         // The final module also needs a closing boundary from the Webpack runtime.
         const path = text.startsWith(prefix) &&
-            /^(es-modules\/.+\.js)\r?$/u.exec(text.slice(prefix.length))?.[1];
+            /^((?:es5\/)?es-modules\/.+\.js)\r?$/u.exec(text.slice(prefix.length))?.[1];
         const packedSha256 = path && isPackagePath(path) && digests.get(path);
         current = undefined;
         if (packedSha256 && /^[a-f0-9]{64}$/u.test(packedSha256)) {
@@ -168,13 +168,14 @@ export async function attributeBundle({ entry, source, bundle, map, files, versi
     const sourceText = sourceBytes.toString('utf8');
     assert(sourceBytes.equals(Buffer.from(sourceText)), `Source for ${entry} is not valid UTF-8`);
 
-    const replay = await scriptsMinify(sourceText);
+    const replay = await scriptsMinify(sourceText, ('/' + entry).includes('/esm/'));
     assert(bundleBytes.equals(Buffer.from(replay.code)), `The minified entry differs from SWC replay (${entry})`);
     assert(mapBytes.equals(Buffer.from(replay.map)), `The source map differs from SWC replay (${entry})`);
 
     const sourceMap = JSON.parse(replay.raw.map);
-    assert(sourceMap.version === 3 && sourceMap.sources.length === 1 &&
-        sourceMap.sourcesContent.length === 1 && sourceMap.sourcesContent[0] === sourceText,
+    const emptyReplay = !bundleBytes.length && !sourceMap.sources.length && !sourceMap.mappings;
+    assert(sourceMap.version === 3 && (emptyReplay || (sourceMap.sources.length === 1 &&
+        sourceMap.sourcesContent.length === 1 && sourceMap.sourcesContent[0] === sourceText)),
         `SWC map for ${entry} does not describe the verified source`);
 
     const lines = sourceText.split('\n');

@@ -152,6 +152,20 @@ in each UMD file. Its source carries WebM licensing terms, the WebM
 additional IP rights grant, and an MIT notice for the RIFF parser.
 The SBOM identifies this copy by source hash and jsPDF revision.
 
+Published Core 13.1.1 reports also cover the copied JPEGEncoder, rgbcolor,
+md5, RC4, and bidiEngine sources. Each source is checked independently.
+The report carries the license wording available for that source.
+
+The published Core reader hashes every regular member of the npm tarball and
+ZIP. For each chart source map in the ZIP it replays the release minifier
+on the matching unminified member, using module mode for ESM bundles.
+The npm report reuses mapped evidence only for matching entry, source and
+packed module digests. The index records entries without attributable spans.
+The ZIP report identifies the eight example fonts by the hashes of their
+shipped bytes. The original OpenType name tables at the release revision
+supply their versions. Decoding and re-encoding the original binaries as
+UTF-8 reproduces the damaged files in the ZIP.
+
 ## Published product SBOMs
 
 Run **Published product SBOMs** to inventory releases already available to

@@ -34,6 +34,41 @@
         "sourceSha256": "e55d025344185da2720a8ef3c70fc84a76a2fbce14720880bdeb8d77573d38eb",
         "licenses": [{ "id": "MIT" }]
       },
+      "jpegEncoder": {
+        "name": "JPEGEncoder.js",
+        "product": "core",
+        "sourcePath": "../src/libs/JPEGEncoder.js",
+        "sourceSha256": "10bad9de2ce4b917a720dc6bcf9efc43ce7bdaa24bb1366433c643933901e87e",
+        "licenses": [{ "id": "BSD-3-Clause" }]
+      },
+      "rgbcolor": {
+        "name": "rgbcolor.js",
+        "product": "core",
+        "sourcePath": "../src/libs/rgbcolor.js",
+        "sourceSha256": "5b9a67b6d02d13b7902e09122094300856aa7d8a87e32281ba2c28eb570fc7dc",
+        "licenseNotice": "Stoyan Stefanov's notice says ‘Use it if you like it’. Its license identifier is unresolved."
+      },
+      "md5": {
+        "name": "md5.js",
+        "product": "core",
+        "sourcePath": "../src/libs/md5.js",
+        "sourceSha256": "07fc3549ab733e2a607056320b3cc7ed08483506baa1caa2f289645081d0ff56",
+        "licenseNotice": "The source notice reports that Joseph Myers specifies no particular license."
+      },
+      "rc4": {
+        "name": "rc4.js",
+        "product": "core",
+        "sourcePath": "../src/libs/rc4.js",
+        "sourceSha256": "a4a70ce2f1d8d019103213c1e5a61063420b248a3cd4dea95b82388664027c2a",
+        "licenses": [{ "name": "FPDF", "url": "https://www.fpdf.org/en/script/script37.php" }]
+      },
+      "bidiEngine": {
+        "name": "bidiEngine.js",
+        "product": "core",
+        "sourcePath": "../src/libs/bidiEngine.js",
+        "sourceSha256": "18bdc699e171f45cd0f822780df1f3260c23ff9cad4bea157e4b5069489bf866",
+        "licenses": [{ "id": "MIT" }]
+      },
       "webpDecoder": {
         "name": "WebPDecoder.js",
         "sourcePath": "../src/libs/WebPDecoder.js",
@@ -63,6 +98,31 @@
         "supplierFile": "jspdf.umd.min.js",
         "mapSha256": "6a5d22093ac86a7356266e2cdbfcd87a40e3e769e4046b2a05294620dc40f1e1"
       }
+    }
+  },
+  "generatedJsPdfHelpers": {
+    "name": "@babel/helpers",
+    "version": "7.28.3",
+    "sha512": "3d336dbd442286c02c0c730e3f9a5fa1b3fc0ba08ce0959798ff03ac422de3a737af66dff3b51ad73a2a7afb0ca3d83eb560f0816ac53f9108c6e071e51b9d03",
+    "definitionPath": "lib/helpers-generated.js",
+    "definitionSha256": "8b8459dee6994a02f247d197c55322070e9fcaa72a857a328794eb5e8f4de46b",
+    "replay": {
+      "terserVersion": "5.43.1",
+      "terserSha512": "fba7ab2db066d3e2d1397dac3d7954631feec793f213d2bf6bdd96aedea803e5830281537691c4e6d098088e4f373ab6cbc75fe2b03e4201cb26e4788cdca6b2",
+      "normalizedSha256": "9e39728a8b3072ee0b3923304151dadc7e9b285a359d2d02c2e30c44dddbe5a2"
+    },
+    "helpers": [
+      { "name": "_arrayLikeToArray", "sha256": "776575d14fc91ca47bbc0e949c9587be980fb07d960fc31601f0b6878894b0a0", "minifiedSpans": 28 },
+      { "name": "_arrayWithHoles", "sha256": "a498168b0b786ee44fd7d29abf3827733f3c87a31f9167f4a86ef5d19b833629", "minifiedSpans": 8 },
+      { "name": "_iterableToArrayLimit", "sha256": "ffd048a5722e64261902a35104a23fdecd02cf3df5e151b893177d4194630e21", "minifiedSpans": 98 },
+      { "name": "_nonIterableRest", "sha256": "330b3fc91b3a38e58935793e1b9b042957f28f6611043c4a478542996dbfc8c6", "minifiedSpans": 5 },
+      { "name": "_slicedToArray", "sha256": "a85c0f6884218b4c58a2fb9f7dcf26288700d95825ff2077e520357192824a2f", "minifiedSpans": 10 },
+      { "name": "_typeof", "sha256": "3ebcd58e19633634f1b70ca8933591a0cd909ee770ba2ce9deeea7732e2debff", "minifiedSpans": 32 },
+      { "name": "_unsupportedIterableToArray", "sha256": "b3315993f9c7fe64d1c89492250b43208487b9ae7c00b10abed5a000dfe64b8b", "minifiedSpans": 49 }
+    ],
+    "files": {
+      "code/lib/jspdf.src.js": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1",
+      "code/lib/jspdf.js": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
     }
   },
   "packages": {

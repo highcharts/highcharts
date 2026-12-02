@@ -11,6 +11,7 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { addCoreFonts } from './core-fonts.mjs';
 import { productDefinitions, readZip } from './core-zip.mjs';
 import { analyzeGridDashboards, analyzeGridDashboardsNpm, gridDashboardsEntryPaths } from './grid-dashboards.mjs';
 import { inspectNpmTar } from './npm-archive.mjs';
@@ -201,7 +202,7 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
     const indexFiles = key === 'core' && npm.version === indexedCoreVersion;
     let zip;
     if (chart) {
-        zip = await readZip(zipPath, key, { bundle: { files: npm.files }, indexFiles });
+        zip = await readZip(zipPath, key, { bundle: { files: npm.files }, indexFiles, replayArchiveBundles: indexFiles });
         assert.equal(zip.entrySha256, new Map(npm.files).get(chart.entry), 'Chart entry mismatch between ZIP and npm');
     } else {
         const evidence = await analyzeGridDashboards({ name, version: npm.version, npm, zipPath, npmDetails });
@@ -211,16 +212,22 @@ async function analyzeProduct(key, npm, temp, output, record, npmEvidence) {
     if (chart) {
         record.matchedEntry = { npm: chart.entry, zip: 'code/' + chart.entry, sha256: zip.entrySha256 };
     }
-    const { version, sha256: digest, ...details } = zip;
+    const { version, sha256: digest, archiveBundleEvidence, ...details } = zip;
     const bundleEvidence = chart && details.bundleEvidence;
     if (bundleEvidence) {
         delete details.bundleEvidence;
         npmEvidence.push(bundleEvidence.npm);
     }
+    if (indexFiles) {
+        addCoreFonts(details, details.files);
+    }
     record.artifacts.push(await writeArtifact(output, key + '-zip', chart?.name ?? title.replaceAll('-', ' '),
         { version, sha256: digest }, details, { channel: 'zip', url: zipUrl }, indexFiles));
-    if (bundleEvidence) {
+    if (bundleEvidence?.summary) {
         record.bundleEvidence = bundleEvidence.summary;
+    }
+    if (archiveBundleEvidence) {
+        record.archiveBundleEvidence = archiveBundleEvidence;
     }
 }
 
@@ -235,10 +242,16 @@ function combinedNpmDetails(chart, npmEvidence) {
         for (const component of components) {
             const ref = component['bom-ref'];
             const existing = modules.get(ref);
-            modules.set(ref, existing ? {
+            if (!existing) {
+                modules.set(ref, component);
+                continue;
+            }
+            const occurrences = [...existing.evidence.occurrences, ...component.evidence.occurrences];
+            const byLocation = new Map(occurrences.map(occurrence => [occurrence.location, occurrence]));
+            modules.set(ref, {
                 ...existing,
-                evidence: { occurrences: [...existing.evidence.occurrences, ...component.evidence.occurrences] }
-            } : component);
+                evidence: { occurrences: [...byLocation.values()] }
+            });
         }
     }
     return {
