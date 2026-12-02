@@ -61,12 +61,12 @@ const esprimaName = 'Esprima numeric scanning adaptation';
 const raphaelRef = 'highcharts:copied-source:svgpath:raphael-path-command-grouping';
 const raphaelName = 'Raphaël repeated SVG command adaptation';
 const scopedJsPdfSources = [
-    webpDecoderName, ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
+    ...newCopiedSources, 'Unicode bidi class data', 'Adobe PDF Core 14 font metrics',
     arabicDataName, jpegDimensionsName, pdfkitName, pdfJsWriterName, pathArcName,
     zlibName, uzipName, bitReversalName
 ];
 const coreCopiedRefs = [
-    webpDecoderRef, ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
+    ...newCopiedRefs, babelHelpersRef, svgRgbColorRef, ...dataRefs,
     jpegDimensionsRef, pdfkitRef, pdfJsWriterRef, pathArcRef, zlibRef, uzipRef, bitReversalRef,
     esprimaRef, raphaelRef
 ];
@@ -415,6 +415,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             assert.equal(otherVersion.version, version);
             assertNoComponent(otherVersion, fileSaverRef);
             assertNoComponent(otherVersion, omggifRef);
+            assertNoComponent(otherVersion, webpDecoderRef);
             for (const ref of coreCopiedRefs) {
                 assertNoComponent(otherVersion, ref);
             }
@@ -435,6 +436,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     const npmBom = JSON.parse(await readFile(join(output, npmArtifact.sbom), 'utf8'));
     assertNoComponent(npmBom, fileSaverRef);
     assertNoComponent(npmBom, omggifRef);
+    assertNoComponent(npmBom, webpDecoderRef);
     for (const ref of coreCopiedRefs) {
         assertNoComponent(npmBom, ref);
     }
@@ -446,6 +448,9 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         const zipBom = JSON.parse(await readFile(join(output, zipArtifact.sbom), 'utf8'));
         assert.deepEqual(locations(zipBom, fileSaverName), jsPdfLocations);
         assert.deepEqual(locations(zipBom, omggifName), jsPdfLocations);
+        assert.deepEqual(locations(zipBom, webpDecoderName), jsPdfLocations);
+        assert.deepEqual(zipBom.components.find(component => component['bom-ref'] === webpDecoderRef),
+            verified.components.find(component => component['bom-ref'] === webpDecoderRef));
         if (product === 'core') {
             for (const name of scopedJsPdfSources) {
                 assert.deepEqual(locations(zipBom, name), jsPdfLocations);
@@ -490,6 +495,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             const partial = await inventory(releaseVersion, product);
             assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
             assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
+            assert.deepEqual(locations(partial, webpDecoderName), ['code/lib/' + retained]);
             if (product === 'core') {
                 for (const name of scopedJsPdfSources) {
                     assert.deepEqual(locations(partial, name), ['code/lib/' + retained]);
@@ -520,6 +526,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 const partial = await inventory(releaseVersion, product);
                 assert.deepEqual(locations(partial, fileSaverName), ['code/lib/' + retained]);
                 assert.deepEqual(locations(partial, omggifName), ['code/lib/' + retained]);
+                assert.deepEqual(locations(partial, webpDecoderName), ['code/lib/' + retained]);
                 if (product === 'core') {
                     for (const name of scopedJsPdfSources) {
                         assert.deepEqual(locations(partial, name), ['code/lib/' + retained]);
@@ -533,6 +540,8 @@ test('records embedded PDF occurrences only for members with matching bytes', as
                 }
                 assert(partial.notes.some(note => note.includes(`${omggifName} attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
+                assert(partial.notes.some(note => note.includes(`${webpDecoderName} attribution unavailable for ${location}`) &&
+                    note.includes('Supplier map SHA-256 differs')));
                 assert.deepEqual(locations(partial, 'fflate'), locations(verified, 'fflate'));
                 assert(partial.notes.some(note => note.includes(`FileSaver.js attribution unavailable for ${location}`) &&
                     note.includes('Supplier map SHA-256 differs')));
@@ -544,7 +553,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
     }
 
     for (const [source, omittedRef, scopedProducts] of [
-        [sources.omggif, omggifRef, products], [sources.webpDecoder, webpDecoderRef, ['core']],
+        [sources.omggif, omggifRef, products], [sources.webpDecoder, webpDecoderRef, products],
         [sources.jpegEncoder, newCopiedRefs[0], ['core']],
         [sources.arabicPresentationData, arabicDataRef, ['core']],
         [sources.jpegDimensions, jpegDimensionsRef, ['core']],

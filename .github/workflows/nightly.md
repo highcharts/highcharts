@@ -146,7 +146,7 @@ generated spans tied to that component's pinned source.
 Both components identify the MIT-licensed copy by its source hash and jsPDF
 revision. Their upstream versions are unknown.
 
-For Core 13.1.1, the same checks identify jsPDF's JavaScript
+For Core, Stock, Maps and Gantt 13.1.1, the same checks identify jsPDF's JavaScript
 [WebP decoder](https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/WebPDecoder.js)
 in each UMD file. Its source carries WebM licensing terms, the WebM
 additional IP rights grant, and an MIT notice for the RIFF parser.

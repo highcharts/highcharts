@@ -478,7 +478,6 @@
         "name": "WebPDecoder.js",
         "sourcePath": "../src/libs/WebPDecoder.js",
         "sourceSha256": "f817a37c898425e8df7f85f9797479acef32b5e649d0b86873992eb09dbe6e23",
-        "product": "core",
         "licenses": [
           { "id": "BSD-3-Clause", "url": "https://www.webmproject.org/license/software/" },
           {
