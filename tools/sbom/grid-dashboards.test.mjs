@@ -16,12 +16,22 @@ import { analyzeGridDashboards, analyzeGridDashboardsNpm, gridDashboardsEntryPat
 import { analyzeRelease } from './published.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
-const gridProducts = ['grid-lite', 'grid-pro'];
 const entry = 'grid-lite.js';
 const sourceEntry = 'grid-lite.src.js';
 const mapEntry = 'grid-lite.js.map';
 const globals = 'es-modules/Grid/Core/Globals.js';
 const utilities = 'es-modules/Core/Utilities.js';
+const products = {
+    'grid-lite': { title: 'Highcharts Grid', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
+    'grid-pro': { title: 'Highcharts Grid Pro', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
+    dashboards: {
+        title: 'Highcharts Dashboards',
+        group: 'Dashboards',
+        pinned: '4.2.3',
+        unpinned: '4.2.4',
+        modulePath: 'es-modules/Dashboards/Board.js'
+    }
+};
 
 function sha256(value) {
     return createHash('sha256').update(value).digest('hex');
@@ -32,18 +42,19 @@ async function fixture(t, version, { product = 'grid-lite', changeNpm = () => {}
     t.after(() => rm(root, { recursive: true, force: true }));
     const name = `@highcharts/${product}`;
     const [entryPath, sourcePath, mapPath] = gridDashboardsEntryPaths(name);
-    const title = product === 'grid-pro' ? 'Highcharts Grid Pro' : 'Highcharts Grid';
+    const { title, group, modulePath } = products[product];
+    const sourceRoot = group.toLowerCase();
     const source = `/**
  * @license ${title} v${version}
- * @module grid/${product}
+ * @module ${sourceRoot}/${product}
  */
 (function(root, factory) { root.Grid = factory(); })(this, () => {
 /******/ (() => {
-;// ./code/grid/${globals}
+;// ./code/${sourceRoot}/${modulePath}
 globalThis.gridFixture = globalThis.gridFixture + '${sourcePath}';
-;// ./code/grid/${utilities}
+;// ./code/${sourceRoot}/${utilities}
 globalThis.utilityFixture = globalThis.utilityFixture + 10;
-;// ./code/grid/es-modules/masters/${sourcePath}
+;// ./code/${sourceRoot}/es-modules/masters/${sourcePath}
 globalThis.gridEmbed = '<script src="false-example.js"></script>';
 /******/ })();
 });`;
@@ -52,7 +63,7 @@ globalThis.gridEmbed = '<script src="false-example.js"></script>';
         [entryPath, compiled.code],
         [sourcePath, source],
         [mapPath, compiled.map],
-        [globals, 'export const globals = {};'],
+        [modulePath, 'export const fixture = {};'],
         [utilities, 'export const util = {};']
     ]);
     changeNpm(contents, entryPath, mapPath);
@@ -62,7 +73,7 @@ globalThis.gridEmbed = '<script src="false-example.js"></script>';
         version,
         files,
         sha256: 'a'.repeat(64),
-        entryText: new Map([entryPath, sourcePath, mapPath].map(path => [path, contents.get(path)]))
+        entryText: new Map(gridDashboardsEntryPaths(name).map(path => [path, contents.get(path)]))
     };
     async function writeZip(changes = {}) {
         const input = join(root, 'input');
@@ -138,9 +149,9 @@ test('attributes matched Grid source and records shipped example scripts', async
     }
 });
 
-for (const product of gridProducts) {
+for (const [product, { group, pinned, unpinned, modulePath }] of Object.entries(products)) {
     test(`${product} does not reuse npm evidence for an unmatched ZIP member`, async t => {
-        const { analyze } = await fixture(t, '3.2.1', { product });
+        const { analyze } = await fixture(t, unpinned, { product });
         const changedSource = `code/${product}.src.js`;
         const { npmDetails, zip } = await analyze({ [changedSource]: 'changed source bytes' });
         assert.deepEqual(zip.npmComparison.changedCode, [changedSource]);
@@ -153,19 +164,19 @@ for (const product of gridProducts) {
     });
 
     test(`${product} rejects a ZIP whose main entry differs from the npm entry`, async t => {
-        const { analyze } = await fixture(t, '3.2.1', { product });
+        const { analyze } = await fixture(t, unpinned, { product });
         await assert.rejects(analyze({ [`code/${product}.js`]: 'different entry' }), /ZIP entry differs from npm/u);
     });
 
     test(`${product} leaves bytes for a changed ZIP module unattributed`, async t => {
-        const { analyze } = await fixture(t, '3.2.1', { product });
-        const { npmDetails, zip } = await analyze({ ['code/' + globals]: 'export const changed = true;' });
-        assert.deepEqual(zip.npmComparison.changedCode, ['code/' + globals]);
+        const { analyze } = await fixture(t, unpinned, { product });
+        const { npmDetails, zip } = await analyze({ ['code/' + modulePath]: 'export const changed = true;' });
+        assert.deepEqual(zip.npmComparison.changedCode, ['code/' + modulePath]);
         assert.deepEqual(zip.bundleEvidence.modules.map(module => module.path), [utilities]);
-        const globalsBytes = npmDetails.bundleEvidence.modules.find(module => module.path === globals).attributedBytes;
-        assert.equal(zip.bundleEvidence.attributedBytes, npmDetails.bundleEvidence.attributedBytes - globalsBytes);
-        assert.equal(zip.bundleEvidence.unattributedBytes, npmDetails.bundleEvidence.unattributedBytes + globalsBytes);
-        assert(!zip.components.some(component => component.type === 'file' && component.name === globals));
+        const changedBytes = npmDetails.bundleEvidence.modules.find(module => module.path === modulePath).attributedBytes;
+        assert.equal(zip.bundleEvidence.attributedBytes, npmDetails.bundleEvidence.attributedBytes - changedBytes);
+        assert.equal(zip.bundleEvidence.unattributedBytes, npmDetails.bundleEvidence.unattributedBytes + changedBytes);
+        assert(!zip.components.some(component => component.type === 'file' && component.name === modulePath));
     });
 
     for (const [scenario, changeNpm, npmError, zipError] of [
@@ -181,19 +192,19 @@ for (const product of gridProducts) {
             /missing .*\.js\.map/iu, /missing .*\.js\.map/iu]
     ]) {
         test(`retains partial ${product} inventories with ${scenario}`, async t => {
-            const { analyze } = await fixture(t, '3.2.1', { product, changeNpm });
+            const { analyze } = await fixture(t, unpinned, { product, changeNpm });
             const { npmDetails, zip } = await analyze();
             assert.deepEqual(zip.npmComparison.changedCode, []);
             for (const [details, error] of [[npmDetails, npmError], [zip, zipError]]) {
                 assert(!Object.hasOwn(details, 'bundleEvidence'));
                 assert.match(details.notes.join('\n'), error);
-                assert(details.components.some(component => component['bom-ref'] === 'highsoft-source:Grid'));
+                assert(details.components.some(component => component['bom-ref'] === `highsoft-source:${group}`));
                 assert(!details.components.some(component => component.type === 'file'));
             }
         });
     }
 
-    for (const version of ['3.2.1', '3.2.0']) {
+    for (const version of [unpinned, pinned]) {
         test(`writes published ${product} ${version} attribution for each verified archive`, async t => {
             const { root, npm, writeZip } = await fixture(t, version, { product });
             const output = join(root, 'reports');
@@ -203,7 +214,7 @@ for (const product of gridProducts) {
             const record = { artifacts: [] };
             await analyzeRelease([product], { npm }, root, output, { [product]: record });
 
-            if (version === '3.2.0') {
+            if (version === pinned) {
                 assert.match(record.error, /Published ZIP SHA-256 mismatch/u);
                 assert.deepEqual(record.artifacts.map(artifact => artifact.channel), ['npm']);
             } else {
@@ -218,13 +229,47 @@ for (const product of gridProducts) {
                 assert.equal(artifact.bundleEvidence.entrySha256, digests.get(entryPath));
                 assert.equal(artifact.bundleEvidence.mapSha256, digests.get(entryPath + '.map'));
                 const bom = JSON.parse(await readFile(join(output, artifact.sbom), 'utf8'));
-                const component = bom.components.find(candidate => candidate.name === globals);
+                const component = bom.components.find(candidate => candidate.name === modulePath);
                 const location = artifact.channel === 'zip' ? 'code/' + entryPath : entryPath;
                 assert.deepEqual(component.evidence.occurrences, [{ location }]);
             }
         });
     }
 }
+
+test('keeps Dashboards module entries in the inventory without crediting their minified bytes', async t => {
+    const modulePath = 'es-modules/Dashboards/Layout/Layout.js';
+    const moduleSource = `
+;// ./code/dashboards/${modulePath}
+globalThis.layoutFixture = globalThis.layoutFixture + 1;
+/******/`;
+    const compiled = await scriptsMinify(moduleSource);
+    const siblingEntries = ['modules/layout', 'modules/math-modifier'];
+    const { analyze } = await fixture(t, products.dashboards.unpinned, {
+        product: 'dashboards',
+        changeNpm(contents) {
+            contents.set(modulePath, 'export const layoutFixture = 1;');
+            for (const sibling of siblingEntries) {
+                contents.set(sibling + '.src.js', moduleSource);
+                contents.set(sibling + '.js', compiled.code);
+                contents.set(sibling + '.js.map', compiled.map);
+            }
+        }
+    });
+    const { npmDetails, zip } = await analyze();
+    for (const [prefix, details] of [['', npmDetails], ['code/', zip]]) {
+        for (const sibling of siblingEntries) {
+            const bundle = details.bundles.find(item => item.path === prefix + sibling + '.src.js');
+            assert.equal(bundle.minifiedSourceMap, prefix + sibling + '.js.map');
+            assert.deepEqual(bundle.modules, [prefix + modulePath]);
+        }
+        assert(details.bundleEvidence.attributedBytes > 0);
+        assert(!details.bundleEvidence.modules.some(module => module.path === modulePath));
+        for (const component of details.components.filter(item => item.type === 'file')) {
+            assert.deepEqual(component.evidence.occurrences, [{ location: prefix + 'dashboards.js' }]);
+        }
+    }
+});
 
 test('recognizes older Dashboards release banners and checks any module tag', async () => {
     const name = '@highcharts/dashboards';

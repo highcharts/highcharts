@@ -150,6 +150,7 @@ node tools/sbom/published.mjs --product dashboards --version 4.2.3 --output dash
 gh workflow run published-sbom.yml --ref "$REF" -f product=all
 gh workflow run published-sbom.yml --ref "$REF" -f product=grid-lite -f version=3.2.0
 gh workflow run published-sbom.yml --ref "$REF" -f product=grid-pro -f version=3.2.0
+gh workflow run published-sbom.yml --ref "$REF" -f product=dashboards -f version=4.2.3
 ```
 
 The default covers Core, Stock, Maps, Gantt, Dashboards, Grid Lite, Grid Pro,
@@ -174,9 +175,11 @@ it could verify. Component inventories are partial. These reports describe
 published bytes. Same-build candidate evidence currently covers the four chart
 products through Nightly.
 
-For Grid Lite and Grid Pro 3.2.0, the reader replays the minifier on the
-edition's shipped `.src.js` file. Both the minified entry (`grid-lite.js` or
-`grid-pro.js`) and its map must match the replay byte for byte.
+For Grid Lite and Grid Pro 3.2.0 and Dashboards 4.2.3, the reader replays the
+minifier on the shipped `.src.js` file for the main entry. The minified entry
+(`grid-lite.js`, `grid-pro.js`, or `dashboards.js`) and its map must both
+match byte for byte. The Dashboards layout and math-modifier bundles retain
+their separate source inventories.
 Each artifact's `bundleEvidence` in `index.json` lists packed modules with
 verified spans, their hashes, and the attributed and unattributed byte totals.
 The ZIP report credits a module when the ZIP's `code/` directory contains

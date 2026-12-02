@@ -9,14 +9,10 @@ import scriptsMinify from '../libs/scripts-minify.js';
 import { attributeBundle, bundleInventory } from './core-bundle.mjs';
 import { inspectZip } from './zip-archive.mjs';
 
-function inventoryNotes(replayBundle) {
-    return [
-        'Inventory covers first-party ESM files and source-bundle module annotations where present.',
-        'Matching minifier source maps identify their input. ' + (replayBundle ?
-            'Copied third-party code requires further evidence.' :
-            'The retained per-module minified output and copied third-party code require further evidence.')
-    ];
-}
+const inventoryNotes = [
+    'Inventory covers first-party ESM files and source-bundle module annotations where present.',
+    'Matching minifier source maps identify their input. Copied third-party code requires further evidence.'
+];
 
 const products = {
     '@highcharts/dashboards': {
@@ -24,20 +20,21 @@ const products = {
         module: 'dashboards/dashboards',
         legacyModuleTagOptional: true,
         entries: ['dashboards', 'modules/layout', 'modules/math-modifier'],
+        sourceRoot: './code/dashboards/',
         digests: { '4.2.3': 'b6478a2f5ce7df63ae9b912c40b518484095e51786374fff12457c1261dc43c8' }
     },
     '@highcharts/grid-lite': {
         title: 'Highcharts Grid(?: Lite)?',
         module: 'grid/grid-lite',
         entries: ['grid-lite'],
-        replayBundle: true,
+        sourceRoot: './code/grid/',
         digests: { '3.2.0': '4f3928d871dbf8aa00d921b4b86c9c80ff6d2cced215440ebf0a25d5ce5787a1' }
     },
     '@highcharts/grid-pro': {
         title: 'Highcharts Grid Pro',
         module: 'grid/grid-pro',
         entries: ['grid-pro'],
-        replayBundle: true,
+        sourceRoot: './code/grid/',
         digests: { '3.2.0': 'ce8f07d56eb87180330b1821207c3cf6a96a17678195e3658601417b5c8579d0' }
     }
 };
@@ -182,19 +179,19 @@ function inventoryCode(product, npm, files, prefix) {
     return { components, dependencies, bundles, externalModules };
 }
 
-function recordGridReplay(details, { components }, summary, location) {
+function recordReplay(details, { components }, summary, location) {
     details.components.push(...components);
     details.dependencies = [{ ref: 'product', dependsOn: details.components.map(component => component['bom-ref']) }];
     details.bundleEvidence = { ...summary, swcVersion: scriptsMinify.swcVersion };
     details.notes.push(`Verified SWC attribution covers ${location}. Other entries and unattributed bytes remain partial.`);
 }
 
-async function addGridNpmReplay(details, npm, version, replayPaths) {
+async function addNpmReplay(details, npm, version, { entries: [main], sourceRoot }) {
     const digests = new Map(npm.files);
-    const [entry] = replayPaths;
+    const entry = main + '.js';
     let evidence;
     try {
-        const [bundle, source, map] = replayPaths.map(path => {
+        const [bundle, source, map] = [entry, ...bundleSourcePaths(main)].map(path => {
             const input = npm.entryText.get(path);
             assert(input !== undefined && digests.has(path), `Missing ${path}`);
             const bytes = Buffer.from(input);
@@ -203,20 +200,20 @@ async function addGridNpmReplay(details, npm, version, replayPaths) {
             return bytes;
         });
         evidence = await attributeBundle({
-            entry, source, bundle, map, files: npm.files, version, sourceRoot: './code/grid/'
+            entry, source, bundle, map, files: npm.files, version, sourceRoot
         });
         assert(evidence.summary.modules.length, `No packed module has a verified generated span in ${entry}`);
     } catch (error) {
         details.notes.push(`Module attribution unavailable for ${entry}. ${error.message}`);
         return;
     }
-    recordGridReplay(details, evidence.npm, evidence.summary, entry);
+    recordReplay(details, evidence.npm, evidence.summary, entry);
 }
 
-function addGridZipReplay(zip, npmDetails, matchingCode, replayPaths) {
-    const [entry] = replayPaths;
+function addZipReplay(zip, npmDetails, matchingCode, main) {
+    const entry = main + '.js';
     const location = 'code/' + entry;
-    const missing = replayPaths.find(path => !matchingCode.has(path));
+    const missing = [entry, ...bundleSourcePaths(main)].find(path => !matchingCode.has(path));
     const unavailable = `Module attribution unavailable for ${location}.`;
     if (missing) {
         zip.notes.push(`${unavailable} Missing or unmatched code/${missing}`);
@@ -236,7 +233,7 @@ function addGridZipReplay(zip, npmDetails, matchingCode, replayPaths) {
         return;
     }
     const attributedBytes = modules.reduce((total, module) => total + module.attributedBytes, 0);
-    recordGridReplay(zip, bundleInventory(modules, zip.version, location), {
+    recordReplay(zip, bundleInventory(modules, zip.version, location), {
         ...bundleEvidence, modules, attributedBytes, unattributedBytes: bundleEvidence.bundleBytes - attributedBytes
     }, location);
 }
@@ -284,12 +281,9 @@ export async function analyzeGridDashboardsNpm({ name, version, npm }) {
     const files = new Set(npm.files.map(([path]) => path));
     const details = {
         ...inventoryCode(product, npm, files, ''),
-        notes: inventoryNotes(product.replayBundle)
+        notes: [...inventoryNotes]
     };
-    if (product.replayBundle) {
-        const [entry] = product.entries;
-        await addGridNpmReplay(details, npm, version, [entry + '.js', ...bundleSourcePaths(entry)]);
-    }
+    await addNpmReplay(details, npm, version, product);
     return details;
 }
 
@@ -321,12 +315,10 @@ export async function analyzeGridDashboards({
         notes: [
             ...(expectedDigest ? [] :
                 ['The ZIP digest was measured from the downloaded artifact. A pinned release digest is unavailable.']),
-            ...(product.replayBundle ? inventoryNotes(true) : npmDetails.notes),
+            ...inventoryNotes,
             'Example script evidence covers static script elements in shipped HTML. External scripts were not downloaded or inventoried.'
         ]
     };
-    if (product.replayBundle) {
-        addGridZipReplay(zip, npmDetails, matchingCode, [entry + '.js', ...bundleSourcePaths(entry)]);
-    }
+    addZipReplay(zip, npmDetails, matchingCode, entry);
     return { npmDetails, zip };
 }
