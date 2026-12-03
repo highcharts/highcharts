@@ -813,8 +813,9 @@ dashboard in the SVG artifact, covering HTML grids as well as charts. Sample
 cleanup removes sample scripts and styles, including styled-mode CSS, destroys
 the dashboard and its components before restoring chart state, and cancels
 sample timeouts and animation frames. This prevents earlier styles from
-affecting later renders on a reused page. The sample date stays fixed while
-native timers continue to run.
+affecting later renders on a reused page. Before each sample, the global palette
+stylesheet is removed so the sample's first chart recreates it with its own
+palette options. The sample date stays fixed while native timers continue to run.
 
 SVG capture waits for the selected chart's load handler and the sample's initial
 XHR and fetch requests to finish downloading. Image markers can delay the load
