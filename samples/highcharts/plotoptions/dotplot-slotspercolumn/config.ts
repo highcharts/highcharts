@@ -4,7 +4,7 @@ import type {
 
 export default {
     controls: [{
-        path: 'plotOptions.dotplot.slotsPerBar',
+        path: 'plotOptions.dotplot.slotsPerColumn',
         value: 3,
         min: 1,
         max: 6,

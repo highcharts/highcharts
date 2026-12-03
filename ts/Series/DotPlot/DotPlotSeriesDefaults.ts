@@ -56,7 +56,7 @@ const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
      * the dot is 1.
      *
      * @sample {highcharts} highcharts/demo/dotplot/
-     *         A tenth of the dot size as padding on each side
+     *         Dots drawn without padding
      */
     itemPadding: 0.1,
 
@@ -66,9 +66,10 @@ const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
     marker: {
 
         /**
-         * The symbol of the dots. The `rect` symbol fills the full width of
-         * its slot, while the other symbols are drawn as squares centered in
-         * it. The legend symbol follows this option, unless
+         * The symbol of the dots. Every dot is drawn in a square slot,
+         * which `rect` fills completely while the round and pointed
+         * symbols leave its corners empty. The legend symbol follows
+         * this option, unless
          * [legendSymbol](https://api.highcharts.com/highcharts/plotOptions.series.legendSymbol)
          * is set.
          *
@@ -81,31 +82,29 @@ const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
     },
 
     /**
-     * The maximum number of dots in one row of a column. The dots fill
-     * the column row by row, so this is also the number of slots they are
-     * lined up in across the column.
+     * The maximum number of slots across the width of one column.
      *
-     * A row is as tall as the number of units it holds, and the dots
-     * are square, so the series uses fewer dots per row when the given
-     * number would make the grid wider than the column. By default the
-     * number follows from the column width and the axis scale, giving
-     * the largest dots that fit.
+     * By default the number follows the width of the column and the
+     * scale of the axis, and gives the largest dots that fit.
+     * Since one dot is one unit, a row of dots is as tall as the
+     * number of units it holds. Where such a row would be wider than
+     * the column, fewer slots are used.
      *
-     * In a stack the dots of all series form one grid, so the number is
-     * read from the first series of the stack and applies to the whole
-     * column.
+     * The series of a stack share the slots of their column, so the
+     * number is read from the first series of the stack and applies
+     * to every series in that column.
      *
-     * Only the top of a column is drawn as a whole row, so with more
-     * than one dot per row it can reach above the value of the point,
-     * by less than the height of one dot.
+     * The top of a column is drawn as a whole row, so with more than
+     * one slot it can reach above the value of the point, by less
+     * than the height of one dot.
      *
-     * @sample {highcharts} highcharts/plotoptions/dotplot-slotsperbar/
+     * @sample {highcharts} highcharts/plotoptions/dotplot-slotspercolumn/
      *         Dots per row
      *
      * @type  {undefined|number}
      * @since next
      */
-    slotsPerBar: void 0
+    slotsPerColumn: void 0
 };
 
 /**

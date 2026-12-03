@@ -26,7 +26,7 @@ Highcharts.chart('container', {
 
     plotOptions: {
         dotplot: {
-            slotsPerBar: 2
+            slotsPerColumn: 2
         },
         series: {
             stacking: 'normal'

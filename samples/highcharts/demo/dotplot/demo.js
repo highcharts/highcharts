@@ -1,6 +1,5 @@
-// The dots of a point share one color, so the gradient is applied per dot
-// after rendering. Each column is shaded from the color nearest zero to the
-// color at its far end, relative to its own height.
+// The dots of a point share one color, so the gradient is applied per
+// dot after rendering, relative to the height of each column.
 const gradients = {
     up: ['#f0c419', '#157f3d'],
     down: ['#f0c419', '#c0392b']
@@ -77,9 +76,9 @@ Highcharts.chart('container', {
     plotOptions: {
         dotplot: {
             itemPadding: 0,
-            // One dot per row keeps the columns readable as a count. On a
-            // very wide screen two would otherwise fit
-            slotsPerBar: 1
+            // One dot per row keeps the columns countable on a wide
+            // screen
+            slotsPerColumn: 1
         },
         series: {
             stacking: 'normal'

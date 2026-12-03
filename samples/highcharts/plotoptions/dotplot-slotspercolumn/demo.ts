@@ -22,7 +22,7 @@ Highcharts.chart('container', {
             groupPadding: 0.2,
             itemPadding: 0.05,
             pointPadding: 0.1,
-            slotsPerBar: 3
+            slotsPerColumn: 3
         }
     },
     series: [{

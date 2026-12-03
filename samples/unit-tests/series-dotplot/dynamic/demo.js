@@ -1,8 +1,8 @@
 QUnit.test('Dot plot rendering, states and legend', assert => {
     const chart = Highcharts.chart('container', {
         chart: {
-            // Redraws are immediate, so that updates can be asserted
-            // right away, while the series still animates in
+            // Redraws are immediate, so updates can be asserted
+            // while the series still animates in
             animation: false,
             type: 'dotplot'
         },
@@ -20,9 +20,7 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
         point = series.points[0],
         group = series.group,
         dotCount = () => series.points[0].graphic.element.childNodes.length,
-        // The dots inherit their fill from the point group, so the
-        // effective colour has to be read from the computed style rather
-        // than from an attribute.
+        // The dots inherit their fill from the point group
         dotFill = () => window.getComputedStyle(
             series.points[0].graphic.element.firstChild
         ).fill;
@@ -48,8 +46,8 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
         'Stale dots should be removed when the point value is lowered'
     );
 
-    // A null point destroys its graphic group, so stale entries left in
-    // point.graphics would be re-used against a destroyed parent.
+    // A null point destroys its graphic group, so stale entries in
+    // point.graphics would point at a destroyed parent
     series.setData([null]);
     assert.strictEqual(
         series.points[0].graphics.length,
@@ -96,20 +94,33 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
 
     series.update({ marker: { symbol: 'rect' } });
     assert.strictEqual(
+        point.graphics[0].symbolName,
+        'rect',
+        'Existing dots should be redrawn when marker.symbol updates'
+    );
+
+    assert.strictEqual(
         series.legendItem.symbol.element.tagName,
         'rect',
         'The legend should follow marker.symbol, so an equalizer chart ' +
         'gets a rectangle'
     );
 
-    // Twenty-two dots in rows of four fill five rows and a half, so the
-    // series above it has to continue in that half-filled row
+    series.update({ marker: { symbol: 'url(graphics/sun.png)' } });
+    assert.strictEqual(
+        series.legendItem.symbol?.element.tagName,
+        'rect',
+        'A symbol the legend cannot draw should keep the default ' +
+        'rectangle instead of leaving the legend empty'
+    );
+
+    // Twenty-two dots in rows of four leave a half-filled row
     chart.update({
         plotOptions: {
             dotplot: {
                 itemPadding: 0,
                 marker: { symbol: 'circle' },
-                slotsPerBar: 4
+                slotsPerColumn: 4
             },
             series: {
                 stacking: 'normal'
@@ -156,6 +167,93 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
     );
 });
 
+QUnit.test('Dot plot on a reversed axis', assert => {
+    const chart = Highcharts.chart('container', {
+        chart: {
+            animation: false,
+            height: 400,
+            type: 'dotplot',
+            width: 600
+        },
+        plotOptions: {
+            series: {
+                animation: false
+            }
+        },
+        yAxis: {
+            max: 20,
+            min: 0
+        },
+        series: [{
+            data: [5]
+        }]
+    });
+
+    const dots = () => chart.series[0].points[0].graphics,
+        top = () => Math.min(...dots().map(graphic => graphic.attr('y'))),
+        bottom = () => Math.max(...dots().map(
+            graphic => graphic.attr('y') + graphic.attr('height')
+        ));
+
+    // The dots grow away from the threshold, so the far gap mirrors
+    const gapBelow = chart.plotHeight - bottom();
+
+    chart.yAxis[0].update({ reversed: true });
+
+    assert.ok(
+        top() >= 0 && bottom() <= chart.plotHeight,
+        'The dots should stay inside the plot area on a reversed axis'
+    );
+
+    assert.strictEqual(
+        Math.round(top() * 100),
+        Math.round(gapBelow * 100),
+        'A reversed axis should mirror the column, so the dots hang from ' +
+        'the threshold instead of standing on it'
+    );
+});
+
+QUnit.test('Dot plot in styled mode', assert => {
+    const chart = Highcharts.chart('container', {
+        chart: {
+            animation: false,
+            styledMode: true,
+            type: 'dotplot'
+        },
+        plotOptions: {
+            series: {
+                animation: false
+            }
+        },
+        series: [{
+            data: [3]
+        }, {
+            data: [2]
+        }]
+    });
+
+    const group = chart.series[1].points[0].graphic;
+
+    assert.ok(
+        group.element.getAttribute('class').indexOf('highcharts-point') > -1,
+        'The point group should carry the point class the CSS hooks on'
+    );
+
+    assert.strictEqual(
+        chart.series[1].points[0].graphics[0].element.hasAttribute('fill'),
+        false,
+        'The dots should leave the fill to CSS, so that they inherit the ' +
+        'colour given to the point group'
+    );
+
+    assert.strictEqual(
+        group.element.getAttribute('fill'),
+        null,
+        'The point group should not be given a fill outside styled mode ' +
+        'either, since the colour comes from the color class'
+    );
+});
+
 QUnit.test('Dot plot grid', assert => {
     const chart = Highcharts.chart('container', {
         chart: {
@@ -170,8 +268,8 @@ QUnit.test('Dot plot grid', assert => {
                 stacking: 'normal'
             }
         },
-        // The totals of the two series are far apart, so a slot count
-        // based on one series alone doesn't fit the other
+        // The totals are far apart, so a count from one series alone
+        // doesn't fit the other
         series: [{
             data: [120, 90, 140, 110]
         }, {
@@ -186,18 +284,41 @@ QUnit.test('Dot plot grid', assert => {
         Math.round(lower.graphics[0].attr('height') * 100),
         Math.round(upper.graphics[0].attr('height') * 100),
         'Stacked series should share one grid of dots, also when the ' +
-        'number of slots per bar is found automatically'
+        'number of slots per column is found automatically'
     );
 
-    // The slot count belongs to the column, so the second series can't
-    // bring its own and break the grid the first one set up
-    chart.series[0].update({ slotsPerBar: 3 }, false);
-    chart.series[1].update({ slotsPerBar: 7 });
+    // The slot count belongs to the column, not to a series
+    chart.series[0].update({ slotsPerColumn: 3 }, false);
+    chart.series[1].update({ slotsPerColumn: 7 });
 
     assert.strictEqual(
         Math.round(chart.series[1].points[0].graphics[0].attr('height')),
         Math.round(chart.series[0].points[0].graphics[0].attr('height')),
         'The dots should keep one size when the series of a stack ask ' +
         'for a different number of slots'
+    );
+
+    // Narrow columns leave less width than one dot needs, and the cap
+    // can't go below a single slot
+    chart.series[1].remove(false);
+    chart.series[0].update({
+        data: new Array(20).fill(2),
+        slotsPerColumn: 1
+    }, false);
+    chart.xAxis[0].update({
+        categories: new Array(20).fill(0).map((value, index) => 'c' + index)
+    });
+
+    const dot = chart.series[0].points[0].graphics[0];
+
+    assert.ok(
+        dot.attr('width') <= chart.series[0].columnMetrics.paddedWidth,
+        'A dot should never be wider than the space its column owns'
+    );
+
+    assert.strictEqual(
+        Math.round(dot.attr('width')),
+        Math.round(dot.attr('height')),
+        'A dot that gives up its width should stay square'
     );
 });
