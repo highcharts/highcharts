@@ -4431,8 +4431,14 @@ class Chart {
 
             // It is not necessary to calculate extremes on ordinal axis,
             // because they are already calculated, so we don't want to override
-            // them.
-            if (!axis.isOrdinal || scale !== 1 || reset) {
+            // them. Mouse wheel panning is the exception, as the ordinal pan
+            // handler leaves it to the regular transform.
+            if (
+                !axis.isOrdinal ||
+                scale !== 1 ||
+                reset ||
+                trigger === 'mousewheel'
+            ) {
                 // If the new range spills over, either to the min or max,
                 // adjust it.
                 if (newMin < floor) {

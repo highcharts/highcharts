@@ -85,8 +85,7 @@ QUnit.test('Mouse wheel zoom on chart', function (assert) {
 });
 
 QUnit.test(
-    'Mouse wheel drop timers and pan remainders are isolated per chart ' +
-    '(#25099)',
+    'Mouse wheel drop timers are isolated per chart (#25099)',
     function (assert) {
         const clock = TestUtilities.lolexInstall();
         const container1 = document.getElementById('container');
@@ -144,46 +143,14 @@ QUnit.test(
         chart2.pointer.drop = () => drops2++;
 
         try {
-            const axis = chart1.xAxis[0],
-                // Pixel movement per wheel notch, see MouseWheelZoom.ts
-                notch = 15 * 1.1,
-                pointPixelWidth = axis.translationSlope *
-                    (axis.ordinal.slope || axis.closestPointRange),
-                notches = Math.ceil(pointPixelWidth / notch),
-                min = axis.min,
-                wheel = (chart, deltaY, shiftKey) => new TestController(chart)
-                    .mouseWheel(300, 150, {
-                        deltaY,
-                        shiftKey,
-                        target: chart.container
-                    });
+            const wheel = chart => new TestController(chart)
+                .mouseWheel(300, 150, {
+                    deltaY: -1000,
+                    target: chart.container
+                });
 
-            // Accumulate just below one point on the first chart
-            for (let i = 0; i < notches - 1; i++) {
-                wheel(chart1, 120, true);
-            }
-
-            assert.strictEqual(
-                axis.min,
-                min,
-                'Sub-point wheel movement should not pan the first chart'
-            );
-
-            // Wheel pan in the opposite direction on the second chart
-            wheel(chart2, -120, true);
-
-            // One more notch on the first chart completes a whole point
-            wheel(chart1, 120, true);
-
-            assert.notStrictEqual(
-                axis.min,
-                min,
-                'Wheel panning on another chart should not reset the ' +
-                'accumulated pan remainder of the first chart'
-            );
-
-            wheel(chart1, -1000);
-            wheel(chart2, -1000);
+            wheel(chart1);
+            wheel(chart2);
 
             clock.tick(400);
 
@@ -208,68 +175,47 @@ QUnit.test(
 );
 
 QUnit.test('Mousewheel panning in x direction', assert => {
-    const chart = Highcharts.chart('container', {
+    const chart = Highcharts.stockChart('container', {
         chart: {
-            zooming: {
-                type: 'x'
-            },
             panning: true,
             panKey: 'shift'
         },
-
+        xAxis: {
+            overscroll: '50%'
+        },
         series: [{
-            data: [
-                23,
-                10,
-                50,
-                100,
-                4,
-                10,
-                23,
-                10,
-                50,
-                100,
-                4,
-                10
-            ]
+            // Gaps like weekends make the axis ordinal
+            data: Array.from(Array(42), (_, i) => [
+                Date.UTC(2024, 0, i + 1),
+                i
+            ]).filter((_, i) => i % 7 < 5)
         }]
     });
 
-    const controller = new TestController(chart);
-    controller.mouseWheel(200, 100, -10000);
-    controller.mouseWheel(200, 100, { deltaY: 10000, shiftKey: true });
+    const axis = chart.xAxis[0],
+        controller = new TestController(chart),
+        wheelPan = deltaY => {
+            for (let i = 0; i < 50; i++) {
+                controller.mouseWheel(200, 100, { deltaY, shiftKey: true });
+            }
+        };
+
+    axis.setExtremes(Date.UTC(2024, 0, 8), Date.UTC(2024, 0, 22));
+
+    wheelPan(1200);
 
     assert.strictEqual(
-        chart.xAxis[0].min,
-        -0.05,
-        'It should be possible to wheel pan up to 0'
+        axis.min,
+        axis.dataMin,
+        'It should be possible to wheel pan all the way to the left'
     );
+
+    wheelPan(-1200);
 
     assert.strictEqual(
-        chart.xAxis[0].max,
-        4.95,
-        'Wheel panning should keep the zoomed range.'
-    );
-
-    // Test with overscroll
-    chart.xAxis[0].update({
-        overscroll: 3
-    });
-
-    for (let i = 0; i < 100; i++) {
-        controller.mouseWheel(200, 100, { deltaY: -120, shiftKey: true });
-    }
-
-    assert.strictEqual(
-        chart.xAxis[0].max,
-        chart.xAxis[0].dataMax + 3,
-        'It should be possible to wheel pan to the end of the overscroll'
-    );
-
-    controller.mouseWheel(200, 100, { deltaY: 120, shiftKey: true });
-
-    assert.ok(
-        chart.xAxis[0].max < chart.xAxis[0].dataMax + 3,
-        'Wheel panning should move back from the end of the overscroll'
+        axis.max,
+        chart.navigator.xAxis.max,
+        'It should be possible to wheel pan all the way to the right, ' +
+        'including the overscroll'
     );
 });

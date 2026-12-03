@@ -20,7 +20,6 @@
 
 import type Chart from '../../Core/Chart/Chart';
 import type Axis from '../../Core/Axis/Axis';
-import type { ChartPanningOptions } from '../../Core/Chart/ChartOptions';
 import type GlobalsBase from '../../Core/GlobalsBase';
 import type PointerEvent from '../../Core/PointerEvent';
 import type MouseWheelZoomOptions from './MouseWheelZoomOptions';
@@ -30,9 +29,11 @@ import H from '../../Core/Globals.js';
 import NBU from '../Annotations/NavigationBindingsUtilities.js';
 import {
     addEvent,
+    clamp,
     defined,
     fireEvent,
     internalClearTimeout,
+    isNumber,
     isObject,
     merge
 } from '../../Shared/Utilities.js';
@@ -60,10 +61,6 @@ const composedClasses: Array<(Function|GlobalsBase)> = [],
     };
 
 const wheelTimers = new WeakMap<Chart, number>();
-// Accumulated sub-point pixel movement for ordinal wheel panning per chart, so
-// that fractional point movements add up across notches instead of being lost
-// to rounding. Reset when the wheel gesture ends or reverses direction.
-const wheelPanRemainders = new WeakMap<Chart, number>();
 type TransformGeometry = Pick<
     NonNullable<Parameters<Chart['transform']>[0]>,
     'from'|'to'
@@ -102,8 +99,6 @@ const scheduleDrop = function (chart: Chart): void {
     wheelTimers.set(
         chart,
         setTimeout((): void => {
-            // End of the gesture, start accumulating from scratch next time.
-            wheelPanRemainders.delete(chart);
             chart.pointer?.drop();
             wheelTimers.delete(chart);
         }, 400)
@@ -166,102 +161,45 @@ const panBy = function (
     chart: Chart,
     howMuch: number,
     allAxes: Array<Axis>,
-    options: MouseWheelZoomOptions,
-    type: ChartPanningOptions['type'] = 'x'
+    options: MouseWheelZoomOptions
 ): boolean {
     const axes = allAxes.filter((axis): boolean =>
         axis.options.panningEnabled && !axis.options.isInternal
     );
 
-    // Nothing to pan (e.g. no zooming type set).
-    if (!axes.length) {
-        return false;
-    }
-
-    const chartOptions = chart.options.chart,
-        prevPanning = chartOptions.panning,
-        ordinalAxis = chart.xAxis[0];
-
-    // To keep the on-screen pan speed constant at different zoom levels,
-    // accumulate the pixel movement and pan only when it adds up to
-    // a whole point. Keep any leftover pixels for the next notch.
-    let panX = howMuch;
-    if (type !== 'y' && ordinalAxis?.isOrdinal && ordinalAxis.ordinal) {
-        const pointPixelWidth = ordinalAxis.translationSlope * (
-            ordinalAxis.ordinal.slope ||
-            ordinalAxis.closestPointRange ||
-            ordinalAxis.ordinal.overscrollPointsRange ||
-            0
-        );
-        if (pointPixelWidth) {
-            let remainder = wheelPanRemainders.get(chart) || 0;
-
-            // Restart the accumulation when the scroll direction reverses.
-            if (howMuch * remainder < 0) {
-                remainder = 0;
-            }
-
-            remainder += howMuch;
-
-            // Whole points accumulated so far, truncated towards zero.
-            const ratio = remainder / pointPixelWidth,
-                units = ratio < 0 ? Math.ceil(ratio) : Math.floor(ratio);
-
-            // Keep the sub-point pixel remainder for the next notch.
-            panX = units * pointPixelWidth;
-            wheelPanRemainders.set(chart, remainder - panX);
-        }
-    }
-
-    const panEvent: {
-        originalEvent: { chartX: number; chartY: number };
-        mouseWheel: boolean;
-        defaultPrevented?: boolean;
-    } = {
-        originalEvent: { chartX: panX, chartY: howMuch },
-        mouseWheel: true
-    };
-
-    // The pan event carries the wheel delta as `chartX`, so measure it from
-    // zero. The ordinal axis stores `lastPanX` after each pan, which would
-    // otherwise be subtracted from the next delta.
-    chart.mouseDownX = chart.lastPanX = 0;
-    chart.mouseDownY = 0;
-
-    chartOptions.panning = {
-        enabled: prevPanning?.enabled ?? true,
-        type
-    };
-
     let hasPanned = false;
 
-    // Fire the `pan` event so that registered pan handlers (such as the
-    // ordinal axis) get a chance to handle it. For regular axes, the default
-    // function below performs the transform.
-    fireEvent(chart, 'pan', panEvent, (): void => {
-        hasPanned = chart.transform({
-            axes,
-            to: {
-                x: howMuch,
-                y: howMuch
-            },
-            trigger: 'mousewheel',
-            allowResetButton: options.showResetButton
+    // Fire the `pan` event like a regular pan, so that pan handlers can
+    // prepare the axes, for example to allow panning into the overscroll.
+    fireEvent(chart, 'pan', {
+        originalEvent: { chartX: howMuch, chartY: howMuch },
+        mouseWheel: true
+    }, (): void => {
+        let panX = howMuch;
+
+        // On ordinal axes, the same length spans a different value range
+        // depending on gaps in the data. Stop the pan at the edges in pixels,
+        // otherwise the transform keeps the value range and zooms out.
+        for (const axis of axes) {
+            const { dataMin, dataMax, min, max } = axis.getExtremes(),
+                offset = axis.minPixelPadding || 0;
+
+            if (axis.horiz && axis.isOrdinal && isNumber(dataMin)) {
+                panX = clamp(
+                    panX,
+                    axis.len - offset -
+                        axis.toPixels(Math.max(dataMax, max), true),
+                    offset - axis.toPixels(Math.min(dataMin, min), true)
+                );
+            }
+        }
+
+        // Move the imaginary reference point by the wheel delta, without
+        // scaling, so that the axes pan.
+        hasPanned = transformBy(chart, axes, options, {
+            to: { x: panX, y: howMuch }
         });
     });
-
-    chartOptions.panning = prevPanning;
-
-    // An axis pan handler that intercepts the pan (e.g. the ordinal axis)
-    // prevents the default and performs the pan itself, so treat a prevented
-    // default as a successful pan.
-    if (panEvent.defaultPrevented) {
-        hasPanned = true;
-    }
-
-    if (hasPanned) {
-        scheduleDrop(chart);
-    }
 
     return hasPanned;
 };
@@ -330,8 +268,7 @@ function onAfterGetContainer(this: Chart): void {
                         this,
                         delta * 15 * wheelSensitivity,
                         getAxes(panType),
-                        wheelZoomOptions,
-                        panType
+                        wheelZoomOptions
                     );
 
                     // Prevent page scroll

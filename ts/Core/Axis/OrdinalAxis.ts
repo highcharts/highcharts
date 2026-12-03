@@ -607,6 +607,8 @@ namespace OrdinalAxis {
             panning?.type !== 'y' &&
             xAxis.options.ordinal &&
             xAxis.series.length &&
+            // Mouse wheel panning is handled like a regular axis pan
+            !e.mouseWheel &&
             // On touch devices, let default function handle the pinching
             (!e.touches || e.touches.length <= 1)
         ) {
@@ -626,9 +628,10 @@ namespace OrdinalAxis {
                     xAxis.translationSlope *
                     (xAxis.ordinal.slope || (closestPointRange as any))
                 ),
-                movedPixels = lastPanX - chartX,
                 // How many ordinal units did we move?
-                movedUnits = Math.round(movedPixels / pointPixelWidth),
+                movedUnits = Math.round(
+                    (lastPanX - chartX) / pointPixelWidth
+                ),
                 // Get index of all the chart's points
                 extendedOrdinalPositions = xAxis.ordinal.getExtendedPositions(),
                 extendedAxis = {
@@ -642,12 +645,10 @@ namespace OrdinalAxis {
             let trimmedRange,
                 ordinalPositions;
 
-            // Make sure panning to the edges does not decrease the zoomed
-            // range. Check the unrounded direction, so that small movements
-            // away from the edge, like a mouse wheel notch, are not blocked.
+            // Make sure panning to the edges does not decrease the zoomed range
             if (
-                (min <= dataMin && movedPixels <= 0) ||
-                (max >= dataMax + overscroll && movedPixels >= 0)
+                (min <= dataMin && movedUnits <= 0) ||
+                (max >= dataMax + overscroll && movedUnits >= 0)
             ) {
                 // At the x-axis data edge, with vertical panning enabled, fall
                 // back to the base pan so the y-axis can still be panned,
@@ -663,9 +664,7 @@ namespace OrdinalAxis {
             } else if (!extendedAxis.ordinal.positions) {
                 runBase = true;
 
-            } else if (
-                Math.abs(movedUnits) > ((e).mouseWheel ? 0 : 1)
-            ) {
+            } else if (Math.abs(movedUnits) > 1) {
 
                 // Remove active points for shared tooltip
                 if (hoverPoints) {
@@ -739,7 +738,20 @@ namespace OrdinalAxis {
         // Revert to the linear chart.pan version
         if (runBase || (panning && /y/.test(panning.type))) {
             if (overscroll && isNumber(xAxis.dataMax)) {
-                xAxis.max = xAxis.dataMax + overscroll;
+                const navigatorMax = chart.navigator?.navigatorEnabled &&
+                    chart.navigator.xAxis.max;
+
+                // A percentage or pixel overscroll is relative to the zoomed
+                // range, so let the mouse wheel pan to the end of the
+                // navigator instead, like the scrollbar does.
+                xAxis.max = e.mouseWheel && isNumber(navigatorMax) ?
+                    navigatorMax :
+                    xAxis.dataMax + overscroll;
+
+                // The max is only extended to allow panning into the
+                // overscroll, so recalculate it even if the pan does not change
+                // the extremes.
+                xAxis.forceRedraw = true;
             }
         } else {
             e.preventDefault();
