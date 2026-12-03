@@ -1656,11 +1656,17 @@ class SVGRenderer implements SVGRendererBase {
                 // if there's no cached sizes.
                 img.attr({ width: 0, height: 0 });
 
+                const onImageSettled = (): void => {
+                    const chart = charts[ren.chartIndex];
+                    ren.asyncCounter--;
+                    if (!ren.asyncCounter && chart && !chart.hasLoaded) {
+                        chart.onload();
+                    }
+                };
+
                 // Create a dummy JavaScript image to get the width and height.
                 createElement('img', {
                     onload: function (this: SVGDOMElement): void {
-
-                        const chart = charts[ren.chartIndex];
 
                         // Special case for SVGs on IE11, the width is not
                         // accessible until the image is part of the DOM
@@ -1692,11 +1698,12 @@ class SVGRenderer implements SVGRendererBase {
 
                         // Fire the load event when all external images are
                         // loaded
-                        ren.asyncCounter--;
-                        if (!ren.asyncCounter && chart && !chart.hasLoaded) {
-                            chart.onload();
-                        }
+                        onImageSettled();
                     },
+                    // If the image fails to load (404, CSP, offline), still
+                    // count it as settled so the chart load event fires
+                    // (#25735)
+                    onerror: onImageSettled,
                     src: imageSrc
                 });
                 this.asyncCounter++;
