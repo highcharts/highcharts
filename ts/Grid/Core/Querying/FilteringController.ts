@@ -171,22 +171,28 @@ class FilteringController {
         }
 
         if (operator === 'oneOf') {
-            // One equality check per selected value, which the size of a
-            // value list keeps small. An empty list matches no row, as an
-            // `or` of nothing. A blank entry matches the empty cells.
+            // An empty list matches no row. A blank entry matches the empty
+            // cells, which `in` does not cover.
             if (!isArray(value)) {
                 return;
             }
 
-            const conditions = value.map((item): FilterCondition => (
-                defined(item) && item !== '' ?
-                    { columnId, operator: '===', value: item } :
-                    { columnId, operator: 'empty', value: null }
-            ));
+            const values = value.filter(
+                    (item): boolean => defined(item) && item !== ''
+                ),
+                inCondition: FilterCondition = {
+                    columnId,
+                    operator: 'in',
+                    value: values
+                };
 
-            return conditions.length === 1 ?
-                conditions[0] :
-                { operator: 'or', conditions };
+            return values.length < value.length ? {
+                operator: 'or',
+                conditions: [
+                    inCondition,
+                    { columnId, operator: 'empty', value: null }
+                ]
+            } : inCondition;
         }
 
         // The other operators compare the cell with a single value.

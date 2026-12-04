@@ -579,6 +579,9 @@ test.describe('Grid value list filtering (oneOf)', () => {
     test('Blanks match null and empty cells', async ({ page }) => {
         await setValues(page, [null]);
         await verifyRowCount(page, 2);
+
+        await setValues(page, [null, 'Germany']);
+        await verifyRowCount(page, 4);
     });
 
     test('Replaces the other operators with the value list', async ({
