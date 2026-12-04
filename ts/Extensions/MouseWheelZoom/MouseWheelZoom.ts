@@ -25,15 +25,27 @@ import type PointerEvent from '../../Core/PointerEvent';
 import type MouseWheelZoomOptions from './MouseWheelZoomOptions';
 import type DOMElementType from '../../Core/Renderer/DOMElementType';
 
+import H from '../../Core/Globals.js';
 import NBU from '../Annotations/NavigationBindingsUtilities.js';
 import {
     addEvent,
+    clamp,
     defined,
+    fireEvent,
     internalClearTimeout,
+    isNumber,
     isObject,
     merge
 } from '../../Shared/Utilities.js';
 const { getAssignedAxis } = NBU;
+const isApple = /Mac|iPhone|iPad|iPod/.test(H.userAgent);
+
+/** @internal */
+declare module '../../Core/PointerEvent' {
+    interface PointerEvent {
+        deltaX?: number;
+    }
+}
 
 /* *
  *
@@ -48,7 +60,11 @@ const composedClasses: Array<(Function|GlobalsBase)> = [],
         showResetButton: false
     };
 
-let wheelTimer: number;
+const wheelTimers = new WeakMap<Chart, number>();
+type TransformGeometry = Pick<
+    NonNullable<Parameters<Chart['transform']>[0]>,
+    'from'|'to'
+>;
 
 /* *
  *
@@ -68,30 +84,58 @@ const optionsToObject = (
     return merge(defaultOptions, options);
 };
 
+/** @internal */
+const scheduleDrop = function (chart: Chart): void {
+    const wheelTimer = wheelTimers.get(chart);
+
+    if (defined(wheelTimer)) {
+        internalClearTimeout(wheelTimer);
+    }
+
+    // Some time after the last mousewheel event, run drop. In case any of
+    // the affected axes had `startOnTick` or `endOnTick`, they will be
+    // re-adjusted now. Timers are per chart so a wheel on another chart
+    // does not cancel this one (#25099).
+    wheelTimers.set(
+        chart,
+        setTimeout((): void => {
+            chart.pointer?.drop();
+            wheelTimers.delete(chart);
+        }, 400)
+    );
+};
+
+/** @internal */
+const transformBy = function (
+    chart: Chart,
+    axes: Array<Axis>,
+    options: MouseWheelZoomOptions,
+    geometry: TransformGeometry
+): boolean {
+    const hasTransformed = chart.transform({
+        axes,
+        ...geometry,
+        trigger: 'mousewheel',
+        allowResetButton: options.showResetButton
+    });
+
+    if (hasTransformed) {
+        scheduleDrop(chart);
+    }
+
+    return hasTransformed;
+};
 
 /** @internal */
 const zoomBy = function (
     chart: Chart,
     howMuch: number,
-    xAxis: Array<Axis>,
-    yAxis: Array<Axis>,
+    axes: Array<Axis>,
     mouseX: number,
     mouseY: number,
     options: MouseWheelZoomOptions
 ): boolean {
-    const type = (options.type ?? chart.zooming.type ?? '');
-
-    let axes: Array<Axis> = [];
-    if (type === 'x') {
-        axes = xAxis;
-    } else if (type === 'y') {
-        axes = yAxis;
-    } else if (type === 'xy') {
-        axes = chart.axes;
-    }
-
-    const hasZoomed = chart.transform({
-        axes,
+    return transformBy(chart, axes, options, {
         // Create imaginary reference and target rectangles around the mouse
         // point that scales up or down with `howMuch`;
         to: {
@@ -107,25 +151,57 @@ const zoomBy = function (
             y: mouseY - 5 * howMuch,
             width: 10 * howMuch,
             height: 10 * howMuch
-        },
-        trigger: 'mousewheel',
-        allowResetButton: options.showResetButton
+        }
     });
+};
 
-    if (hasZoomed) {
-        if (defined(wheelTimer)) {
-            internalClearTimeout(wheelTimer);
+
+/** @internal */
+const panBy = function (
+    chart: Chart,
+    howMuch: number,
+    allAxes: Array<Axis>,
+    options: MouseWheelZoomOptions
+): boolean {
+    const axes = allAxes.filter((axis): boolean =>
+        axis.options.panningEnabled && !axis.options.isInternal
+    );
+
+    let hasPanned = false;
+
+    // Fire the `pan` event like a regular pan, so that pan handlers can
+    // prepare the axes, for example to allow panning into the overscroll.
+    fireEvent(chart, 'pan', {
+        originalEvent: { chartX: howMuch, chartY: howMuch },
+        mouseWheel: true
+    }, (): void => {
+        let panX = howMuch;
+
+        // On ordinal axes, the same length spans a different value range
+        // depending on gaps in the data. Stop the pan at the edges in pixels,
+        // otherwise the transform keeps the value range and zooms out.
+        for (const axis of axes) {
+            const { dataMin, dataMax, min, max } = axis.getExtremes(),
+                offset = axis.minPixelPadding || 0;
+
+            if (axis.horiz && axis.isOrdinal && isNumber(dataMin)) {
+                panX = clamp(
+                    panX,
+                    axis.len - offset -
+                        axis.toPixels(Math.max(dataMax, max), true),
+                    offset - axis.toPixels(Math.min(dataMin, min), true)
+                );
+            }
         }
 
-        // Some time after the last mousewheel event, run drop. In case any of
-        // the affected axes had `startOnTick` or `endOnTick`, they will be
-        // re-adjusted now.
-        wheelTimer = setTimeout((): void => {
-            chart.pointer?.drop();
-        }, 400);
-    }
+        // Move the imaginary reference point by the wheel delta, without
+        // scaling, so that the axes pan.
+        hasPanned = transformBy(chart, axes, options, {
+            to: { x: panX, y: howMuch }
+        });
+    });
 
-    return hasZoomed;
+    return hasPanned;
 };
 
 /** @internal */
@@ -147,32 +223,75 @@ function onAfterGetContainer(this: Chart): void {
                 e.chartX - this.plotLeft,
                 e.chartY - this.plotTop
             ) && allowZoom) {
-
-                const wheelSensitivity = wheelZoomOptions.sensitivity || 1.1,
-                    delta = e.detail || ((e.deltaY || 0) / 120),
-                    xAxisCoords = getAssignedAxis(
+                const xAxisCoords = getAssignedAxis(
                         pointer.getCoordinates(e).xAxis
                     ),
                     yAxisCoords = getAssignedAxis(
                         pointer.getCoordinates(e).yAxis
+                    ),
+                    xAxis = xAxisCoords ? [xAxisCoords.axis] : this.xAxis,
+                    yAxis = yAxisCoords ? [yAxisCoords.axis] : this.yAxis;
+
+                const getAxes = (type?: string): Array<Axis> => {
+                    switch (type) {
+                        case 'x':
+                            return xAxis;
+                        case 'y':
+                            return yAxis;
+                        case 'xy':
+                            return this.axes;
+                        default:
+                            return [];
+                    }
+                };
+
+                const zoomType = wheelZoomOptions.type ?? this.zooming.type,
+                    panning = this.options.chart.panning,
+                    panningEnabled = isObject(panning) ?
+                        panning.enabled : panning,
+                    // A panning object decides the panning direction,
+                    // otherwise pan in the zooming direction.
+                    panType = isObject(panning) ? panning.type : zoomType;
+                const panKey = this.options.chart.panKey,
+                    panKeyPressed = panKey && e[`${panKey}Key`],
+                    // On Apple platforms, holding shift natively moves the
+                    // wheel delta from deltaY to deltaX, so swap it back.
+                    deltaY = panKeyPressed && panKey === 'shift' && isApple ?
+                        e.deltaY || e.deltaX :
+                        e.deltaY,
+                    wheelSensitivity = wheelZoomOptions.sensitivity || 1.1,
+                    delta = e.detail || ((deltaY || 0) / 120);
+
+                if (panKeyPressed && panningEnabled) {
+                    // Pan
+                    const hasPanned = panBy(
+                        this,
+                        delta * 15 * wheelSensitivity,
+                        getAxes(panType),
+                        wheelZoomOptions
                     );
 
-                const hasZoomed = zoomBy(
-                    this,
-                    Math.pow(
-                        wheelSensitivity,
-                        delta
-                    ),
-                    xAxisCoords ? [xAxisCoords.axis] : this.xAxis,
-                    yAxisCoords ? [yAxisCoords.axis] : this.yAxis,
-                    e.chartX,
-                    e.chartY,
-                    wheelZoomOptions
-                );
+                    // Prevent page scroll
+                    if (hasPanned) {
+                        e.preventDefault?.();
+                    }
+                } else {
+                    const hasZoomed = zoomBy(
+                        this,
+                        Math.pow(
+                            wheelSensitivity,
+                            delta
+                        ),
+                        getAxes(zoomType),
+                        e.chartX,
+                        e.chartY,
+                        wheelZoomOptions
+                    );
 
-                // Prevent page scroll
-                if (hasZoomed) {
-                    e.preventDefault?.();
+                    // Prevent page scroll
+                    if (hasZoomed) {
+                        e.preventDefault?.();
+                    }
                 }
             }
 
@@ -221,6 +340,10 @@ export default MouseWheelZoomComposition;
  * [chart.zooming.type](chart.zooming.type) is set. It can be disabled by
  * setting this option to `false`.
  *
+ * When [chart.panning](#chart.panning) is enabled and the
+ * [chart.panKey](#chart.panKey) is held, scrolling the mouse wheel pans the
+ * chart instead of zooming it.
+ *
  * @type      {boolean|object}
  * @since 11.1.0
  * @requires  modules/mouse-wheel-zoom
@@ -228,6 +351,10 @@ export default MouseWheelZoomComposition;
  *            Enable or disable
  * @sample    {highstock} stock/mouse-wheel-zoom/enabled
  *            Enable or disable
+ * @sample    {highcharts} highcharts/mouse-wheel-zoom/mouse-wheel-panning
+ *            Mouse wheel panning
+ * @sample    {highstock} stock/mouse-wheel-zoom/mouse-wheel-panning
+ *            Mouse wheel panning
  * @apioption chart.zooming.mouseWheel
  */
 
@@ -244,7 +371,7 @@ export default MouseWheelZoomComposition;
 /**
  * Adjust the sensitivity of the zoom. Sensitivity of mouse wheel or trackpad
  * scrolling. `1` is no sensitivity, while with `2`, one mouse wheel delta will
- * zoom in `50%`.
+ * zoom in `50%`. Also scales the speed of mouse wheel panning.
  *
  * @type      {number}
  * @default   1.1
