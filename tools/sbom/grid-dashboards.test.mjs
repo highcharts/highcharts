@@ -28,10 +28,25 @@ const mathModule = 'es-modules/Data/Modifiers/MathModifier.js';
 const dashboardsModules = [[layoutEntry, layoutModule], [mathEntry, mathModule]];
 const externalLiteral = 'external-layout-fixture'.repeat(12);
 const products = {
-    'grid-lite': { title: 'Highcharts Grid', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
-    'grid-pro': { title: 'Highcharts Grid Pro', group: 'Grid', pinned: '3.2.0', unpinned: '3.2.1', modulePath: globals },
+    'grid-lite': {
+        title: 'Highcharts Grid',
+        zipProduct: 'Highcharts-Grid-Lite',
+        group: 'Grid',
+        pinned: '3.2.0',
+        unpinned: '3.2.1',
+        modulePath: globals
+    },
+    'grid-pro': {
+        title: 'Highcharts Grid Pro',
+        zipProduct: 'Highcharts-Grid-Pro',
+        group: 'Grid',
+        pinned: '3.2.0',
+        unpinned: '3.2.1',
+        modulePath: globals
+    },
     dashboards: {
         title: 'Highcharts Dashboards',
+        zipProduct: 'Highcharts-Dashboards',
         group: 'Dashboards',
         pinned: '4.2.3',
         unpinned: '4.2.4',
@@ -41,6 +56,24 @@ const products = {
 
 function sha256(value) {
     return createHash('sha256').update(value).digest('hex');
+}
+
+function mockPublishedZip(t, product, version, bytes) {
+    const filename = `${products[product].zipProduct}-${version}.zip`;
+    const zipUrl = `https://code.highcharts.com/zips/${filename}`;
+    const digest = createHash('sha512').update(bytes).digest('hex');
+    t.mock.method(globalThis, 'fetch', async url => {
+        switch (String(url)) {
+            case zipUrl:
+                return new Response(bytes);
+            case zipUrl + '.sha512':
+                return new Response(`${digest}  ${filename}\n`);
+            case 'https://code.highcharts.com/products.json':
+                return Response.json({});
+            default:
+                throw new Error(`Unexpected fixture URL ${url}`);
+        }
+    });
 }
 
 function staleMappings(mapText) {
@@ -258,7 +291,7 @@ for (const [product, { group, pinned, unpinned, modulePath }] of Object.entries(
             const output = join(root, 'reports');
             const zipBytes = await readFile(await writeZip());
             await mkdir(output);
-            t.mock.method(globalThis, 'fetch', async () => new Response(zipBytes));
+            mockPublishedZip(t, product, version, zipBytes);
             const record = { artifacts: [] };
             await analyzeRelease([product], { npm }, root, output, { [product]: record });
 
@@ -290,7 +323,7 @@ test('writes independent Dashboards module evidence and merges occurrences in bo
     const output = join(root, 'reports');
     const zipBytes = await readFile(await writeZip());
     await mkdir(output);
-    t.mock.method(globalThis, 'fetch', async () => new Response(zipBytes));
+    mockPublishedZip(t, 'dashboards', npm.version, zipBytes);
     const record = { artifacts: [] };
     await analyzeRelease(['dashboards'], { npm }, root, output, { dashboards: record });
 

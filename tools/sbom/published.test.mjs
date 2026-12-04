@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 import { test } from 'node:test';
@@ -21,6 +21,27 @@ import { analyzeRelease, readPublishedTarball } from './published.mjs';
 
 function sha256(bytes) {
     return createHash('sha256').update(bytes).digest('hex');
+}
+
+function sha512(bytes) {
+    return createHash('sha512').update(bytes).digest('hex');
+}
+
+function mockPublishedZips(t, root, archives) {
+    t.mock.method(globalThis, 'fetch', async url => {
+        const { pathname } = new URL(url);
+        assert.equal(String(url), `https://code.highcharts.com${pathname}`);
+        if (pathname === '/products.json') {
+            return Response.json({});
+        }
+        const zipPath = pathname.replace(/\.sha512$/u, '');
+        const archive = archives.get(zipPath);
+        if (!archive) {
+            return new Response(null, { status: 404 });
+        }
+        const bytes = await readFile(join(root, archive));
+        return new Response(pathname === zipPath ? bytes : `${sha512(bytes)}  ${basename(zipPath)}\n`);
+    });
 }
 
 async function chartFixture(root, { entry, title, version, modules, map = 'valid', zipFiles = {} }) {
@@ -119,6 +140,82 @@ test('an unavailable Core ZIP preserves the verified npm report and declared dep
     assert.equal(sha256(inventory), artifact.fileIndexSha256);
 });
 
+test('published ZIP checksum evidence binds the archive bytes and exact URL', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'published-zip-checksum-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(join(root, 'code'));
+    const version = '13.1.1';
+    const module = 'es-modules/Core/Fixture.js';
+    const fixture = await chartFixture(root, { entry: 'highcharts.js', title: 'Highcharts JS', version, modules: [module] });
+    const release = chartRelease(version, [...fixture.files, [module, sha256('export {};')]]);
+    const bytes = await readFile(join(root, fixture.archive));
+    const digest = sha512(bytes);
+    const zipName = `Highcharts-${version}.zip`;
+    const zipUrl = `https://code.highcharts.com/zips/${zipName}`;
+    const checksumUrl = zipUrl + '.sha512';
+    const catalogUrl = 'https://code.highcharts.com/products.json';
+    const checksumLine = `${digest}  ${zipName}\n`;
+    const staleDigest = '0'.repeat(128);
+    const verified = { status: 'verified', url: checksumUrl, sha512: digest };
+    const matchingCatalog = { status: 'verified', url: catalogUrl, sha512: digest };
+    function unavailable(status) {
+        return { status: 'unavailable', url: checksumUrl, httpStatus: status };
+    }
+    function catalog(url, checksum) {
+        return { Highcharts: { nr: version, zipURL: url, zipSha512: checksum } };
+    }
+    const scenarios = {
+        match: { proof: verified },
+        'stale digest': { line: `${staleDigest}  ${zipName}\n`, error: /checksum mismatch for/u },
+        'wrong filename': { line: `${digest}  Other.zip\n`, error: /Invalid ZIP checksum/u },
+        'multiple checksum lines': { line: checksumLine.repeat(2), error: /(?:Invalid ZIP checksum|Response exceeds)/u },
+        'forbidden sidecar': { status: 403, proof: unavailable(403) },
+        'missing sidecar': { status: 404, proof: unavailable(404) },
+        'sidecar server error': { status: 500, error: /HTTP 500/u },
+        'matching catalog': { manifest: catalog(zipUrl, digest), proof: { ...verified, catalog: matchingCatalog } },
+        'catalog without sidecar': {
+            status: 404, manifest: catalog(zipUrl, digest), proof: { ...unavailable(404), catalog: matchingCatalog }
+        },
+        'conflicting catalog': { manifest: catalog(zipUrl, staleDigest), error: /checksum mismatch in products\.json/u },
+        'malformed catalog digest': { manifest: catalog(zipUrl, 'malformed'), error: /Invalid ZIP checksum in products\.json/u },
+        'legacy catalog without digest': { manifest: catalog(zipUrl), proof: verified },
+        'same-version catalog URL differs': { manifest: catalog(zipUrl + '?alias', staleDigest), proof: verified }
+    };
+
+    for (const [name, { status = 200, line = checksumLine, manifest = {}, proof, error }] of Object.entries(scenarios)) {
+        await t.test(name, async caseContext => {
+            const output = await mkdtemp(join(root, 'result-'));
+            caseContext.mock.method(globalThis, 'fetch', async url => {
+                switch (String(url)) {
+                    case zipUrl:
+                        return new Response(bytes);
+                    case checksumUrl:
+                        return new Response(status === 200 ? line : null, { status });
+                    case catalogUrl:
+                        return Response.json(manifest);
+                    default:
+                        throw new Error(`Unexpected fixture URL ${url}`);
+                }
+            });
+
+            const record = { artifacts: [] };
+            await analyzeRelease(['core'], release, output, output, { core: record });
+            assert.equal(record.artifacts[0].channel, 'npm');
+            if (error) {
+                assert.match(record.error, error);
+                assert.equal(record.artifacts.length, 1);
+                return;
+            }
+            assert(!Object.hasOwn(record, 'error'));
+            assert.equal(record.artifacts.length, 2);
+            const [, artifact] = record.artifacts;
+            assert.equal(artifact.channel, 'zip');
+            assert.equal(artifact.sha256, sha256(bytes));
+            assert.deepEqual(artifact.publisherChecksum, proof);
+        });
+    }
+});
+
 test('published Core npm retains verified CSS references when the peer ZIP is unavailable', async t => {
     const directory = await mkdtemp(join(tmpdir(), 'published-core-css-'));
     t.after(() => rm(directory, { recursive: true, force: true }));
@@ -185,7 +282,7 @@ for (const [scenario, expectedNote] of [
         const fixture = await chartFixture(root, {
             entry: 'highcharts.js', title: 'Highcharts JS', version, modules: [path], map: scenario, zipFiles
         });
-        t.mock.method(globalThis, 'fetch', async () => new Response(await readFile(join(root, fixture.archive))));
+        mockPublishedZips(t, root, new Map([[`/zips/Highcharts-${version}.zip`, fixture.archive]]));
         const release = chartRelease(version, [
             ...fixture.files, [path, sha256(moduleBytes)], ['highcharts.d.ts', sha256('export {};')]
         ]);
@@ -282,15 +379,11 @@ test('a shared chart npm report combines verified sibling modules and preserves 
     const mapsFixture = await chartFixture(root, {
         entry: 'highmaps.js', title: 'Highcharts Maps', version, modules: [shared, maps], map: 'changed'
     });
-    const archives = new Map([
-        ['Highcharts', coreFixture.archive],
-        ['Highcharts-Stock', stockFixture.archive],
-        ['Highcharts-Maps', mapsFixture.archive]
-    ]);
-    t.mock.method(globalThis, 'fetch', async url => {
-        const archive = archives.get(new URL(url).pathname.split('/').pop().replace(`-${version}.zip`, ''));
-        return archive ? new Response(await readFile(join(root, archive))) : new Response(null, { status: 404 });
-    });
+    mockPublishedZips(t, root, new Map([
+        [`/zips/Highcharts-${version}.zip`, coreFixture.archive],
+        [`/zips/Highcharts-Stock-${version}.zip`, stockFixture.archive],
+        [`/zips/Highcharts-Maps-${version}.zip`, mapsFixture.archive]
+    ]));
     const release = chartRelease(version, [
         ...coreFixture.files, ...stockFixture.files, ...mapsFixture.files,
         ...[shared, stock, maps].map(path => [path, sha256(path)])
@@ -358,7 +451,7 @@ test('Core archive replay merges static ESM edges with sibling bundle evidence i
         archives.set(`/zips/${zipName}-${version}.zip`, fixture.archive);
         npmFiles.push(...fixture.files);
     }
-    t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(join(root, archives.get(new URL(url).pathname)))));
+    mockPublishedZips(t, root, archives);
     const keys = chartEntries.map(([product]) => product);
     const records = Object.fromEntries(keys.map(key => [key, { artifacts: [] }]));
     const release = chartRelease(version, npmFiles);

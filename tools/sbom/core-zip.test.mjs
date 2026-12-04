@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -411,7 +411,7 @@ test('records embedded PDF occurrences only for members with matching bytes', as
         const result = product === 'core' ? verified : await inventory(releaseVersion, product);
         const zipName = product === 'core' ? 'Highcharts' : definition.name.replaceAll(' ', '-');
         const bytes = product === 'core' ? archive : await readFile(join(root, 'core.zip'));
-        archives.set(`/zips/${zipName}-${releaseVersion}.zip`, bytes);
+        archives.set(`https://code.highcharts.com/zips/${zipName}-${releaseVersion}.zip`, bytes);
         files.push([definition.entry, result.entrySha256]);
         const expected = product === 'core' ? verified : existingEvidence;
         assert.deepEqual(result.components, expected.components);
@@ -430,7 +430,20 @@ test('records embedded PDF occurrences only for members with matching bytes', as
             assert.deepEqual(locations(otherVersion, 'fflate'), locations(verified, 'fflate'));
         }
     }
-    t.mock.method(globalThis, 'fetch', async url => new Response(archives.get(new URL(url).pathname)));
+    t.mock.method(globalThis, 'fetch', async url => {
+        const href = String(url);
+        if (href === 'https://code.highcharts.com/products.json') {
+            return Response.json({});
+        }
+        const zipUrl = href.replace(/\.sha512$/u, '');
+        const bytes = archives.get(zipUrl);
+        assert(bytes, `Unexpected fixture URL ${url}`);
+        if (href === zipUrl) {
+            return new Response(bytes);
+        }
+        const digest = createHash('sha512').update(bytes).digest('hex');
+        return new Response(`${digest}  ${basename(new URL(zipUrl).pathname)}\n`);
+    });
     const records = Object.fromEntries(products.map(product => [product, { artifacts: [] }]));
     const npm = {
         manifest: { name: 'highcharts', version: verified.version },

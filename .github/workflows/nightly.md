@@ -202,6 +202,14 @@ The default covers Core, Stock, Maps, Gantt, Dashboards, Grid Lite, Grid Pro,
 React and both Grid React wrappers. Select `react-legacy` explicitly for
 `highcharts-react-official`. Each npm package resolves once to an exact version.
 The report verifies its registry SHA-512 and inventories every packed file.
+For each versioned ZIP, the reader checks the publisher's `.zip.sha512`
+against the downloaded bytes and exact filename. It also checks any
+`zipSha512` in `products.json` that names the same versioned ZIP URL.
+The ZIP artifact's `publisherChecksum` in `index.json` records the outcome.
+A sidecar returning HTTP 403 or 404 is recorded as unavailable, so historical
+releases can still be inventoried. A malformed or conflicting checksum fails
+verification for that product.
+
 Chart products share one npm report and have four distinct ZIP reports.
 Dashboards and Grid compare shipped ZIP code against npm by path and digest.
 Replaying each published chart map provides module evidence for that ZIP
