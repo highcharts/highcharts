@@ -71,8 +71,8 @@ Highcharts.chart('container', {
         align: 'right',
         layout: 'vertical',
         margin: 0,
+        y: -12,
         verticalAlign: 'top',
-        y: 25,
         symbolHeight: 280
     },
 

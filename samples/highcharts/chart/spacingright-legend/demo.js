@@ -9,7 +9,7 @@ Highcharts.chart('container', {
         align: 'right',
         verticalAlign: 'top',
         layout: 'vertical',
-        y: 100
+        y: 70
     },
 
     xAxis: {

@@ -10,6 +10,7 @@ Highcharts.chart('container', {
         layout: 'vertical',
         verticalAlign: 'top',
         itemMarginTop: 10,
+        y: -30,
         bubbleLegend: {
             enabled: true,
             borderWidth: 1,

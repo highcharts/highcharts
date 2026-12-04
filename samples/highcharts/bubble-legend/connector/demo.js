@@ -9,6 +9,7 @@ Highcharts.chart('container', {
         align: 'right',
         layout: 'vertical',
         verticalAlign: 'top',
+        y: -30,
         itemMarginTop: 10,
         bubbleLegend: {
             legendIndex: 4,
