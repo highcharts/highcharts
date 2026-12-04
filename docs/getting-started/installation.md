@@ -174,6 +174,16 @@ If you do not want to load files from `code.highcharts.com`, download the packag
 
 The same loading rules apply: start with the base product or bundle, then add any modules that your charts use.
 
+### Verify a downloaded ZIP
+
+For releases that include a SHA-512 checksum, append `.sha512` to the ZIP URL to download the checksum file. Save both files in the same folder with their original names. Run the command for your platform from that folder, substituting your ZIP filename for `Highcharts-latest.zip`.
+
+- **Linux:** `sha512sum -c Highcharts-latest.zip.sha512`
+- **macOS:** `shasum -a 512 -c Highcharts-latest.zip.sha512`
+- **Windows PowerShell:** `(Get-FileHash .\Highcharts-latest.zip -Algorithm SHA512).Hash -eq ((Get-Content .\Highcharts-latest.zip.sha512 -Raw) -split ' ')[0]`
+
+A match prints `OK` on Linux and macOS or `True` in PowerShell. This checks that the downloaded bytes match the checksum supplied by the CDN.
+
 ## Understanding Highcharts modules
 
 Highcharts is modular. The base library gives you standard charting, and additional functionality is added through modules.
