@@ -171,3 +171,51 @@ test('validates all product ZIPs before publishing any objects', async t => {
     await assert.rejects(access(zipPath), { code: 'ENOENT' });
     await assert.rejects(access(bucket), { code: 'ENOENT' });
 });
+
+test('publishes suffixed Highcharts family ZIPs with their own checksums', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'highcharts-family-zip-checksums-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const runHighchartsTask = runTask.bind(null, root, 'Highcharts');
+    const dist = join(root, 'build', 'dist');
+    const products = {
+        Highcharts: 'highcharts',
+        'Highcharts Stock': 'highstock',
+        'Highcharts Maps': 'highmaps',
+        'Highcharts Gantt': 'gantt'
+    };
+    const release = '13.1.1-rc.2';
+    const propertiesPath = require.resolve('../../build-properties.json');
+    await mockProducts(root, {});
+    await writeFile(
+        join(root, 'mock-products.cjs'),
+        `require(${JSON.stringify(propertiesPath)}).version = ${JSON.stringify(release)};\n`,
+        { flag: 'a' }
+    );
+    for (const directory of Object.values(products)) {
+        const code = join(dist, directory, 'code');
+        await mkdir(code, { recursive: true });
+        await writeFile(join(code, 'index.js'), `console.log("${directory}");\n`);
+    }
+    await runHighchartsTask('dist-compress');
+    await runHighchartsTask('dist-productsjs');
+    await runHighchartsTask('dist-upload-code', '--dryrun', '--bucket', 'release');
+
+    const published = join(root, 'tmp', 's3', 'release');
+    const manifest = JSON.parse(await readFile(join(published, 'products.json'), 'utf8'));
+    for (const product of Object.keys(products)) {
+        const prefix = product.replaceAll(' ', '-');
+        const name = `${prefix}-${release}.zip`;
+        const zip = await readFile(join(dist, name));
+        const digest = createHash('sha512').update(zip).digest('hex');
+        assert.equal(manifest[product].nr, '13.1.1');
+        assert.equal(manifest[product].zipURL, `https://code.highcharts.com/zips/${name}`);
+        assert.equal(manifest[product].zipSha512, digest);
+        for (const alias of [name, `${prefix}-latest.zip`]) {
+            assert.deepEqual(await readFile(join(published, 'zips', alias)), zip);
+            assert.equal(
+                await readFile(join(published, 'zips', alias + '.sha512'), 'utf8'),
+                `${digest}  ${alias}\n`
+            );
+        }
+    }
+});
