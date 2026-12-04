@@ -24,6 +24,7 @@ This directory contains the Playwright test suite for Highcharts products.
   - [QUnit browser logs](#qunit-browser-logs)
 - [Environment Variables](#environment-variables)
 - [Playwright Visual Comparisons](#playwright-visual-comparisons)
+- [Dashboards Visual Tests](#dashboards-visual-tests)
 - [FAQ](#faq)
 - [Common Issues](#common-issues)
 - [Resources](#resources)
@@ -108,6 +109,7 @@ npx playwright test --project=dashboards
 npx playwright test --project=qunit
 npx playwright test --project=internal
 npx playwright test --project=visual [--update-snapshots]
+npx playwright test --project=dashboards-visual [--update-snapshots=all]
 ```
 
 Available projects include browser variants:
@@ -115,7 +117,7 @@ Available projects include browser variants:
 - `highcharts`, `highcharts-firefox`, `highcharts-webkit`
 - `dashboards`, `dashboards-firefox`, `dashboards-webkit`
 - `qunit`, `qunit-firefox`
-- `visual`, `internal`
+- `visual`, `dashboards-visual`, `internal`
 
 ### By File
 
@@ -923,6 +925,42 @@ Publishing uses `VISUAL_REVIEW_INGESTION_API_KEY` and the PR head SHA, with
 number. Upload failures fail CI, and GitHub artifacts remain available even if
 publishing fails. A numeric visual difference is still a valid completed run and
 is published for review.
+
+## Dashboards Visual Tests
+
+The `dashboards-visual` project (`tests/dashboards/visual/`) takes screenshots of
+the Dashboards demos with `toHaveScreenshot()`, including edit mode and phone
+screen sizes. It runs on Chromium only, after the Highcharts and Dashboards setup
+projects. A screenshot passes when up to 1% of its pixels differ from the
+reference.
+
+References are written to `tests/dashboards/visual/demos.spec.ts-snapshots/`,
+which is ignored by Git. To check a change, take the references on the revision
+to compare with, then run the tests on the change:
+
+```sh
+# On the reference revision
+npx playwright test --project=dashboards-visual --update-snapshots=all
+
+# On the change
+npx playwright test --project=dashboards-visual
+npx playwright show-report
+```
+
+The HTML report shows the expected, actual and diff screenshots.
+
+### CI
+
+The `dashboards-visual-test.yml` workflow runs on pull requests to `master` and
+`dash/**` that change Dashboards, Grid, Data, their CSS, their samples or these
+tests. It takes the references from a build of the target branch, using the
+tests of the pull request and the samples of the target branch. Then it runs the
+tests on the pull request.
+
+Differing screenshots don't fail the check. The workflow lists them in the job
+summary and in a PR comment with a link to the `dashboards-visual` artifact,
+which contains the HTML report and the screenshots. Any other test error fails
+the check. Pull requests from forks get no comment.
 
 ## FAQ
 
