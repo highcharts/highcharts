@@ -997,7 +997,7 @@ class TreemapSeries extends ScatterSeries {
                 // fill used in the style sheet will take precedence over
                 // the fill attribute.
                 if (series.colorAttribs && styledMode) {
-                    // Heatmap is loaded
+                    // Color axis is loaded
                     extend<CSSObject|SVGAttributes>(
                         css,
                         series.colorAttribs(point as any)
