@@ -29,10 +29,10 @@ export default {
         step: 0.05
     }],
     controlsDescription: 'A row of dots has to fit the width of the ' +
-        'column, so above a certain number of slots the series keeps the ' +
-        'ones that fit and leaves out the rest. Raising the axis maximum ' +
-        'makes every unit shorter, and lowering the paddings gives the ' +
-        'column more of its category, so both let more dots share a row.',
+        'column, so above a certain number of slots fewer of them are ' +
+        'used. Raising the axis maximum makes every unit shorter, and ' +
+        'lowering the paddings gives the column more of its category, so ' +
+        'both let more dots share a row.',
     modules: ['modules/dotplot'],
     chartOptionsExtra: {
         chart: {

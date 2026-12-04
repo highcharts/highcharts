@@ -1,10 +1,10 @@
-// The dots of a point share one color, so the gradient is applied per
-// dot after rendering, relative to the height of each column.
 const gradients = {
-    up: ['#f0c419', '#157f3d'],
-    down: ['#f0c419', '#c0392b']
+    up: [Highcharts.color('#f0c419'), Highcharts.color('#157f3d')],
+    down: [Highcharts.color('#f0c419'), Highcharts.color('#c0392b')]
 };
 
+// The dots of a point share one color, so the gradient is applied per dot
+// after rendering
 function shadeDots(chart) {
     for (const series of chart.series) {
         for (const point of series.points) {
@@ -13,12 +13,7 @@ function shadeDots(chart) {
                 [from, to] = point.negative ? gradients.down : gradients.up;
 
             graphics.forEach((graphic, index) => {
-                graphic?.attr({
-                    fill: Highcharts.color(from).tweenTo(
-                        Highcharts.color(to),
-                        index / last
-                    )
-                });
+                graphic?.attr({ fill: from.tweenTo(to, index / last) });
             });
         }
     }
@@ -76,8 +71,6 @@ Highcharts.chart('container', {
     plotOptions: {
         dotplot: {
             itemPadding: 0,
-            // One dot per row keeps the columns countable on a wide
-            // screen
             slotsPerColumn: 1
         },
         series: {

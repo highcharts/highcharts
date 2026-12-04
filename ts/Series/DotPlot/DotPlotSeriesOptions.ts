@@ -18,11 +18,9 @@
 
 import type ColumnSeriesOptions from '../Column/ColumnSeriesOptions';
 import type DotPlotPointOptions from './DotPlotPointOptions';
-import type {
-    PointMarkerOptions,
-    PointShortOptions
-} from '../../Core/Series/PointOptions';
+import type { PointShortOptions } from '../../Core/Series/PointOptions';
 import type { SeriesStatesOptions } from '../../Core/Series/SeriesOptions';
+import type { SymbolKey } from '../../Core/Renderer/SVG/SymbolType';
 
 /* *
  *
@@ -86,9 +84,23 @@ export interface DotPlotSeriesOptions extends ColumnSeriesOptions {
     itemPadding?: number;
 
     /**
-     * The marker options for the dots.
+     * The marker options for the dots. A dot is one axis unit across, so
+     * its size follows the axis rather than the marker options.
      */
-    marker?: PointMarkerOptions;
+    marker?: {
+
+        /**
+         * The symbol of the dots. Every dot is drawn in a square slot,
+         * which `rect` fills completely while the round and pointed
+         * symbols leave its corners empty. The legend symbol follows
+         * this option, unless
+         * [legendSymbol](https://api.highcharts.com/highcharts/plotOptions.series.legendSymbol)
+         * is set.
+         *
+         * @default 'circle'
+         */
+        symbol?: SymbolKey;
+    };
 
     /**
      * The maximum number of slots across the width of one column.

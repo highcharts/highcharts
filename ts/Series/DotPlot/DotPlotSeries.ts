@@ -104,11 +104,9 @@ class DotPlotSeries extends ColumnSeries {
     public drawLegendSymbol(legend: Legend, item: Legend.Item): void {
         const options = this.options,
             userSymbol = options.legendSymbol,
-            markerSymbol = options.marker?.symbol as (SymbolKey|undefined),
+            markerSymbol = options.marker?.symbol,
             symbols = this.chart.renderer.symbols;
 
-        // The legend knows `rect` as `rectangle`, and keeps that shape
-        // for symbols it can't draw itself, such as `url(...)`
         options.legendSymbol = userSymbol ?? (
             markerSymbol && markerSymbol !== 'rect' && symbols[markerSymbol] ?
                 markerSymbol :
@@ -133,7 +131,7 @@ class DotPlotSeries extends ColumnSeries {
             for (const other of series.chart.series) {
                 if (
                     other instanceof DotPlotSeries &&
-                    other.visible &&
+                    other.reserveSpace() &&
                     other.options.stacking &&
                     other.stackKey === series.stackKey
                 ) {
@@ -146,10 +144,9 @@ class DotPlotSeries extends ColumnSeries {
     }
 
     /**
-     * The number of dots that the stacked series below a point fill in
-     * the same column, so that the column holds one unbroken grid.
-     * Counted from the axis stacks, because `reversedStacks` lets a
-     * series sit below one that renders after it.
+     * The number of dots that the stacked series below a point fill in the
+     * same column. Counted from the axis stacks, because `reversedStacks`
+     * lets a series sit below one that renders after it.
      * @internal
      */
     private dotsBelow(point: DotPlotPoint): number {
@@ -166,18 +163,16 @@ class DotPlotSeries extends ColumnSeries {
         let dots = 0;
 
         if (stack && span) {
-            for (const index of Object.keys(stack.points)) {
-                const other = stack.points[index];
+            // The stack keeps the entries of series that have stopped
+            // reserving space, so the chart decides what still counts. A
+            // series below this one starts closer to the threshold.
+            for (const other of series.chart.series) {
+                const otherSpan = other.reserveSpace() &&
+                    stack.points[other.index];
 
-                // The stack is also keyed by point name, and only
-                // series closer to the threshold are below this one
-                if (
-                    (/^\d+$/).test(index) &&
-                    other.length > 1 &&
-                    Math.abs(other[0]) < Math.abs(span[0])
-                ) {
+                if (otherSpan && Math.abs(otherSpan[0]) < Math.abs(span[0])) {
                     // A fractional value still fills a whole dot
-                    dots += Math.ceil(Math.abs(other[1] - other[0]));
+                    dots += Math.ceil(Math.abs(otherSpan[1] - otherSpan[0]));
                 }
             }
         }
@@ -192,35 +187,31 @@ class DotPlotSeries extends ColumnSeries {
             renderer = series.chart.renderer,
             seriesMarkerOptions = options.marker,
             itemPadding = options.itemPadding || 0,
-            // As in the column series, animate below the limit only
             updateVerb = series.chart.pointCount <
                 (options.animationLimit || 250) ? 'animate' : 'attr',
             columnWidth = this.points[0]?.shapeArgs?.width || 0,
-            threshold = series.translatedThreshold,
-            // The pixel height of one axis unit, which is one dot
+            base = series.translatedThreshold || 0,
             unitHeight = series.yAxis.transA,
-            // A row of n dots is n units tall and the dots are square,
-            // so n of them need n² units of width. The largest n that
-            // still fits the column is the root of that ratio.
+            // One dot is one axis unit, so a row of n dots is n units tall.
+            // The dots are square, so n of them need n² units of width, and
+            // the largest row that fits the column is the root of that ratio
             maxSlots = unitHeight > 0 ?
                 Math.max(1, Math.floor(Math.sqrt(columnWidth / unitHeight))) :
                 1,
             optionSlots = series.stackSlots(),
-            // The option is an upper bound: narrower dots would no
-            // longer cover the values their row stands for
             slotsPerColumn = isNumber(optionSlots) ?
                 Math.max(1, Math.min(optionSlots, maxSlots)) :
                 maxSlots,
-            // A row is `slotsPerColumn` units tall, so the dots of a
-            // point end where the axis says the point ends. They are
-            // square, so the grid is at most as wide as the column
             size = slotsPerColumn * unitHeight,
-            // A dot wider than the space the column owns would reach
-            // into the next one, so it shrinks inside its row
+            // A dot wider than the space the column owns would reach into
+            // the next one, so it shrinks inside its row
             dotWidth = Math.min(
                 size,
                 series.columnMetrics?.paddedWidth || columnWidth
             ),
+            dotPadding = dotWidth * itemPadding,
+            dotSize = dotWidth - 2 * dotPadding,
+            rowOffset = (size - dotWidth) / 2 + dotPadding,
             axisReversed = !!series.yAxis.reversed;
 
         for (const point of series.points) {
@@ -229,27 +220,15 @@ class DotPlotSeries extends ColumnSeries {
                     pointMarkerOptions.symbol ||
                     seriesMarkerOptions?.symbol
                 ) as SymbolKey,
-                radius =
-                    pointMarkerOptions.radius ??
-                    seriesMarkerOptions?.radius,
                 shapeArgs = point.shapeArgs || {},
                 startX = (shapeArgs.x || 0) + (
                     (shapeArgs.width || 0) -
                     slotsPerColumn * dotWidth
                 ) / 2,
                 positiveYValue = Math.abs(point.y ?? 0),
-                shapeY = (shapeArgs.y || 0),
-                shapeHeight = (shapeArgs.height || 0),
-                base = isNumber(threshold) ?
-                    threshold :
-                    (point.negative ? shapeY : shapeY + shapeHeight),
                 dotsBelow = series.dotsBelow(point),
-                // A series picks up in the slot after the last dot
-                // below it and fills that row before moving on
                 startSlot = dotsBelow % slotsPerColumn,
                 offset = Math.floor(dotsBelow / slotsPerColumn) * size,
-                // Values grow away from the threshold, which points
-                // down the screen on a reversed axis
                 growsDown = !!point.negative !== axisReversed;
 
             let graphics: Array<SVGElement|undefined>,
@@ -259,24 +238,29 @@ class DotPlotSeries extends ColumnSeries {
 
             point.graphics = graphics = point.graphics || [];
 
-            // In styled mode the colors come from CSS on the point group
-            const pointAttr = series.chart.styledMode ?
-                void 0 :
-                series.pointAttribs(
-                    point,
-                    point.selected ? 'select' : void 0
-                );
+            // The renderer leaves `symbolName` unset for image symbols
+            if (point.dotSymbol !== symbol) {
+                point.dotSymbol = symbol;
+                for (const graphic of graphics) {
+                    graphic?.destroy();
+                }
+                graphics.length = 0;
+            }
 
             if (typeof point.y === 'number') {
 
-                const verb = point.graphic ? updateVerb : 'attr';
+                const verb = point.graphic ? updateVerb : 'attr',
+                    pointAttr = series.chart.styledMode ?
+                        void 0 :
+                        series.pointAttribs(
+                            point,
+                            point.selected ? 'select' : void 0
+                        );
 
                 if (!point.graphic) {
                     point.graphic = renderer.g('point').add(series.group);
                 }
 
-                // The symbols inherit fill and stroke from the group,
-                // so that the states applied to it reach them as well
                 if (pointAttr) {
                     point.graphic[verb](pointAttr);
                 }
@@ -284,20 +268,13 @@ class DotPlotSeries extends ColumnSeries {
 
                 for (let val = 0; val < positiveYValue; val++) {
                     const attr = {
-                        x: x + dotWidth * itemPadding,
-                        y: y + (size - dotWidth) / 2 +
-                            dotWidth * itemPadding,
-                        width: dotWidth * (1 - 2 * itemPadding),
-                        height: dotWidth * (1 - 2 * itemPadding),
-                        r: radius
+                        x: x + dotPadding,
+                        y: y + rowOffset,
+                        width: dotSize,
+                        height: dotSize
                     };
 
                     let graphic = graphics[val];
-
-                    // A symbol keeps the shape it was created with
-                    if (graphic && graphic.symbolName !== symbol) {
-                        graphic = graphic.destroy();
-                    }
 
                     if (graphic) {
                         graphic[updateVerb](attr);
@@ -308,8 +285,8 @@ class DotPlotSeries extends ColumnSeries {
                             .add(point.graphic);
 
                         // The renderer gives symbol paths their own
-                        // `fill: none`; dropping it lets them inherit
-                        // from the point group
+                        // `fill: none`; dropping it lets them inherit from
+                        // the point group
                         graphic.element.removeAttribute('fill');
                     }
                     graphic.isActive = true;
@@ -325,8 +302,8 @@ class DotPlotSeries extends ColumnSeries {
                 }
             }
 
-            // Iterate backwards, so that removing a stale graphic
-            // doesn't shift the ones still to be visited
+            // Iterate backwards, so that removing a stale graphic doesn't
+            // shift the ones still to be visited
             for (let i = graphics.length - 1; i >= 0; i--) {
                 const graphic = graphics[i];
                 if (graphic) {

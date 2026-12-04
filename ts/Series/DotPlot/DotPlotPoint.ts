@@ -19,6 +19,7 @@
 import type ColumnPoint from '../Column/ColumnPoint';
 import type DotPlotPointOptions from './DotPlotPointOptions';
 import type DotPlotSeries from './DotPlotSeries';
+import type { SymbolKey } from '../../Core/Renderer/SVG/SymbolType';
 
 /* *
  *
@@ -27,6 +28,11 @@ import type DotPlotSeries from './DotPlotSeries';
  * */
 
 declare class DotPlotPoint extends ColumnPoint {
+    /**
+     * The symbol the dots of the point were drawn with.
+     * @internal
+     */
+    public dotSymbol?: SymbolKey;
     public options: DotPlotPointOptions;
     /** @internal */
     public series: DotPlotSeries;

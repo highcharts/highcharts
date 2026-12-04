@@ -12,7 +12,7 @@
   <highcharts-controls>
     <highcharts-group header="Update options">
       <highcharts-group-description>
-        A row of dots has to fit the width of the column, so above a certain number of slots the series keeps the ones that fit and leaves out the rest. Raising the axis maximum makes every unit shorter, and lowering the paddings gives the column more of its category, so both let more dots share a row.
+        A row of dots has to fit the width of the column, so above a certain number of slots fewer of them are used. Raising the axis maximum makes every unit shorter, and lowering the paddings gives the column more of its category, so both let more dots share a row.
       </highcharts-group-description>
       <highcharts-control path="plotOptions.dotplot.slotsPerColumn" value="3" min="1" max="6" step="1"></highcharts-control>
       <highcharts-control type="number" path="yAxis.max" value="50" min="50" max="100" step="5"></highcharts-control>

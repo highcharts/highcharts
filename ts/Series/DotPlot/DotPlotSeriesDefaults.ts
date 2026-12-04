@@ -61,7 +61,8 @@ const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
     itemPadding: 0.1,
 
     /**
-     * The marker options for the dots.
+     * The marker options for the dots. A dot is one axis unit across, so
+     * its size follows the axis rather than the marker options.
      */
     marker: {
 
