@@ -117,16 +117,6 @@
                             '<style>' + demoCSS.innerText + '</style></defs>'
                         );
                 }
-            } else {
-                const styleElement = document.querySelector('style.highcharts-palette');
-                if (styleElement) {
-                    svg = svg
-                        // Insert highcharts-palette
-                        .replace(
-                            '</defs>',
-                            '<style>' + styleElement.innerText + '</style></defs>'
-                        );
-                }
             }
 
             // Renderer samples
@@ -134,6 +124,18 @@
             if (document.getElementsByTagName('svg').length) {
                 svg = document.getElementsByTagName('svg')[0].outerHTML;
             }
+        }
+
+        // Apply global palette styles to the SVG, whether charts or
+        // renderer samples
+        const styleElement = document.querySelector('style.highcharts-palette');
+        if (styleElement) {
+            svg = svg
+                // Insert highcharts-palette
+                .replace(
+                    '</defs>',
+                    '<style>' + styleElement.innerText + '</style></defs>'
+                );
         }
 
         // HTML serialization uses &nbsp;, which is invalid in standalone SVG.
