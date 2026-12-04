@@ -1,0 +1,17 @@
+/* Grid Pro cell selection */
+.hcg-container .hcg-table.hcg-cells-selectable tbody tr {
+    user-select: none;
+}
+
+.hcg-themed {
+    .hcg-table tbody tr > :where(.hcg-cell).hcg-cell-selected,
+    .hcg-table thead th.hcg-column-selected {
+        --ig-cell-selected-background: var(--hcg-cell-selected-background, var(--ig-column-layer));
+
+        /* Makes a cell hover blend on top of the selection instead of
+           replacing it, like the row selection does. */
+        --ig-row-hover-color: var(--ig-cell-selected-background);
+
+        background: var(--ig-cell-selected-background);
+    }
+}
