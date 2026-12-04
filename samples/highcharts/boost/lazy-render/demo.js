@@ -140,8 +140,7 @@
                             }
                         }
                     };
-                    const el = chart.renderTo;
-                    const rect = el.getBoundingClientRect();
+                    const rect = chart.renderTo.getBoundingClientRect();
                     const observerMargin =
                         intersectionObserver.rootMargin ||
                         '0px 0px 0px 0px';
@@ -225,6 +224,7 @@ Highcharts.charts[49].update({
         text: 'Updated Chart'
     },
     series: [{
+        data: [1, 3, 2, 4],
         color: 'green'
     }]
 });
