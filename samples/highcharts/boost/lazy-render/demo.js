@@ -5,53 +5,16 @@
  *
  * Last update: 2026-12-04
  */
-(({ addEvent, Chart, wrap }) => {
-    // A custom merge function with support for arrays
-    function mergeFunction(...objects) {
-        return objects.reduce((acc, obj) => {
-            for (const key in obj) {
-                if (Array.isArray(acc[key]) && Array.isArray(obj[key])) {
-                    acc[key] = acc[key].map((item, i) => {
-                        if (
-                            typeof item === 'object' &&
-                            item !== null &&
-                            typeof obj[key][i] === 'object' &&
-                            obj[key][i] !== null
-                        ) {
-                            return mergeFunction(item, obj[key][i]);
-                        }
-                        return (
-                            item !== null && item !== void 0 ?
-                                item :
-                                obj[key][i]
-                        );
-                    });
-                    if (obj[key].length > acc[key].length) {
-                        acc[key].push(...obj[key].slice(acc[key].length));
-                    }
-                } else if (
-                    typeof acc[key] === 'object' &&
-                    acc[key] !== null &&
-                    typeof obj[key] === 'object' &&
-                    obj[key] !== null
-                ) {
-                    acc[key] = mergeFunction(acc[key], obj[key]);
-                } else {
-                    acc[key] = obj[key];
-                }
-            }
-            return acc;
-        }, {});
-    }
+(({ addEvent, Chart, merge, wrap }) => {
+
     wrap(
         Highcharts.Chart.prototype,
         'firstRender',
         function (proceed) {
             const chart = this,
-                interactionObserver = chart.options.chart
-                    ?.intersectionObserver || {};
+                lazyRender = chart.options.chart?.lazyRender || {};
 
-            if (interactionObserver.enabled) {
+            if (lazyRender.enabled) {
                 if (!chart.observer) {
                     chart.observerCallbacks = {};
                     chart.firstRenderFlag = true;
@@ -65,9 +28,9 @@
                         },
                         {
                             root: document.querySelector(
-                                interactionObserver.root || 'body'
+                                lazyRender.root || 'body'
                             ),
-                            rootMargin: interactionObserver.rootMargin ||
+                            rootMargin: lazyRender.rootMargin ||
                                 '0px 0px 0px 0px',
                             threshold: 0
                         }
@@ -93,19 +56,18 @@
         function (proceed, ...args) {
             const chart = this,
                 options = args[0],
-                intersectionObserver = chart.options.chart
-                    ?.intersectionObserver || {};
+                lazyRender = chart.options.chart?.lazyRender || {};
 
-            if (intersectionObserver.enabled) {
+            if (lazyRender.enabled) {
                 if (!chart.container) {
-                    chart.userOptions = mergeFunction(
+                    chart.userOptions = merge(
                         chart.userOptions,
                         options
                     );
-                    chart.options = mergeFunction(chart.options, options);
+                    chart.options = merge(chart.options, options);
                     // Store/merge update callback
                     if (chart.observerCallbacks.update) {
-                        chart.observerCallbacks.update.options = mergeFunction(
+                        chart.observerCallbacks.update.options = merge(
                             chart.observerCallbacks.update.options || {},
                             options
                         );
@@ -142,7 +104,7 @@
                     };
                     const rect = chart.renderTo.getBoundingClientRect();
                     const observerMargin =
-                        intersectionObserver.rootMargin ||
+                        lazyRender.rootMargin ||
                         '0px 0px 0px 0px';
                     const margins = observerMargin
                         .split(' ')
@@ -193,21 +155,22 @@ const startTime = performance.now();
 for (let i = 0; i < 100; i++) {
     Highcharts.chart(`container-${i}`, {
         chart: {
-            intersectionObserver: {
+            lazyRender: {
                 enabled: true,
                 root: '#parent-container',
                 rootMargin: '100px 0px 0px 0px'
             },
             events: {
                 load
-            }
+            },
+            type: ['line', 'area'][i % 2]
         },
         title: { text: `Chart ${i + 1}` },
         series: [
             {
                 data: Array.from(
                     { length: 10000 },
-                    () => Math.random() * 100
+                    (_, i) => Math.sin(i / 1000)
                 ),
                 color: `var(--highcharts-color-${i % 10})`
             }
