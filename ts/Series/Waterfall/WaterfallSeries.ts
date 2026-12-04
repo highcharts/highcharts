@@ -666,8 +666,17 @@ addEvent(WaterfallSeries, 'afterColumnTranslate', function (): void {
                 const actualStackX = actualStack[i];
 
                 if (stacking === 'overlap') {
-                    total =
-                        actualStackX.stackState[actualStackX.stateIndex--];
+                    const { stackState } = actualStackX,
+                        stateIndex = actualStackX.stateIndex--;
+
+                    // The states are added in the order the stacks are built,
+                    // which is the reverse series order unless reversedStacks
+                    // is false. Series are translated in series order.
+                    total = stackState[
+                        yAxis.options.reversedStacks ?
+                            stateIndex :
+                            stackState.length - stateIndex
+                    ];
 
                     y = pointY >= 0 ? total : total - pointY;
                     if (ownProp(actualStackX, 'absolutePos')) {
