@@ -547,7 +547,7 @@ The following URL patterns are automatically rewritten:
 | `**/**/mapdata/**` | `node_modules/@highcharts/map-collection/` | Map data files |
 | `**/{samples/data}/**` | `samples/data/` | Sample data files |
 | `https://demo-live-data.highcharts.com/**` | `samples/data/` | Demo live data |
-| `https://code.jquery.com/qunit/**` | `tests/qunit/vendor/` | QUnit assets |
+| `https://code.jquery.com/qunit/qunit-<installed-version>.{js,css}` | `node_modules/qunit/qunit/` | Pinned QUnit browser assets |
 | `https://fonts.googleapis.com/**` | Empty stylesheet | Google Fonts |
 | `**/font-awesome/**` | Empty stylesheet | Font Awesome |
 | `**/grid-lite.js`, `**/grid-pro.js` | `code/grid/` | Grid modules |
@@ -709,6 +709,40 @@ validates complete results and writes `test/visual-test-complete`.
 
 ### QUnit browser logs
 
+QUnit reuses Highcharts and a browser page within each worker. Each sample
+still runs as a classic script with its own QUnit instance. Samples with
+top-level declarations use fresh pages. The packed-bubble parent-drag test
+also uses a fresh page because earlier charts can leave parent nodes in the
+layout. Set `QUNIT_FRESH_PAGE=1` to isolate
+every sample when investigating browser or Highcharts state carried between
+samples.
+
+The QUnit runner loads sonification on a fresh page when a sample includes
+the module in a script tag in `demo.html` or in `demo.details` resources.
+Other samples can create and destroy charts without opening an audio context.
+
+The runner and sample viewer use QUnit’s default timeout of 3 seconds per
+case. Use `assert.timeout()` for a case that needs a different limit.
+Playwright also gives the complete sample 30 seconds, with up to five more
+seconds to recover a result. Its timeout diagnostics name the active case.
+
+Samples that declare QUnit in `demo.details` must register at least one case.
+Skipped cases count as registered cases. Chart-only demos can finish with
+zero cases. Errors in their scripts or chart destruction fail the sample.
+An uncaught error or rejection delivered through a shared sample’s final
+teardown turn fails that sample. Playwright can select it with `--last-failed`.
+Errors delivered while the shared page is idle between samples fail the worker.
+The message names the last active shared sample as a debugging lead. An error
+that arrives during the next sample can surface there instead. To rerun the
+named sample, use its path and the project that failed, for example:
+
+```sh
+QUNIT_TEST_PATH='unit-tests/series-heatmap/marker' npx playwright test --project=qunit-firefox --workers=1
+```
+
+If the sample passes alone, repeat the original warm selection and worker
+count. A fresh-page run helps check whether the failure needs shared state.
+
 When QUnit tests fail, browser logs are written to per-worker files:
 
 ```text
@@ -744,6 +778,7 @@ npx playwright show-trace test-results/<test-folder>/trace.zip
 |----------|-------------|
 | `NO_REWRITES` | Skip route rewrites, test against live CDN |
 | `QUNIT_TEST_PATH` | Glob-enabled QUnit test path (e.g., `unit-tests/rangeselector/*`) |
+| `QUNIT_FRESH_PAGE` | Set to `1` to isolate every QUnit sample on a fresh page |
 | `QUNIT_VERBOSE` | Show detailed output for passing QUnit tests |
 | `VISUAL_TEST_PATH` | Filter visual tests by one or more path substrings |
 | `VISUAL_TEST_MANIFEST` | Select the exact visual sample IDs listed in a JSON manifest; mutually exclusive with `VISUAL_TEST_PATH` |

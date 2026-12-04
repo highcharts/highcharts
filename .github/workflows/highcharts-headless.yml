@@ -49,7 +49,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox
 
       - name: Setup Display
         run: sudo Xvfb -ac :99 -screen 0 1280x1024x24 > /dev/null 2>&1 &
@@ -60,5 +60,5 @@ jobs:
       - name: Run Highcharts Playwright tests
         run: npx playwright test --project=highcharts
 
-      - name: Run QUnit Playwright tests
-        run: npx playwright test --project=qunit
+      - name: Run QUnit Playwright tests (Chromium and Firefox)
+        run: npx playwright test --project=qunit --project=qunit-firefox
