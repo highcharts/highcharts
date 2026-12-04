@@ -3,7 +3,9 @@
  */
 
 const gulp = require('gulp');
+const fs = require('node:fs');
 const Path = require('path');
+const { getZipFileName } = require('./utils');
 
 /* *
  *
@@ -34,67 +36,42 @@ const PRODUCT_NAMES = {
  *
  * */
 
-function getZipLocation(productName, version) {
-    const zipName = productName.replace(' ', '-');
-
-    if (productName === 'Highcharts Dashboards') {
-        const { cdnFolder } = require('./scripts-dts/dashboards/_config.json');
-        return `https://code.highcharts.com/${cdnFolder.length ? cdnFolder : ''}zips/${zipName}-${version}.zip`;
-    }
-
-    return `https://code.highcharts.com/zips/${zipName}-${version}.zip`;
-}
-
-function fetchCurrentProducts() {
-    return global
-        .fetch('https://code.highcharts.com/products.js', {
-            // Avoid blocking from lack of referer
-            headers: {
-                Referer: 'https://www.highcharts.com/'
-            }
-        })
-        .then(response => response.text())
-        .then(content => {
-            try {
-                return JSON.parse(content.substring(JS_PREFIX.length));
-            } catch (err) {
-                throw new Error(
-                    'Failed to parse https://code.highcharts.com/products.js content.\n' +
-                    'Are you connected to the Highsoft VPN?\n' +
-                    'Error message: ' + err.message
-                );
-            }
-        });
-}
-
-function withZipURL(products) {
-    const newProducts = global.structuredClone(products);
-
-    Object.entries(newProducts).forEach(([productName, productObj]) => {
-        productObj.zipURL = getZipLocation(productName.split(' ').join('-'), productObj.nr);
+async function fetchCurrentProducts() {
+    const url = 'https://code.highcharts.com/products.json';
+    const response = await global.fetch(url, {
+        headers: { Referer: 'https://www.highcharts.com/' }
     });
-
-    return newProducts;
+    if (!response.ok) {
+        throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
+    }
+    return response.json();
 }
 
 async function writeProducts(products) {
-    const { writeFile } = require('node:fs/promises');
+    const jsProducts = {};
+    const jsonProducts = {};
+    for (const [name, product] of Object.entries(products)) {
+        const { date, nr } = product;
+        jsProducts[name] = { date, nr };
+        jsonProducts[name] = {
+            ...product,
+            zipURL: product.zipURL || `https://code.highcharts.com/zips/${getZipFileName(name, nr)}`
+        };
+    }
 
-    await writeFile(
+    await fs.promises.writeFile(
         TARGET_FILE,
-        JS_PREFIX + JSON.stringify(products, void 0, '    ') + '\n'
+        JS_PREFIX + JSON.stringify(jsProducts, void 0, '    ') + '\n'
     );
 
-    const jsonProducts = withZipURL(products);
-
-    await writeFile(
+    await fs.promises.writeFile(
         TARGET_FILE.replace('products.js', 'products.json'),
         JSON.stringify(jsonProducts, void 0, '    ') + '\n'
     );
 }
 
 /**
- * Creates a products.js file with version numbers for each product.
+ * Writes product versions to products.js and ZIP metadata to products.json.
  *
  * @param  {object} options
  *         Options in case of dashboards.
@@ -113,35 +90,48 @@ async function distProductsJS(options) {
     LogLib.message(`Creating ${TARGET_FILE} for ${distProduct} ...`);
     const products = await fetchCurrentProducts();
 
-    let date, nr;
+    let date, version;
 
     if (distProduct === 'Highcharts') {
         const buildProperties = require('../../build-properties.json');
         const packageJson = require('../../package.json');
         date = buildProperties.date || '';
-        nr = (buildProperties.version || packageJson.version || '').split('-')[0];
+        version = buildProperties.version || packageJson.version;
     } else if (distProduct === 'Grid') {
         const buildProperties = require('./grid/build-properties.json');
 
         date = new Date().toISOString().split('T')[0];
-        nr = buildProperties.version;
+        version = buildProperties.version;
     } else if (distProduct === 'Dashboards') {
         const buildProperties = require('./dashboards/build-properties.json');
 
         date = new Date().toISOString().split('T')[0];
-        nr = buildProperties.version;
+        version = buildProperties.version;
     } else {
         if (!release) {
             throw new Error('No `--release x.x.x` provided.');
         }
 
         date = new Date().toISOString().split('T')[0];
-        nr = release;
+        version = release;
     }
 
-    PRODUCT_NAMES[distProduct].forEach(productName => {
-        products[productName] = { date, nr };
-    });
+    const nr = distProduct === 'Highcharts' ? version.split('-')[0] : version;
+    for (const name of PRODUCT_NAMES[distProduct]) {
+        const zipName = getZipFileName(name, version);
+        const zipURL = `https://code.highcharts.com/zips/${zipName}`;
+        const product = { date, nr, zipURL };
+        const sidecar = Path.join(Path.dirname(TARGET_FILE), zipName + '.sha512');
+        if (!argv.skipDistCompress && fs.existsSync(sidecar)) {
+            const checksum = fs.readFileSync(sidecar, 'utf8');
+            const match = /^([a-f0-9]{128}) {2}(.+)\n$/u.exec(checksum);
+            if (!match || match[2] !== zipName) {
+                throw new Error(`Invalid ZIP checksum in ${sidecar}`);
+            }
+            product.zipSha512 = match[1];
+        }
+        products[name] = product;
+    }
 
     await writeProducts(products);
 

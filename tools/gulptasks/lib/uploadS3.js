@@ -53,6 +53,7 @@ const MIME_TYPE = {
     '.js': 'text/javascript',
     '.json': 'application/json',
     '.png': 'image/png',
+    '.sha512': 'text/plain',
     '.svg': 'image/svg+xml',
     '.ttf': 'application/font-sfnt',
     '.woff': 'application/font-woff',
@@ -843,6 +844,9 @@ async function writeDryRunObject(key, content, session) {
  * @param {object} s3Params
  * Additional options for the S3 object.
  *
+ * @param {Buffer|string} [fileContent]
+ * File contents, if already read.
+ *
  * @return {Promise}
  * Promise to keep.
  */
@@ -851,11 +855,10 @@ async function uploadFile(
     targetPath,
     session = defaultSession,
     filterCallback = void 0,
-    s3Params = {}
+    s3Params = {},
+    fileContent = FS.readFileSync(sourcePath)
 ) {
     const log = require('../../libs/log');
-
-    let fileContent = FS.readFileSync(sourcePath);
 
     if (filterCallback) {
         fileContent = filterCallback(sourcePath, fileContent);
@@ -986,7 +989,7 @@ async function uploadFiles(params) {
 
         for (const file of fileChunk) {
             chunkPromises.push(
-                uploadFile(file.from, file.to, session, void 0, s3Params)
+                uploadFile(file.from, file.to, session, void 0, s3Params, file.content)
                     .then(() => params.callback(file.from, file.to))
                     .catch(params.onError)
             );

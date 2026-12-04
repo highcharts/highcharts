@@ -11,6 +11,10 @@ const processLib = require('../libs/process');
  * */
 const PRODUCTS = ['Highcharts', 'Grid', 'Dashboards'];
 
+function getZipFileName(productName, version) {
+    return `${productName.replace(/ /gu, '-')}-${version}.zip`;
+}
+
 /**
  * The validation of product name.
  * @param {string} name
@@ -58,6 +62,7 @@ async function buildCode(products) {
 
 
 module.exports = {
+    getZipFileName,
     validateProduct,
     buildCode
 };

@@ -4,8 +4,10 @@
 
 /* eslint func-style: 0, no-console: 0, max-len: 0 */
 const gulp = require('gulp');
+const { hash } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
+const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
 const { isDirectory, isDotEntry } = require('../libs/fs');
 const {
@@ -101,38 +103,41 @@ function toS3FilePath(filePath, localPath, cdnPath, version = false) {
     };
 }
 
+function readReleaseZip(productName, version, manifest) {
+    const zipName = getZipFileName(productName, version);
+    const zipPath = `${DIST_DIR}/${zipName}`;
+
+    const checksumPath = zipPath + '.sha512';
+    const checksum = fs.readFileSync(checksumPath, 'utf8');
+    const zipContent = fs.readFileSync(zipPath);
+    const digest = hash('sha512', zipContent);
+    if (checksum !== `${digest}  ${zipName}\n`) {
+        throw new Error(`Checksum mismatch for ${zipPath}. Run gulp dist-compress again.`);
+    }
+    if (manifest !== void 0) {
+        const entry = manifest[productName];
+        if (entry?.zipSha512 !== digest || entry.zipURL !== `https://code.highcharts.com/zips/${zipName}`) {
+            throw new Error(`products.json does not match ${zipName}. Run gulp dist-productsjs again.`);
+        }
+    }
+
+    return { name: zipName, path: zipPath, content: zipContent, digest };
+}
+
 /**
  * Uploads files for a specific highcharts product to S3.
  *
  * @param {object} productProps containing name, prettyName, cdnPath and version
+ * @param {object} zip verified archive and digest
  * @param {object} options that includes s3 options that will be passed to the sdk.
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
-function uploadProductPackage(productProps, options = {}) {
+function uploadProductPackage(productProps, zip, options) {
     const { distpath: localPath, name: prettyName, version, cdnpath } = productProps;
     const promises = [];
     const skipRoot = options.skipRoot;
     const fromDir = `${DIST_DIR}${localPath}`;
-    const zipFilePaths = glob.sync(`${DIST_DIR}/${prettyName.replace(/ /g, '-')}-${version}.zip`);
-    const cdnFiles = [
-        { to: 'products.js' },
-        { to: 'products.json' }
-    ];
-
-    // For testing cache purging without uploading:
-    // /*
-    // const uploadFiles = (obj) => console.log(obj);
-    // zipFilePaths[0] = '';
-    // */
-
-    if (zipFilePaths.length < 1) {
-        throw new Error('No zip files found. Did you forget to run gulp dist-compress?');
-    }
-
-    const zipFile = {
-        from: zipFilePaths[0],
-        to: 'zips/' + zipFilePaths[0].substring(zipFilePaths[0].lastIndexOf('/') + 1)
-    };
+    const cdnFiles = [];
 
     const gfxFromDir = `${fromDir}/gfx`;
     const gfxFiles = glob.sync(`${gfxFromDir}/**/*.*`);
@@ -155,18 +160,30 @@ function uploadProductPackage(productProps, options = {}) {
         gfxFilesToVersionedDir = [...gfxFilesToVersionedDir, ...gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath))];
     });
 
-    // eslint-disable-next-line no-undef
-    const zipWithoutVersion = structuredClone(zipFile);
-    zipWithoutVersion.to =
-        zipWithoutVersion.to.replace('-' + version, '-latest');
-    const zipFiles = skipRoot ? [zipFile] : [zipFile, zipWithoutVersion];
-
-    promises.push(uploadFiles({
-        bucket: options.bucket,
-        dryrun: options.dryrun,
-        files: zipFiles,
-        name: prettyName
-    }));
+    const zipNames = skipRoot ? [zip.name] : [zip.name, getZipFileName(prettyName, 'latest')];
+    for (const name of zipNames) {
+        const files = [
+            { from: zip.path, to: `zips/${name}`, content: zip.content },
+            {
+                from: zip.path + '.sha512',
+                to: `zips/${name}.sha512`,
+                content: `${zip.digest}  ${name}\n`
+            }
+        ];
+        const upload = uploadFiles({
+            bucket: options.bucket,
+            dryrun: options.dryrun,
+            files,
+            name: prettyName,
+            s3Params: name === zip.name ? {} : { CacheControl: 'no-cache' },
+            onError: error => {
+                throw error;
+            }
+        });
+        promises.push(upload.then(() => cloudflarePurgeCode(
+            files.map(file => `https://code.highcharts.com/${file.to}`)
+        )));
+    }
 
     if (cdnpath || cdnpath === '') {
         if (!skipRoot) {
@@ -266,7 +283,7 @@ function uploadProductPackage(productProps, options = {}) {
  *
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
-function distUploadCode() {
+async function distUploadCode() {
     const argv = require('yargs').argv;
     const properties = (() => {
         switch (argv.product) {
@@ -292,34 +309,35 @@ function distUploadCode() {
         throw new Error('No --bucket or --use-git-ignore-me argument specified.');
     }
 
-    const promises = Object.keys(products).map(productName => {
+    const manifestContent = argv.skipRoot ? void 0 : fs.readFileSync(`${DIST_DIR}/products.json`);
+    const manifest = argv.skipRoot ? void 0 : JSON.parse(manifestContent.toString('utf8'));
+    const packages = Object.keys(products).map(productName => {
         if (!properties.products[productName]) {
-            return Promise.reject(new Error(`Could not find entry in build-properties.json for: ${productName}`));
+            throw new Error(`Could not find entry in build-properties.json for: ${productName}`);
         }
-        const productProps = { name: productName, ...products[productName], version: properties.version };
-        return uploadProductPackage(productProps, {
-            bucket,
-            dryrun: argv.dryrun,
-            skipRoot: argv.skipRoot
-        });
+        const props = { name: productName, ...products[productName], version: properties.version };
+        return { props, zip: readReleaseZip(productName, props.version, manifest) };
     });
+    const options = { bucket, dryrun: argv.dryrun, skipRoot: argv.skipRoot };
+    await Promise.all(packages.map(({ props, zip }) => uploadProductPackage(props, zip, options)));
 
     if (!argv.skipRoot) {
-        for (const file of ['products.js', 'products.json']) {
-            promises.push(uploadFiles({
-                dryrun: argv.dryrun,
-                files: [{
-                    from: `${DIST_DIR}/${file}`,
-                    to: file
-                }],
-                name: file,
-                bucket,
-                profile: argv.profile
-            }));
-        }
+        const files = [
+            { from: `${DIST_DIR}/products.js`, to: 'products.js' },
+            { from: `${DIST_DIR}/products.json`, to: 'products.json', content: manifestContent }
+        ];
+        await uploadFiles({
+            dryrun: argv.dryrun,
+            files,
+            name: 'product manifests',
+            bucket,
+            profile: argv.profile,
+            onError: error => {
+                throw error;
+            }
+        });
+        await cloudflarePurgeCode(files.map(file => `https://code.highcharts.com/${file.to}`));
     }
-
-    return Promise.all(promises);
 }
 
 distUploadCode.description = 'Uploads distribution files (zipped/binary) to code bucket.';

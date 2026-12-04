@@ -93,8 +93,7 @@ function dist(callback) {
         'scripts-compile',
         'dist-clean',
         'dist-copy',
-        'dist-examples',
-        'dist-productsjs'
+        'dist-examples'
     ];
 
     switch (product) {
@@ -115,6 +114,7 @@ function dist(callback) {
     if (!argv.skipDistCompress) {
         tasks.push('dist-compress');
     }
+    tasks.push('dist-productsjs');
 
     return Gulp.series(tasks)(callback);
 }
