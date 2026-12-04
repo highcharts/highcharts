@@ -35,10 +35,9 @@ function generateBidAndAskData(
 const [bidsData, asksData] = generateBidAndAskData(10);
 
 function updateData(chart: Highcharts.Chart) {
-    const data = generateBidAndAskData(10);
-    chart.series.forEach((s, i) => {
-        s.setData(data[i], false);
-    });
+    const [bidsData, asksData] = generateBidAndAskData(10);
+    chart.series[0].setData(asksData, false);
+    chart.series[1].setData(bidsData, false);
     chart.redraw();
 }
 
