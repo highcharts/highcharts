@@ -15,7 +15,7 @@ body {
 .highcharts-figure {
     max-width: 800px;
     min-width: 360px;
-    margin: 0 auto;
+    margin: 1em auto;
 }
 
 .highcharts-background {
@@ -30,7 +30,7 @@ body {
     margin: 10px;
 }
 
-/* Extend the Adaptive theme */
+/* Extend the palette */
 :root,
 .highcharts-light {
     --highcharts-color-0: black;
