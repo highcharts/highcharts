@@ -1,0 +1,34 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background: var(--highcharts-neutral-color-5);
+}
+
+h1 {
+    text-align: center;
+    color: var(--highcharts-neutral-color-80);
+    margin-bottom: 16px;
+}
+
+#subheader {
+    text-align: center;
+    opacity: 0.75;
+}
+
+#parent-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 20px;
+    max-width: 1260px;
+    margin: 0 auto;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+#parent-container > div {
+    height: 200px;
+    background: var(--highcharts-background-color);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    border: 1px solid light-dark(#fff, #555);
+}
