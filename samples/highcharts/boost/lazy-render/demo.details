@@ -1,0 +1,8 @@
+---
+ name: Multi charts lazy render
+ authors:
+   - Karol Kołodziej
+   - Kamil Kubik
+   - Torstein Hønsi
+ js_wrap: b
+...
