@@ -189,3 +189,41 @@ test('Sonification: mapping functions', async ({ page }) => {
         );
     });
 });
+
+test('Destroying a chart before audio playback is allowed (#25724)', async ({
+    page
+}) => {
+    const checkpoint = 'Finished reporting audio resume errors';
+    await page.addInitScript(checkpoint => {
+        window.AudioContext = class extends AudioContext {
+            private rejectResume?: (error: DOMException) => void;
+
+            public override resume(): Promise<void> {
+                return new Promise((_, reject) => {
+                    this.rejectResume = reject;
+                    queueMicrotask(() => {
+                        window.Highcharts.charts[0]?.destroy();
+                    });
+                });
+            }
+
+            public override close(): Promise<void> {
+                this.rejectResume?.(new DOMException(
+                    'AudioContext is closed.', 'InvalidStateError'
+                ));
+                // Report a control rejection after resume's rejection handler.
+                queueMicrotask(() => {
+                    void Promise.reject(new Error(checkpoint));
+                });
+                return super.close();
+            }
+        };
+    }, checkpoint);
+    const reported = page.waitForEvent('pageerror', error =>
+        error.message.includes(checkpoint)
+    );
+    await page.goto('/highcharts/sonification/chart-sequential');
+    const control = await reported;
+    expect((await page.pageErrors()).map(e => e.message))
+        .toEqual([control.message]);
+});
