@@ -531,6 +531,72 @@ test.describe('Grid filtering operators allowlist', () => {
     });
 });
 
+test.describe('Grid value list filtering (oneOf)', () => {
+    const countryCell = '.hcg-header-cell[data-column-id="country"]';
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/grid-lite/e2e/inline-filtering', {
+            waitUntil: 'networkidle'
+        });
+        await page.evaluate(() => {
+            (window as any).grid.destroy();
+            (window as any).grid = (window as any).Grid.grid('container', {
+                data: {
+                    columns: {
+                        country: [
+                            'Poland', 'Norway', 'Poland', 'Germany',
+                            null, 'Norway', '', 'Germany'
+                        ]
+                    }
+                },
+                columnDefaults: { filtering: { enabled: true, inline: true } },
+                columns: [{
+                    id: 'country',
+                    filtering: { operators: ['oneOf', 'contains'] }
+                }]
+            });
+        });
+    });
+
+    const setValues = (page: Page, value: unknown): Promise<void> =>
+        page.evaluate((value) => (window as any).grid.viewport
+            .getColumn('country').filtering.set(value, 'oneOf'), value);
+
+    test('Maps the selected values to the filter', async ({ page }) => {
+        await setValues(page, ['Poland', 'Norway']);
+        await verifyRowCount(page, 4);
+
+        await setValues(page, ['Germany']);
+        await verifyRowCount(page, 2);
+
+        await setValues(page, []);
+        await verifyRowCount(page, 0);
+        await expect(
+            page.locator(`${countryCell} .hcg-clear-filter-button`)
+        ).toBeEnabled();
+    });
+
+    test('Blanks match null and empty cells', async ({ page }) => {
+        await setValues(page, [null]);
+        await verifyRowCount(page, 2);
+
+        await setValues(page, [null, 'Germany']);
+        await verifyRowCount(page, 4);
+    });
+
+    test('Replaces the other operators with the value list', async ({
+        page
+    }) => {
+        await expect(page.locator(`${countryCell} input`)).toHaveCount(0);
+
+        await page.locator(`${countryCell} .hcg-value-list-toggle`).click();
+        await expect(page.locator('.hcg-popup .hcg-value-list-item'))
+            .toHaveText([
+                '(Select All)', '(Blanks)', 'Germany', 'Norway', 'Poland'
+            ]);
+    });
+});
+
 test.describe('Grid datetime filtering', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/grid-lite/e2e/inline-filtering', {

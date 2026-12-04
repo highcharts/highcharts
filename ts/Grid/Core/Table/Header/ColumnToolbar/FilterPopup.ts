@@ -96,7 +96,7 @@ class FilterPopup extends Popup {
 
     public override show(anchorElement?: HTMLElement): void {
         super.show(anchorElement);
-        this.filtering.focusFirstControl();
+        void this.filtering.focusFirstControl();
     }
 
     protected override renderContent(contentElement: HTMLElement): void {

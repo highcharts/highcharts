@@ -645,4 +645,94 @@ test.describe('RemoteDataProvider unique values', () => {
 
         expect(values).toEqual([]);
     });
+
+    test('sends the value list selection to the data source', async ({
+        page
+    }) => {
+        const filters: unknown[] = [];
+
+        await page.route('https://api.example.com/**', (route) => {
+            const url = new URL(route.request().url());
+
+            if (url.pathname === '/data') {
+                filters.push(JSON.parse(url.searchParams.get('filter') || '0'));
+            }
+
+            return route.fulfill({
+                headers: { 'access-control-allow-origin': '*' },
+                json: url.pathname === '/values' ?
+                    { data: ['Oslo', null, 'Bergen'] } :
+                    { data: { city: ['Oslo'] }, meta: { totalRowCount: 1 } }
+            });
+        });
+        await openRemoteProviderFixture(page);
+        await page.evaluate(async () => {
+            await (window as any).Grid.grid('container', {
+                data: {
+                    providerType: 'remote',
+                    dataSource: {
+                        urlTemplate: 'https://api.example.com/data?' +
+                            'page={page}&filter={filter}',
+                        uniqueValuesUrlTemplate:
+                            'https://api.example.com/values?column={columnId}'
+                    }
+                },
+                columnDefaults: { filtering: { enabled: true, inline: true } },
+                columns: [{ id: 'city', filtering: { operators: ['oneOf'] } }]
+            }, true);
+        });
+
+        await page.locator('.hcg-value-list-toggle').click();
+        await page.locator('.hcg-popup .hcg-value-list-item', {
+            hasText: 'Bergen'
+        }).click();
+
+        await expect.poll(() => filters.at(-1)).toEqual({
+            columns: [{
+                logic: 'or',
+                columns: [
+                    { id: 'city', condition: 'anyOf', value: ['Oslo'] },
+                    { id: 'city', condition: 'empty', value: null }
+                ]
+            }]
+        });
+    });
+
+    test('fits the value list popup in the viewport once it loads', async ({
+        page
+    }) => {
+        await page.setViewportSize({ width: 900, height: 500 });
+        await openRemoteProviderFixture(page);
+        await page.evaluate(async () => {
+            document.getElementById('container').style.marginTop = '320px';
+            await (window as any).Grid.grid('container', {
+                data: {
+                    providerType: 'remote',
+                    fetchCallback: () => Promise.resolve({
+                        columns: { city: ['Oslo'] },
+                        totalRowCount: 1
+                    }),
+                    fetchUniqueValuesCallback: () => new Promise(
+                        (resolve) => setTimeout(() => resolve(
+                            Array.from({ length: 30 }, (_, i) => 'City ' + i)
+                        ), 200)
+                    )
+                },
+                columnDefaults: { filtering: { enabled: true } },
+                columns: [{ id: 'city', filtering: { operators: ['oneOf'] } }]
+            }, true);
+        });
+
+        await page.locator('.hcg-header-cell-filter-icon button')
+            .evaluate((button: HTMLButtonElement): void => button.click());
+
+        await expect(page.locator('.hcg-popup .hcg-value-list-item'))
+            .toHaveCount(31);
+        await expect(page.locator('.hcg-popup input').first()).toBeFocused();
+        expect(
+            await page.locator('.hcg-popup').evaluate(
+                (popup): number => popup.getBoundingClientRect().bottom
+            )
+        ).toBeLessThanOrEqual(500);
+    });
 });

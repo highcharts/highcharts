@@ -39,44 +39,15 @@ import FilteringController from '../../../Querying/FilteringController.js';
 import Globals from '../../../Globals.js';
 import { defaultOptions } from '../../../Defaults.js';
 import {
-    conditionMappers,
     conditionsMap,
     operatorAliases
 } from './FilteringTypes.js';
+import ValueListFilter from './ValueListFilter.js';
 import {
     defined,
     fireEvent,
     isArray
 } from '../../../../../Shared/Utilities.js';
-
-/* *
- *
- *  Declarations
- *
- * */
-
-/**
- * Event that lets a feature render its own value editor for the active
- * filtering operator, in place of the built-in value input.
- */
-export interface RenderFilterValueEditorEvent {
-
-    /**
-     * The operator the value editor is rendered for.
-     */
-    condition: Condition;
-
-    /**
-     * The element the value editor should be rendered in.
-     */
-    container: HTMLElement;
-
-    /**
-     * The controls the arrow keys navigate, in their order. Setting them
-     * skips the built-in value input.
-     */
-    elements?: HTMLElement[];
-}
 
 /* *
  *
@@ -205,10 +176,10 @@ class ColumnFiltering {
     public clearButton?: HTMLButtonElement;
 
     /**
-     * The value editor controls rendered by a feature in place of the
-     * built-in filter input.
+     * The value list of the `oneOf` operator. It is kept across re-renders of
+     * the filter UI, so that it can follow the applied filter.
      */
-    public valueEditorElements?: HTMLElement[];
+    private valueList?: ValueListFilter;
 
 
     /* *
@@ -345,15 +316,9 @@ class ColumnFiltering {
         ) {
             this.renderOperatorSelectSpacer(inputWrapper);
         }
-        const e: RenderFilterValueEditorEvent = {
-            condition: this.getActiveCondition(),
-            container: inputWrapper
-        };
-
-        fireEvent(this, 'renderValueEditor', e);
-        this.valueEditorElements = e.elements;
-
-        if (e.elements) {
+        if (this.getActiveCondition() === 'oneOf') {
+            this.valueList ??= new ValueListFilter(this);
+            this.valueList.render(inputWrapper);
             delete this.filterInput;
         } else if (columnType !== 'boolean') {
             this.renderFilteringInput(inputWrapper, columnType);
@@ -465,7 +430,7 @@ class ColumnFiltering {
         }
 
         // The applied state is read after the options are written, so that it
-        // also covers the value editors keeping their value there.
+        // also covers the value list, which keeps its selection there.
         const filteringApplied = this.isFilteringApplied();
         const clearButton = this.clearButton;
         if (clearButton && filteringApplied === clearButton.disabled) {
@@ -483,6 +448,10 @@ class ColumnFiltering {
             columnId,
             rowsCount: viewport.rows.length
         }, filteringApplied);
+
+        // Keeps the value list in sync with filters applied outside of it,
+        // like the clear filter button.
+        this.valueList?.refresh();
 
         fireEvent(this.column, 'afterFilter', {
             target: this.column
@@ -551,8 +520,8 @@ class ColumnFiltering {
             this.filterInput.type = 'text';
         }
 
-        // Assign the default input value. A list of values belongs to an
-        // operator with its own editor, so an input shows nothing for it.
+        // Assign the default input value. An array belongs to the `oneOf`
+        // value list, so the input shows nothing for it.
         const value =
             this.column.options.filtering?.rule?.value ??
             this.column.options.filtering?.value;
@@ -674,10 +643,10 @@ class ColumnFiltering {
         const { dataType } = this.column;
         const condition = this.getActiveCondition();
 
-        if (this.valueEditorElements) {
-            // A feature-provided value editor keeps its value in the options.
+        if (condition === 'oneOf') {
+            // The value list keeps the selected values in the options.
             const value = this.column.options.filtering?.rule?.value;
-            return isArray(value) ? value.length > 0 : defined(value);
+            return defined(value);
         }
 
         if (dataType === 'boolean') {
@@ -770,7 +739,11 @@ class ColumnFiltering {
     /**
      * Focuses the first filter control in tab order for inline filtering.
      */
-    public focusFirstControl(): void {
+    public async focusFirstControl(): Promise<void> {
+        // Without the operator select, the value list comes first.
+        if (!this.filterSelect) {
+            await this.valueList?.loading;
+        }
         this.getFocusableControls()[0]?.focus();
     }
 
@@ -790,8 +763,8 @@ class ColumnFiltering {
             if (!input.disabled) {
                 controls.push(input);
             }
-        } else if (this.valueEditorElements) {
-            controls.push(...this.valueEditorElements);
+        } else if (this.valueList && this.getActiveCondition() === 'oneOf') {
+            controls.push(...this.valueList.getControls());
         }
 
         if (this.clearButton && !this.clearButton.disabled) {
@@ -828,13 +801,9 @@ class ColumnFiltering {
             )
         );
 
-        // A registered operator brings its own value editor, so it takes over
-        // the filter UI of the column.
-        const optIn = [...allowedSet].filter(
-            (c): boolean => !!conditionMappers[c]
-        );
-        if (optIn.length) {
-            return optIn;
+        // The value list replaces the other operators.
+        if (allowedSet.has('oneOf')) {
+            return ['oneOf'];
         }
 
         const allowed = defaultTypeConditions.filter((c): boolean =>

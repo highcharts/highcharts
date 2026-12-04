@@ -35,10 +35,10 @@ import FilterModifier from '../../../Data/Modifiers/FilterModifier.js';
 import QueryingController from './QueryingController.js';
 import type { Condition } from '../Table/Actions/ColumnFiltering/FilteringTypes.js';
 import {
-    conditionMappers,
     operatorAliases
 } from '../Table/Actions/ColumnFiltering/FilteringTypes.js';
 import {
+    defined,
     fireEvent,
     isArray,
     isString
@@ -170,12 +170,32 @@ class FilteringController {
             return;
         }
 
-        const mapper = operator && conditionMappers[operator];
-        if (mapper) {
-            return mapper(columnId, value);
+        if (operator === 'oneOf') {
+            // An empty list matches no row. A blank entry matches the empty
+            // cells, which `in` does not cover.
+            if (!isArray(value)) {
+                return;
+            }
+
+            const values = value.filter(
+                    (item): boolean => defined(item) && item !== ''
+                ),
+                inCondition: FilterCondition = {
+                    columnId,
+                    operator: 'in',
+                    value: values
+                };
+
+            return values.length < value.length ? {
+                operator: 'or',
+                conditions: [
+                    inCondition,
+                    { columnId, operator: 'empty', value: null }
+                ]
+            } : inCondition;
         }
 
-        // The built-in operators compare the cell with a single value.
+        // The other operators compare the cell with a single value.
         if (isArray(value)) {
             return;
         }
