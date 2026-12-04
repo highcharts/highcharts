@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { version } = require('../gulptasks/dashboards/build-properties.json');
@@ -103,6 +104,8 @@ test('publishes release ZIP checksums and records them in products.json', async 
     await runDashboardsTask('dist-upload-code', '--dryrun', '--bucket', 'release');
     await verifyPublishedZip('release', versioned);
     await verifyPublishedZip('release', latest);
+    const versionedScript = join(root, 'tmp', 's3', 'release', 'dashboards', version, 'dashboards.js');
+    assert.deepEqual(gunzipSync(await readFile(versionedScript)), await readFile(join(code, 'dashboards.js')));
     assert.deepEqual(
         JSON.parse(await readFile(join(root, 'tmp', 's3', 'release', 'products.json'), 'utf8')),
         products

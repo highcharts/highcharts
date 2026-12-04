@@ -140,7 +140,7 @@ function uploadProductPackage(productProps, zip, options) {
     const cdnFiles = [];
 
     const gfxFromDir = `${fromDir}/gfx`;
-    const gfxFiles = glob.sync(`${gfxFromDir}/**/*.*`);
+    const gfxFiles = glob.sync(`${gfxFromDir}/**/*.*`, { posix: true });
     const gfxFilesToRootDir = gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath));
 
     const gzippedFileDir = `${fromDir}/js-gzip`;
@@ -148,7 +148,7 @@ function uploadProductPackage(productProps, zip, options) {
         throw new Error(`Missing folder ${gzippedFileDir}`);
     }
 
-    const gzippedFiles = glob.sync(`${gzippedFileDir}/**/*`);
+    const gzippedFiles = glob.sync(`${gzippedFileDir}/**/*`, { posix: true });
     const gzippedFilesToRootDir = gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath));
 
     const versionPaths = getVersionPaths(version);
