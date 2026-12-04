@@ -19,7 +19,6 @@ Highcharts.chart('container', {
         layout: 'vertical',
         align: 'right',
         verticalAlign: 'top',
-        y: 30,
         title: {
             text: 'Male name'
         }

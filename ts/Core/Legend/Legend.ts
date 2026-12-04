@@ -1396,21 +1396,17 @@ class Legend {
     public align(alignTo: BBoxObject = this.chart.spacingBox): void {
         const chart = this.chart,
             options = this.options;
-        // If aligning to the top and the layout is horizontal, adjust for
-        // the title (#7428)
         let y = alignTo.y;
 
-        if (
-            /(lth|ct|rth)/.test(this.getAlignment()) &&
-            chart.titleOffset[0] > 0
-        ) {
-            y += chart.titleOffset[0];
-
-        } else if (
-            /(lbh|cb|rbh)/.test(this.getAlignment()) &&
-            chart.titleOffset[2] > 0
-        ) {
-            y -= chart.titleOffset[2];
+        // Keep top and bottom aligned legends, in any layout, clear of the
+        // title, subtitle and caption (#7428, #25611). Proximate legends
+        // position their items relative to the plot area.
+        if (!options.floating && !this.proximate) {
+            if (options.verticalAlign === 'top') {
+                y += chart.titleOffset[0];
+            } else if (options.verticalAlign === 'bottom') {
+                y -= chart.titleOffset[2];
+            }
         }
 
         if (y !== alignTo.y) {
@@ -1492,12 +1488,13 @@ class Legend {
 
 
         // Adjust the height
-        if (
-            options.layout === 'horizontal' &&
-            options.verticalAlign !== 'middle' &&
-            !options.floating
-        ) {
-            spaceHeight /= 2;
+        if (options.verticalAlign !== 'middle' && !options.floating) {
+            if (options.layout === 'horizontal') {
+                spaceHeight /= 2;
+            } else if (options.layout === 'vertical') {
+                // The legend is moved clear of the titles in `align` (#25611)
+                spaceHeight -= chart.titleOffset[0] + chart.titleOffset[2];
+            }
         }
         if (maxHeight) {
             spaceHeight = Math.min(spaceHeight, maxHeight);

@@ -45,5 +45,31 @@ QUnit.test(
                 chart.rangeSelector.getHeight() + chart.legend.legendHeight,
             'Top aligned legend should not overlap into plotArea, #23058.'
         );
+
+        const verticalChart = Highcharts.stockChart('container', {
+            title: {
+                text: 'Chart title'
+            },
+            subtitle: {
+                text: 'Chart subtitle'
+            },
+            legend: {
+                enabled: true,
+                layout: 'vertical',
+                align: 'right',
+                verticalAlign: 'top'
+            },
+            series: [
+                {
+                    data: [101, 343, 11]
+                }
+            ]
+        });
+
+        assert.ok(
+            verticalChart.legend.group.translateY <= verticalChart.plotTop,
+            '#25611: Vertical legend should start at or above the top of ' +
+            'the plot area'
+        );
     }
 );

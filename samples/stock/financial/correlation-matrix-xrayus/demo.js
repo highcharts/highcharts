@@ -136,7 +136,6 @@ async function renderChart() {
             align: 'right',
             layout: 'vertical',
             verticalAlign: 'top',
-            y: 25,
             symbolRadius: 0
         },
         tooltip: {

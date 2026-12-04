@@ -76,7 +76,7 @@ async function renderChart() {
             layout: 'vertical',
             verticalAlign: 'top',
             align: 'right',
-            y: 75,
+            y: 40,
             symbolRadius: 0,
             itemMarginTop: 9,
             itemMarginBottom: 9

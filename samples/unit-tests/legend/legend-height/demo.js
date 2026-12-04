@@ -74,6 +74,34 @@
                 chart.legend.nav,
                 '#11336: There should be no navigation if there is no space'
             );
+
+            chart = createChart({
+                title: {
+                    text: 'Chart title'
+                },
+                subtitle: {
+                    text: 'Chart subtitle'
+                },
+                caption: {
+                    text: 'Chart caption'
+                },
+                legend: {
+                    floating: false,
+                    layout: 'vertical',
+                    align: 'left',
+                    verticalAlign: 'top'
+                }
+            });
+
+            // The clipped group's box includes the hidden items, so measure
+            // the visible legend height instead
+            assert.ok(
+                chart.legend.group.translateY + chart.legend.legendHeight <=
+                    chart.caption.element.getBoundingClientRect().top -
+                    chart.container.getBoundingClientRect().top,
+                '#25611: Paged vertical legend should fit between the ' +
+                'subtitle and the caption'
+            );
         }
     );
 

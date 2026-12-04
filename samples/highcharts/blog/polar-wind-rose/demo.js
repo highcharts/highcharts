@@ -36,7 +36,7 @@ Highcharts.data({
                 reversed: true,
                 align: 'right',
                 verticalAlign: 'top',
-                y: 100,
+                y: 70,
                 layout: 'vertical'
             },
 
