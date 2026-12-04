@@ -176,3 +176,41 @@ QUnit.test('Describing series which is grouped', function (assert) {
         'Group element has ariaLabel.'
     );
 });
+
+QUnit.test(
+    'Point descriptions should not mutate point accessibility options, #25736',
+    function (assert) {
+        var a11yOptions = Object.freeze({
+                description: 'Frozen point'
+            }),
+            chart = Highcharts.chart('container', {
+                chart: {
+                    allowMutatingData: false
+                },
+                series: [{
+                    data: [{
+                        y: 1,
+                        accessibility: a11yOptions
+                    }, 2, 3]
+                }]
+            }),
+            point = chart.series[0].points[0];
+
+        assert.ok(
+            point.graphic.element.getAttribute('aria-label')
+                .indexOf('Frozen point') !== -1,
+            'Point with frozen accessibility options should be described'
+        );
+
+        assert.strictEqual(
+            a11yOptions.valueDescription,
+            void 0,
+            'The point accessibility options should not be mutated'
+        );
+
+        assert.ok(
+            point.accessibility.valueDescription,
+            'The value description should still be stored on the point'
+        );
+    }
+);
