@@ -37,8 +37,12 @@ prepare() {
     stage_candidate "$tarball" highcharts
     cp -- build-manifest.json pack.json "$consumer/candidate/"
     node "$prototype/package-evidence.mjs" "$consumer" highcharts
-    sha256sum build-manifest.json "${consumer#"$evidence"/}/candidate/candidate.tgz" > SHA256SUMS
-    printf 'consumer=%s\n' "$consumer" >> "$GITHUB_OUTPUT"
+    local candidate_directory="${consumer#"$evidence"/}/candidate"
+    sha256sum build-manifest.json "$candidate_directory/candidate.tgz" > SHA256SUMS
+    local candidate_sha256
+    candidate_sha256=$(awk 'NR == 2 { print $1 }' SHA256SUMS)
+    printf 'consumer=%s\ncandidate_directory=%s\ncandidate_sha256=%s\ncandidate_attempt=%s\n' \
+        "$consumer" "$candidate_directory" "$candidate_sha256" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 }
 
 prepare_grid() {

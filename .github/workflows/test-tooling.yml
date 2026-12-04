@@ -19,6 +19,7 @@ on:
       - '.github/workflows/visual-compare-playwright.yml'
       - '.github/workflows/test-tooling.yml'
       - '.github/workflows/nightly.yml'
+      - '.github/workflows/published-sbom.yml'
       - '.github/workflows/grid-package-validation.yml'
       - '.github/workflows/grid-pro-package-check.yml'
       - 'tests/internal/*'
@@ -51,7 +52,7 @@ jobs:
         run: npm ci
 
       - name: Run test
-        run: node --test "./tools/gulptasks-tests/*.mjs"
+        run: node --test "./tools/gulptasks-tests/*.mjs" "./tools/sbom/*.test.mjs"
 
       - name: Run Node tooling tests
         run: npm run test-node:tooling

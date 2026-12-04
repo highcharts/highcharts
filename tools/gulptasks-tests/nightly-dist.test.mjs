@@ -190,6 +190,84 @@ describe('nightly distribution credential boundary', () => {
 });
 
 describe('nightly advisory package validation', () => {
+    it('keeps chart SBOMs advisory when collection or consumer checks fail', () => {
+        const sbom = workflow.jobs.nightly_core_sbom;
+        const capture = build.steps.find(item => item.id === 'capture_core_zip');
+        const zip = build.steps.find(item => item.id === 'core_zip');
+        const distribution = build.steps.find(item => item.id === 'distribution');
+        ok(build.steps.indexOf(distribution) < build.steps.indexOf(capture));
+        ok(build.steps.indexOf(capture) < build.steps.indexOf(zip));
+        strictEqual(capture['continue-on-error'], true);
+        strictEqual(zip['continue-on-error'], true);
+        strictEqual(zip.if, "${{ steps.capture_core_zip.outcome == 'success' }}");
+        strictEqual(sbom['continue-on-error'], true);
+        strictEqual(sbom.environment, undefined);
+        deepEqual(sbom.permissions, { contents: 'read' });
+        deepEqual(sbom.needs, ['nightly_dist', 'nightly_package_validation']);
+        ok(!JSON.stringify(sbom).includes('secrets.'));
+        ok(!publisher.needs.some(job => job === 'nightly_core_sbom' ||
+            job === 'nightly_package_validation'));
+        strictEqual(conditionAllows(publisher, 'schedule'), true);
+
+        const selected = ({ cancelled, dispatch, scheduled }) => runInNewContext(sbom.if.slice(3, -2), {
+            cancelled: () => cancelled,
+            github: { event_name: scheduled ? 'schedule' : 'workflow_dispatch' },
+            inputs: { validateDistribution: dispatch },
+            vars: { NIGHTLY_PACKAGE_VALIDATION: String(scheduled) }
+        });
+        strictEqual(selected({ dispatch: true }), true);
+        strictEqual(selected({ scheduled: true }), true);
+        strictEqual(selected({ dispatch: false }), false);
+        strictEqual(selected({ cancelled: true, dispatch: true }), false);
+        for (const download of sbom.steps.filter(item =>
+            item.uses?.startsWith('actions/download-artifact@'))) {
+            strictEqual(download.with['digest-mismatch'], 'error');
+            ok(download.with['artifact-ids']);
+        }
+        strictEqual(sbom.env.CANDIDATE_ATTEMPT,
+            '${{ needs.nightly_package_validation.outputs.candidate_attempt }}');
+        for (const product of ['core', 'stock', 'maps', 'gantt']) {
+            const upload = sbom.steps.find(item => item.id === `${product}_reports`);
+            strictEqual(upload['continue-on-error'], true);
+            strictEqual(upload.with.name, `nightly-${product}-sbom-\${{ github.run_attempt }}`);
+            const enabled = outcome => runInNewContext(upload.if.slice(3, -2), {
+                cancelled: () => false,
+                steps: { analysis: { outputs: { [product]: outcome } } }
+            });
+            strictEqual(enabled('true'), true);
+            strictEqual(enabled(undefined), false);
+        }
+    });
+
+    it('requires evidence for every entry and completes sibling analyses after a failure', {
+        skip: process.platform === 'win32'
+    }, async () => {
+        const analysis = workflow.jobs.nightly_core_sbom.steps.find(item => item.id === 'analysis');
+        await withFixture(async root => {
+            const input = join(root, 'core-zip-evidence');
+            for (const product of ['core', 'stock', 'maps', 'gantt']) {
+                const directory = product === 'core' ? input : join(input, product);
+                await mkdir(directory);
+                await writeFile(join(directory, `${product}.zip`), 'zip');
+                await writeFile(join(directory, 'handoff.json'), '{}');
+            }
+            const output = join(root, 'output');
+            const calls = join(root, 'calls');
+            // Model the reader rejecting a legacy Core handoff without bundle evidence.
+            const reader = `node() {
+                printf '%s %s\\n' "$3" "$4" >> "$CALLS"
+                [[ "$3" != core ]]
+            }`;
+            throws(() => run(`${reader}\n${analysis.run}`, root, {
+                RUNNER_TEMP: root, GITHUB_OUTPUT: output, CALLS: calls
+            }), error => error.status === 1);
+            strictEqual(readFileSync(calls, 'utf8'), [
+                'core --require-bundle', 'stock --require-bundle', 'maps --require-bundle', 'gantt --require-bundle', ''
+            ].join('\n'));
+            strictEqual(readFileSync(output, 'utf8'), 'stock=true\nmaps=true\ngantt=true\n');
+        });
+    });
+
     for (const [label, key, job] of [
         ['Lite', 'grid-lite', gridLiteValidation],
         ['Pro', 'grid-pro', gridProValidation]
@@ -215,10 +293,11 @@ describe('nightly advisory package validation', () => {
         });
     }
 
-    it('skips Visual Review publication for Grid Lite validation dispatches', () => {
+    it('skips Visual Review publication for Core and Grid Lite validation dispatches', () => {
         strictEqual(conditionAllows(visualPublication, 'schedule'), true);
         strictEqual(conditionAllows(visualPublication, 'workflow_dispatch'), true);
         strictEqual(conditionAllows(visualPublication, 'workflow_dispatch', { validateGridLite: true }), false);
+        strictEqual(conditionAllows(visualPublication, 'workflow_dispatch', { validateDistribution: true }), false);
     });
 
     it('starts Grid Pro validation and skips both publishers when either Pro input is true', () => {

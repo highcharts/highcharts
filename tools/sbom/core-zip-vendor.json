@@ -1,0 +1,791 @@
+{
+  "files": {
+    "code/lib/jspdf.src.js": {
+      "package": "jspdf@4.2.1",
+      "sha256": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1"
+    },
+    "code/lib/jspdf.js": {
+      "package": "jspdf@4.2.1",
+      "sha256": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
+    },
+    "code/lib/svg2pdf.src.js": {
+      "package": "svg2pdf.js@2.7.0",
+      "sha256": "a2d1315beb148f18b15a04cdcee862bd5217f1e748b7bb4087f367b5b844eede"
+    },
+    "code/lib/svg2pdf.js": {
+      "package": "svg2pdf.js@2.7.0",
+      "sha256": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723"
+    }
+  },
+  "copiedJsPdf": {
+    "releaseVersion": "13.1.1",
+    "package": "jspdf@4.2.1",
+    "repository": "https://github.com/parallax/jsPDF",
+    "revision": "4562ce8aa35bd5ecd98cd5e262e3da2af96476f6",
+    "lockSha256": "2c31f527597a2377711aa01bc4643abd83af4f4bf137d73737456e3d068d0b8e",
+    "sourceReplay": {
+      "rollupVersion": "2.80.0",
+      "buildTimestamp": "2026-03-17T11:11:27.056Z",
+      "sourceCount": 46,
+      "packageSourceCount": 15,
+      "sourceCohortSha256": "c6918392caf41841497bb182e37287b6d9b228a4af9421c4f8541a2a283869fc",
+      "packageSourceCohortSha256": "294b9fadb0f66c33725e04d4f0cffd0e24961ed9b5e086a23e3238238516a9c2",
+      "transformedSourceSha256": {
+        "../src/jspdf.js": "96f617bb7db444a9e2b2371c6e5550d6c10e14eb0b574bf80a9983ba20586e77",
+        "../src/modules/fileloading.js": "f41c5095c754bffa60dbad50f688be2206711d0831ec226a9a340f5037e063d3",
+        "../src/modules/html.js": "c8ff6b3bbc1618ece9a36438c134a9ff791c0a42fe3073013776e72842741fa2",
+        "../src/modules/svg.js": "41c2a8f04daeee0d606f7c1ca1e515b18dad36f72883253c34460406c581da16"
+      },
+      "buildInputSha256": {
+        "package.json": "856536611c0103535ec8c995c31299fdcc8e67cf052e8a61abe8ab02eebfac4d",
+        "rollup.config.js": "f903a3d8feadaa2e1e36964b68e24af8f1b304fd3a542e108a0e072cbdda61a9",
+        ".babelrc.json": "d317660d0dd2d285c6bf79240a70283ee50f5ffeb9ad1b7c101c4a67c7b5b936",
+        "src/license.js": "0c76997d956d4e165d176e2e84d9df4190dce4442c7d78d15b6ab4c8fa08f4dc"
+      }
+    },
+    "sources": {
+      "fileSaver": {
+        "name": "FileSaver.js",
+        "sourcePath": "../src/libs/FileSaver.js",
+        "sourceSha256": "90f84f49f622b9be90d1fa2935b265d365a87c22b6212bc7307fdaa000d89fb9",
+        "licenses": [{ "id": "MIT" }]
+      },
+      "omggif": {
+        "name": "omggif",
+        "sourcePath": "../src/libs/omggif.js",
+        "sourceSha256": "e55d025344185da2720a8ef3c70fc84a76a2fbce14720880bdeb8d77573d38eb",
+        "licenses": [{ "id": "MIT" }]
+      },
+      "jpegEncoder": {
+        "name": "JPEGEncoder.js",
+        "product": "core",
+        "sourcePath": "../src/libs/JPEGEncoder.js",
+        "sourceSha256": "10bad9de2ce4b917a720dc6bcf9efc43ce7bdaa24bb1366433c643933901e87e",
+        "licenses": [{ "id": "BSD-3-Clause" }]
+      },
+      "rgbcolor": {
+        "name": "rgbcolor.js",
+        "product": "core",
+        "sourcePath": "../src/libs/rgbcolor.js",
+        "sourceSha256": "5b9a67b6d02d13b7902e09122094300856aa7d8a87e32281ba2c28eb570fc7dc",
+        "licenses": [{
+          "name": "Stoyan Stefanov RGB color parser reuse notice",
+          "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/"
+        }],
+        "properties": [{
+          "name": "highcharts:copied-source:license-notice",
+          "value": "Stoyan Stefanov permits use of his original RGB color parser in the accompanying article. The 2006 source header says ‘Use it if you like it’, as does the jsPDF adaptation."
+        }],
+        "originReferences": [{
+          "type": "website",
+          "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/",
+          "comment": "Archived author article containing the reuse notice.",
+          "hashes": [{ "alg": "SHA-256", "content": "722cf4975074c6450b551bffcdd7de0428fb55c30127ea38286608ea4bcc0aab" }]
+        }, {
+          "type": "distribution",
+          "url": "https://web.archive.org/web/20060317184537id_/http://www.phpied.com/files/rgbcolor/rgbcolor.js",
+          "comment": "Original parser linked in the article. Its 143 named color entries match the jsPDF adaptation.",
+          "hashes": [{ "alg": "SHA-256", "content": "cf4c9b52f2b4d21f00a95d0f281537f354f891b53f9df6c4439c093a2e631af9" }]
+        }]
+      },
+      "md5": {
+        "name": "md5.js",
+        "product": "core",
+        "sourcePath": "../src/libs/md5.js",
+        "sourceSha256": "07fc3549ab733e2a607056320b3cc7ed08483506baa1caa2f289645081d0ff56",
+        "licenses": [{
+          "name": "Joseph Myers original MD5 public-domain statement",
+          "url": "https://web.archive.org/web/20210921225400id_/http://josephmyers.com/"
+        }],
+        "licenseNotice": "The jsPDF source credits Owen Leong's modifications and reports that Joseph Myers specifies no particular license. Myers's own public-domain statement covers his original MD5 code. The terms for Leong's modifications remain unresolved.",
+        "originReferences": [{
+          "type": "website",
+          "url": "https://web.archive.org/web/20210921225400id_/http://josephmyers.com/",
+          "comment": "Myers identifies his JavaScript MD5 implementation among his public-domain code contributions.",
+          "hashes": [{ "alg": "SHA-256", "content": "63f3f353fe523d5efb7ee69edb345eccff8ce7cf14b44bf8744bec6889f4113e" }]
+        }, {
+          "type": "distribution",
+          "url": "https://web.archive.org/web/20200924174329id_/http://www.myersdaily.org/joseph/javascript/md5.js",
+          "comment": "Author's original source cited by jsPDF. Ten functions match after formatting and comment normalization.",
+          "hashes": [{ "alg": "SHA-256", "content": "f2d81cd43cb15b053ea84968d49c1df5a4d9894f07fb2dd0299b6dc9e0a82258" }]
+        }]
+      },
+      "rc4": {
+        "name": "rc4.js",
+        "product": "core",
+        "sourcePath": "../src/libs/rc4.js",
+        "sourceSha256": "a4a70ce2f1d8d019103213c1e5a61063420b248a3cd4dea95b82388664027c2a",
+        "licenses": [{ "name": "FPDF", "url": "https://www.fpdf.org/en/script/script37.php" }]
+      },
+      "bidiEngine": {
+        "name": "bidiEngine.js",
+        "product": "core",
+        "sourcePath": "../src/libs/bidiEngine.js",
+        "sourceSha256": "18bdc699e171f45cd0f822780df1f3260c23ff9cad4bea157e4b5069489bf866",
+        "licenses": [{ "id": "MIT" }]
+      },
+      "bmpDecoder": {
+        "name": "BMPDecoder.js",
+        "product": "core",
+        "sourcePath": "../src/libs/BMPDecoder.js",
+        "sourceSha256": "65a83c4e2380ae2205f8fb86eb094b8c50f0e133780951599c50a70d18b7dfb0",
+        "licenses": [{
+          "id": "MIT",
+          "url": "https://github.com/shaozilee/bmp-js/blob/a93b7b4d1afeeb2a52c3bb96969e158d6403a142/LICENSE"
+        }]
+      },
+      "unicodeBidiData": {
+        "id": "unicode-bidi-data",
+        "name": "Unicode bidi class data",
+        "type": "data",
+        "version": "8.0.0",
+        "product": "core",
+        "sourcePath": "../src/libs/bidiEngine.js",
+        "sourceSha256": "18bdc699e171f45cd0f822780df1f3260c23ff9cad4bea157e4b5069489bf866",
+        "sourceLines": [31, 2080],
+        "licenses": [{ "id": "Unicode-DFS-2015", "url": "https://spdx.org/licenses/Unicode-DFS-2015.html" }],
+        "originReferences": [{
+          "type": "distribution",
+          "url": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
+          "hashes": [{ "alg": "SHA-256", "content": "38b17e1118206489a7e0ab5d29d7932212d38838df7d3ec025ecb58e8798ec20" }]
+        }]
+      },
+      "adobeFontMetrics": {
+        "id": "adobe-core14-font-metrics",
+        "name": "Adobe PDF Core 14 font metrics",
+        "type": "data",
+        "product": "core",
+        "sourcePath": "../src/modules/standard_fonts_metrics.js",
+        "sourceSha256": "6b32f16a20cfe4a73de8430b885b3203222b2705b0441d88ec48ea8ec03be03a",
+        "sourceLines": [228, 275],
+        "licenses": [{
+          "name": "Adobe PDF Core 14 AFM notice",
+          "url": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/standard_fonts_metrics.js#L29-L42"
+        }]
+      },
+      "arabicPresentationData": {
+        "id": "unicode-arabic-presentation-data",
+        "name": "TCPDF-derived Arabic presentation forms data",
+        "type": "data",
+        "product": "core",
+        "sourcePath": "../src/modules/arabic.js",
+        "sourceSha256": "20c53d28d75973a87129064ba7174e6b2943057d2e768ff8e24fd66dba3756e9",
+        "sourceRegions": [[24, 101], [110, 121], [123, 129], [132, 138], [140, 140]],
+        "licenses": [{
+          "id": "LGPL-3.0-or-later",
+          "url": "https://github.com/tecnickcom/TCPDF/blob/d8e86f7136b8d5040902baadbe1a0e0938ff4024/include/tcpdf_font_data.php#L7-L17"
+        }],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/tecnickcom/TCPDF/blob/d8e86f7136b8d5040902baadbe1a0e0938ff4024/include/tcpdf_font_data.php#L18221-L18327",
+            "comment": "Three copied TCPDF tables from an August 2017 comparison. The same file bytes occur in several historical releases.",
+            "hashes": [{ "alg": "SHA-256", "content": "f638dabefa06b48d221be90448e8dec07303bc4fa333913ebe174eb25780153c" }]
+          },
+          {
+            "type": "website",
+            "url": "https://github.com/parallax/jsPDF/issues/12#issuecomment-328535288",
+            "comment": "The jsPDF Arabic contributor identifies TCPDF as the table source."
+          },
+          {
+            "type": "distribution",
+            "url": "https://github.com/MrRio/jsPDF/files/1289237/jsPDF-CustomFonts-arabic-beta.zip",
+            "comment": "The September 8, 2017 demo preserves the 76 shape rows before jsPDF removes duplicate forms.",
+            "hashes": [{ "alg": "SHA-256", "content": "e89de06ec970d9cbeb069e25520ef2c1c1bdc0700ce0e5563693dd16b9c28233" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/blob/554fd73b187f2c1d8539a9ccc56c1250e247fed2/plugins/arabic.js",
+            "comment": "The first jsPDF Arabic plugin retains the initial conversion of the TCPDF tables."
+          },
+          {
+            "type": "other",
+            "url": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
+            "comment": "Comparison data for the shaping values. Several Unicode releases contain the same values.",
+            "hashes": [{ "alg": "SHA-256", "content": "38b17e1118206489a7e0ab5d29d7932212d38838df7d3ec025ecb58e8798ec20" }]
+          }
+        ]
+      },
+      "jpegDimensions": {
+        "id": "64lines-jpeg-dimensions",
+        "name": "64lines JPEG dimensions adaptation",
+        "product": "core",
+        "sourcePath": "../src/modules/jpeg_support.js",
+        "sourceSha256": "025ade62c151db8c3de1e12770d632ddad190fa1fa0d26005f0353b8fe4d8e5b",
+        "sourceLines": [34, 53],
+        "licenses": [{
+          "name": "64lines source-code reuse notice",
+          "url": "https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height"
+        }],
+        "properties": [{
+          "name": "highcharts:copied-source:license-notice",
+          "value": "Michael Petrov's article footer describes its example source code as freeware and permits its use in commercial and noncommercial projects."
+        }],
+        "originReferences": [{
+          "type": "website",
+          "url": "https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height",
+          "comment": "Michael Petrov's C++ example and reuse notice in the 2010-04-06T06:46:57Z capture. SHA-256 covers the original archived HTML response.",
+          "hashes": [{ "alg": "SHA-256", "content": "66e9b254575bdfb1c6e7e77ed7a985a470b1bb4666ceb011c06d65d115b10c7c" }]
+        }, {
+          "type": "vcs",
+          "url": "https://github.com/parallax/jsPDF/blob/c58c24075aca355762d057e7237096eb96e1f605/jspdf.plugin.addimage.js#L31-L34",
+          "comment": "The 2012-06-20 jsPDF commit credits the 64lines example."
+        }]
+      },
+      "pdfkitTrueType": {
+        "id": "pdfkit-truetype",
+        "name": "PDFKit TrueType font adaptations",
+        "product": "core",
+        "sourcePath": "../src/libs/ttffont.js",
+        "sourceSha256": "e1f6c408efef81bd66dabb9e5d9897a01cb74aeb60f9f4cd4bc3582d5469e6e5",
+        "sourceRegions": [
+          [45, 69], [181, 264], [269, 328], [332, 352], [389, 441], [495, 501], [512, 553], [888, 909],
+          [936, 952], [984, 1044], [1059, 1111], [1201, 1273], [1332, 1349], [1380, 1427],
+          [1464, 1526], [1544, 1546], [1604, 1612], [1623, 1652], [1804, 1826], [1831, 1893]
+        ],
+        "licenses": [{ "id": "MIT" }],
+        "originReferences": [
+          {
+            "type": "distribution",
+            "url": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.2.0.tgz",
+            "comment": "Historical comparator for the matching binary readers, table handlers and glyph subset methods. The adopted release is unresolved.",
+            "hashes": [{ "alg": "SHA-512", "content": "6eba1dbe1c5f3a5e74e7c8430055073561731223585e840d442db27ccacd4f9f1f212f69a3d6d68924a8af29767bcfe63ef3f5d0b300cd4cae01163c24c7a40a" }]
+          },
+          {
+            "type": "distribution",
+            "url": "https://registry.npmjs.org/pdfkit/-/pdfkit-0.3.0.tgz",
+            "comment": "Independent comparison release with identical bytes for all fifteen reviewed files.",
+            "hashes": [{ "alg": "SHA-512", "content": "0968010ca911789cdde347f2e4052a3ee463274252445d29d82e54d92b7fe076518b21c72a70518440569482d8467d1bd69e1ca58727aeaaddd48c0cde5bc65a" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://raw.githubusercontent.com/sphilee/jsPDF-CustomFonts-support/82a3a9ac4b13c5b18314797d0ddcbbde4ea24938/customfonts.js",
+            "comment": "The contributor's February 2017 file matches the entire September jsPDF import.",
+            "hashes": [{ "alg": "SHA-256", "content": "4a17162fd853e4c61b2d51d6796e9bcdacfc199a6e43ca536a3ab522eb0548a4" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://raw.githubusercontent.com/parallax/jsPDF/fe0abfba74487891fda8ae697ec6ff4a65c76ffd/plugins/customfonts.js",
+            "comment": "The first jsPDF import preserves the contributor's file. Its PDFKit revision remains unresolved.",
+            "hashes": [{ "alg": "SHA-256", "content": "4a17162fd853e4c61b2d51d6796e9bcdacfc199a6e43ca536a3ab522eb0548a4" }]
+          }
+        ]
+      },
+      "pdfJsImageWriter": {
+        "id": "pdf-js-image-writer",
+        "name": "pdf.js image writer adaptation (stepanini15)",
+        "product": "core",
+        "sourcePath": "../src/modules/addimage.js",
+        "sourceSha256": "d3e8789142196b08d4788750877d81b218a671693c154b9c07aed44960ec387a",
+        "sourceLines": [211, 288],
+        "licenses": [
+          { "id": "MIT", "url": "https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/MIT-LICENSE" },
+          { "name": "FPDF", "url": "https://www.fpdf.org/en/FAQ.php#q1" }
+        ],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/lib/pdf.js#L287-L324",
+            "comment": "This putImg body matches the first jsPDF port.",
+            "hashes": [{ "alg": "SHA-256", "content": "45c4d548d052666f51205fc24874e3ff76f4c0cb50c0080d65944bcf208cfcd4" }]
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/stepanini15/pdf.js/commit/2dd1a6242a2c94b74a1bc5cc33f4fb4345ec47dc",
+            "comment": "The first JavaScript version includes the PHP statements it ports."
+          },
+          {
+            "type": "distribution",
+            "url": "https://www.fpdf.org/en/dl.php?v=17&f=zip",
+            "comment": "Historical FPDF 1.7 comparison, fpdf.php lines 1629–1661 and license.txt.",
+            "hashes": [{ "alg": "SHA-256", "content": "e6d9eed6f3d55a8ba86e40043d2fb6aa59ba18762a4178e11db7a6e7a53e219b" }]
+          }
+        ]
+      },
+      "pathArcUtils": {
+        "id": "path-arc-utils",
+        "name": "PathArcUtils circular arc adaptation",
+        "product": "core",
+        "sourcePath": "../src/modules/context2d.js",
+        "sourceSha256": "cc7a117e56848c20b1ed3b2a736a34d1089de7cabb42ae95d16ed2b5a11ef98d",
+        "sourceRegions": [[2495, 2526], [2535, 2566]],
+        "licenses": [{ "id": "CC-BY-3.0", "url": "https://creativecommons.org/licenses/by/3.0/" }],
+        "originReferences": [
+          {
+            "type": "distribution",
+            "url": "https://web.archive.org/web/20201018133641id_/https://sites.google.com/site/hansmuller/flex-blog/PathArcUtils.as",
+            "comment": "Hans Muller's original licensed ActionScript attachment. The createArc and createSmallArc methods are on lines 191–216 and 229–267.",
+            "hashes": [{ "alg": "SHA-256", "content": "ea2d500161d719f864a67ea1d2d06bee79f5d908e84ef553124119451912864e" }]
+          },
+          {
+            "type": "website",
+            "url": "https://web.archive.org/web/20201018133816id_/https://sites.google.com/site/hansmuller/flex-blog",
+            "comment": "The archived file cabinet records Hans Muller, October 20, 2011, revision 1 and attachment ID wuid:gx:10bf59959efdd643."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/parallax/jsPDF/blob/25eed3a63e9a5c88cd8e5d447b0a557801c768de/jspdf.plugin.context2d.js#L322-L414",
+            "comment": "The initial jsPDF port preserves the two methods and changes normalization and sweep direction."
+          },
+          {
+            "type": "website",
+            "url": "https://hansmuller-flex.blogspot.com/2011/10/more-about-approximating-circular-arcs.html?showComment=1319145463173#c2014794967924015357",
+            "comment": "Muller's public grant of CC BY 3.0 for the example code corroborates the original file notice."
+          }
+        ]
+      },
+      "zlibPort": {
+        "id": "zlib-port",
+        "name": "zlib JavaScript port",
+        "owner": {
+          "package": "pako@2.1.0",
+          "revision": "3c06216518c259b569a5168dee867e6dabbe5160"
+        },
+        "sourcePath": "../node_modules/pako/dist/pako.esm.mjs",
+        "sourceSha256": "94d300905740b5f3d1200df0bc79348319d080bce8e6474ed852bda4c22690ee",
+        "sourceRegions": [
+          [31, 1187], [1212, 1237], [1263, 1295], [1316, 1326], [1347, 1392], [1414, 3452],
+          [3704, 3729], [4131, 4452], [4473, 4791], [4817, 6372], [6393, 6429]
+        ],
+        "sourceReference": {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/pako/-/pako-2.1.0.tgz",
+          "hashes": [{ "alg": "SHA-512", "content": "c3e7ae7e26755ae25880f5db57f3cedcd08c11cdf1ab2964287ce9f1bc69d6e5b8a9a48d41493098b2c473790ab1fcfc96957517c1eddd4d429bef52ae8836ba" }]
+        },
+        "licenses": [
+          { "id": "Zlib", "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/README" },
+          { "id": "MIT", "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/LICENSE" }
+        ],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib/adler32.js"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/madler/zlib/blob/50893291621658f355bc5b4d450a8d06a563053d/adler32.c"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/nodeca/pako/blob/3c06216518c259b569a5168dee867e6dabbe5160/CHANGELOG.md#L9-L12",
+            "comment": "pako 2.1.0 synchronized the port with zlib 1.2.12."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/madler/zlib/tree/21767c654d31d2dccdde4330529775c6c5fd5389",
+            "comment": "zlib 1.2.12 contains the updated symbol-buffer code and matching source-module layout."
+          }
+        ],
+        "properties": [
+          { "name": "highcharts:copied-source:upstream-base-version", "value": "1.2.8" },
+          { "name": "highcharts:copied-source:upstream-sync-version", "value": "1.2.12" }
+        ]
+      },
+      "uzipHuffman": {
+        "id": "uzip-huffman",
+        "name": "UZIP.js Huffman tree adaptations",
+        "product": "core",
+        "owner": {
+          "package": "fflate@0.8.1",
+          "revision": "9febd5eba1351de9ac2a1713a916cdb696f891ee"
+        },
+        "sourcePath": "../node_modules/fflate/esm/browser.js",
+        "sourceSha256": "e59862d5bcb86641632b0d2ba0b9771d401f47363e303ba57ad0734924b5145a",
+        "sourceRegions": [[428, 443], [457, 485]],
+        "sourceReference": {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.1.tgz",
+          "hashes": [{ "alg": "SHA-512", "content": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d" }]
+        },
+        "licenses": [{
+          "id": "MIT",
+          "url": "https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/LICENSE"
+        }],
+        "originReferences": [
+          {
+            "type": "vcs",
+            "url": "https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L431-L489"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/photopea/UZIP.js/blob/69774e0b63916dcd5f02de7ad381d02711fb4e28/UZIP.js#L510-L544",
+            "comment": "Historical comparison. The adapted release is unresolved."
+          }
+        ]
+      },
+      "fflateBitReversal": {
+        "id": "bit-reversal-snippet",
+        "name": "ZER0 Stack Overflow bit-reversal adaptation",
+        "product": "core",
+        "owner": {
+          "package": "fflate@0.8.1",
+          "revision": "9febd5eba1351de9ac2a1713a916cdb696f891ee"
+        },
+        "sourcePath": "../node_modules/fflate/esm/browser.js",
+        "sourceSha256": "e59862d5bcb86641632b0d2ba0b9771d401f47363e303ba57ad0734924b5145a",
+        "sourceLines": [61, 64],
+        "sourceRegionSha256": "16fd92ea1488acb3ff48d9b7b422ca46be5b0aa30756039c099306a7ff8dc24b",
+        "licenses": [{ "id": "CC-BY-SA-4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/" }],
+        "originEvidence": {
+          "postId": 60227327,
+          "revisionNumber": 2,
+          "revisionGuid": "1B2B4BA0-2B5E-4B63-A740-E54F73557A11",
+          "creationDate": 1581688984,
+          "authorId": 1262551,
+          "author": "ZER0",
+          "contentLicense": "CC BY-SA 4.0",
+          "bodySha256": "069fea36823c07808cccfb8efef62a834fbd10b696061a4f9dbb47895f378d91"
+        },
+        "properties": [
+          { "name": "highcharts:copied-source:upstream-author", "value": "ZER0" },
+          { "name": "highcharts:copied-source:upstream-revision", "value": "1B2B4BA0-2B5E-4B63-A740-E54F73557A11" }
+        ],
+        "sourceReference": {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.1.tgz",
+          "hashes": [{ "alg": "SHA-512", "content": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d" }]
+        },
+        "originReferences": [
+          {
+            "type": "website",
+            "url": "https://stackoverflow.com/revisions/1b2b4ba0-2b5e-4b63-a740-e54f73557a11/view-source",
+            "comment": "ZER0's revision 2 of answer 60227327 is the revision in effect when fflate adopted and attributed the four-stage adaptation."
+          },
+          {
+            "type": "other",
+            "url": "https://api.stackexchange.com/2.3/revisions/1B2B4BA0-2B5E-4B63-A740-E54F73557A11?site=stackoverflow&filter=withbody",
+            "comment": "SHA-256 covers the UTF-8 HTML body field of the exact answer revision. The API identifies its author and CC BY-SA 4.0 terms.",
+            "hashes": [{ "alg": "SHA-256", "content": "069fea36823c07808cccfb8efef62a834fbd10b696061a4f9dbb47895f378d91" }]
+          },
+          {
+            "type": "website",
+            "url": "https://github.com/101arrowz/fflate/issues/18#issuecomment-750953770",
+            "comment": "The fflate author names the exact Stack Overflow answer and describes adapting the shifts for 15-bit values."
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L48-L56"
+          },
+          {
+            "type": "vcs",
+            "url": "https://github.com/101arrowz/fflate/commit/46c06cbe2550342660b1be0b90a20022229bb35a",
+            "comment": "This commit replaced the predecessor and changed its attribution."
+          }
+        ]
+      },
+      "webpDecoder": {
+        "name": "WebPDecoder.js",
+        "sourcePath": "../src/libs/WebPDecoder.js",
+        "sourceSha256": "f817a37c898425e8df7f85f9797479acef32b5e649d0b86873992eb09dbe6e23",
+        "licenses": [
+          { "id": "BSD-3-Clause", "url": "https://www.webmproject.org/license/software/" },
+          {
+            "id": "MIT",
+            "url": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/WebPDecoder.js#L5254-L5265"
+          }
+        ],
+        "licenseReferences": [
+          {
+            "url": "https://www.webmproject.org/license/additional/",
+            "comment": "WebM Additional IP Rights Grant (Patents) for the decoder."
+          }
+        ]
+      }
+    },
+    "files": {
+      "code/lib/jspdf.src.js": {
+        "supplierFile": "jspdf.umd.js",
+        "mapSha256": "715e2afc37476a04b8bad8d2000f84432bba740650d505ec6d8cf830f0590b29"
+      },
+      "code/lib/jspdf.js": {
+        "supplierFile": "jspdf.umd.min.js",
+        "mapSha256": "6a5d22093ac86a7356266e2cdbfcd87a40e3e769e4046b2a05294620dc40f1e1"
+      }
+    }
+  },
+  "copiedSvg2Pdf": {
+    "package": "svg2pdf.js@2.7.0",
+    "repository": "https://github.com/yWorks/svg2pdf.js",
+    "revision": "886439cd56a4de05db4e92d2afc264e51b1d6a16",
+    "lockSha256": "e3ee8a94839e19997a19c178811d55c34c2faeb1a260b85481e568308e8ae073",
+    "sourceReplay": {
+      "rollupVersion": "4.22.4",
+      "sourceCount": 56,
+      "packageSourceCount": 11,
+      "sourceCohortSha256": "757b53ba3379b112cd07273563622bec69c1f0bba691eb4ba7ec7b77af73c12b",
+      "buildInputSha256": {
+        "LICENSE": "c56fccd1f9b617c44b9e83477cabcbbbceef1d4adea859cfcd34442a8e3b91bd",
+        "package.json": "91614e57a57757f9b304cbafd4f6f84be6cc10b11206e5756c8ad5e8c8fe597c",
+        "rollup.config.mjs": "acbaec9c346ce97f7c3a11833e8b748d0975250d13a03d406026def01e7c3c67",
+        "tsconfig.json": "076b1f683037512b8619c96c9006ee5682dc2d2d0ee919f9bd98d8cbdce5be0d"
+      }
+    },
+    "source": {
+      "name": "rgbcolor.ts",
+      "sourcePath": "../src/utils/rgbcolor.ts",
+      "sourceSha256": "b5fa17b954f820daabae284c36eb50bf23b0b6b9fba9ddb3cd2ea734e1a1400a",
+      "licenses": [{
+        "name": "Stoyan Stefanov RGB color parser reuse notice",
+        "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/"
+      }],
+      "properties": [{
+        "name": "highcharts:copied-source:license-notice",
+        "value": "Stoyan Stefanov permits use of his original RGB color parser in the accompanying article. The original source header says ‘Use it if you like it’. The TypeScript adaptation preserves the original named colors and parser structure."
+      }],
+      "originReferences": [{
+        "type": "website",
+        "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/",
+        "comment": "Archived author article containing the reuse notice.",
+        "hashes": [{ "alg": "SHA-256", "content": "722cf4975074c6450b551bffcdd7de0428fb55c30127ea38286608ea4bcc0aab" }]
+      }, {
+        "type": "distribution",
+        "url": "https://web.archive.org/web/20060317184537id_/http://www.phpied.com/files/rgbcolor/rgbcolor.js",
+        "comment": "Original parser linked in the article. All 143 original named color entries match the TypeScript adaptation.",
+        "hashes": [{ "alg": "SHA-256", "content": "cf4c9b52f2b4d21f00a95d0f281537f354f891b53f9df6c4439c093a2e631af9" }]
+      }]
+    },
+    "nestedSources": [
+      {
+        "id": "esprima-numeric-scanner",
+        "name": "Esprima numeric scanning adaptation",
+        "owner": {
+          "package": "svgpath@2.5.0",
+          "repository": "https://github.com/fontello/svgpath",
+          "revision": "287c612ad84c00e0604fcfa6ffa6557da423868d"
+        },
+        "sourcePath": "../node_modules/svgpath/lib/path_parse.js",
+        "sourceReferencePath": "lib/path_parse.js",
+        "sourceSha256": "e0c146b9e7953d6fe044f7f5acb0b952daa6bb4d909dc7f0449b8648fdaa965c",
+        "sourceLines": [114, 173],
+        "licenses": [{
+          "id": "BSD-2-Clause",
+          "url": "https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/LICENSE.BSD"
+        }],
+        "originReferences": [{
+          "type": "vcs",
+          "url": "https://github.com/ariya/esprima/blob/1e91147a297be06fab564e45378a015b32ec3f12/esprima.js#L839-L898",
+          "comment": "Historical comparison. The adapted release is unresolved."
+        }]
+      },
+      {
+        "id": "raphael-path-command-grouping",
+        "name": "Raphaël repeated SVG command adaptation",
+        "owner": {
+          "package": "svgpath@2.5.0",
+          "repository": "https://github.com/fontello/svgpath",
+          "revision": "287c612ad84c00e0604fcfa6ffa6557da423868d"
+        },
+        "sourcePath": "../node_modules/svgpath/lib/path_parse.js",
+        "sourceReferencePath": "lib/path_parse.js",
+        "sourceSha256": "e0c146b9e7953d6fe044f7f5acb0b952daa6bb4d909dc7f0449b8648fdaa965c",
+        "sourceLines": [185, 207],
+        "licenses": [{
+          "id": "MIT",
+          "url": "https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L1-L19"
+        }],
+        "originReferences": [{
+          "type": "vcs",
+          "url": "https://github.com/DmitryBaranovskiy/raphael/blob/7ba1a8258be64fdb517bc78fde44ff0e6188ca05/raphael.js#L946-L982",
+          "comment": "Historical comparison. The adapted release is unresolved."
+        }]
+      }
+    ],
+    "replay": {
+      "typescriptVersion": "5.6.2",
+      "typescriptSha512": "356f01ca874248d0b065e8218cdde8f895f93851f43a383ab1a76310a63886e679d93a9b2532670e8e7e4f0f7c952cbadcd66f8b89fe7b3e66daee5de0f919cb",
+      "generatedAstSha256": "44c7aaf9d5fc653b0eda2e6905adf474a870194d25bf13113b97fd4480916d3c",
+      "generatedTextSha256": "8f893ece784377be3a65b62b6d657ff375f6695b829bee50c5ae8f037fa9fc6c",
+      "terserVersion": "5.33.0",
+      "terserSha512": "26e3d5681eecd6074528f2937a5c14c91ab94a27760371a4a364b43e7730741abb90df538bd1cf583434e8c3ec1031ac65e5444a32849f21b2ebcaae064d70ea",
+      "normalizedSha256": "f07318f52831670b921c7e8d2eb3bd1f8c35e88f1b09837568e68c1af5710fec"
+    },
+    "files": {
+      "code/lib/svg2pdf.src.js": {
+        "supplierFile": "svg2pdf.umd.js",
+        "sha256": "a2d1315beb148f18b15a04cdcee862bd5217f1e748b7bb4087f367b5b844eede",
+        "mapSha256": "3a8f0d4d6e9f4f3386b9fb572ffdd1e1ae395e5fbce0c24a38518202b073c05b",
+        "spans": 9038
+      },
+      "code/lib/svg2pdf.js": {
+        "supplierFile": "svg2pdf.umd.min.js",
+        "sha256": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723",
+        "mapSha256": "34c9345ad461ccc55a6a9534b38f479faa2db8010fcc80f035d86c7592b543fc",
+        "spans": 762
+      }
+    }
+  },
+  "generatedJsPdfHelpers": {
+    "name": "@babel/helpers",
+    "version": "7.28.3",
+    "sha512": "3d336dbd442286c02c0c730e3f9a5fa1b3fc0ba08ce0959798ff03ac422de3a737af66dff3b51ad73a2a7afb0ca3d83eb560f0816ac53f9108c6e071e51b9d03",
+    "definitionPath": "lib/helpers-generated.js",
+    "definitionSha256": "8b8459dee6994a02f247d197c55322070e9fcaa72a857a328794eb5e8f4de46b",
+    "replay": {
+      "terserVersion": "5.43.1",
+      "terserSha512": "fba7ab2db066d3e2d1397dac3d7954631feec793f213d2bf6bdd96aedea803e5830281537691c4e6d098088e4f373ab6cbc75fe2b03e4201cb26e4788cdca6b2",
+      "normalizedSha256": "9e39728a8b3072ee0b3923304151dadc7e9b285a359d2d02c2e30c44dddbe5a2"
+    },
+    "helpers": [
+      { "name": "_arrayLikeToArray", "sha256": "776575d14fc91ca47bbc0e949c9587be980fb07d960fc31601f0b6878894b0a0", "minifiedSpans": 28 },
+      { "name": "_arrayWithHoles", "sha256": "a498168b0b786ee44fd7d29abf3827733f3c87a31f9167f4a86ef5d19b833629", "minifiedSpans": 8 },
+      { "name": "_iterableToArrayLimit", "sha256": "ffd048a5722e64261902a35104a23fdecd02cf3df5e151b893177d4194630e21", "minifiedSpans": 98 },
+      { "name": "_nonIterableRest", "sha256": "330b3fc91b3a38e58935793e1b9b042957f28f6611043c4a478542996dbfc8c6", "minifiedSpans": 5 },
+      { "name": "_slicedToArray", "sha256": "a85c0f6884218b4c58a2fb9f7dcf26288700d95825ff2077e520357192824a2f", "minifiedSpans": 10 },
+      { "name": "_typeof", "sha256": "3ebcd58e19633634f1b70ca8933591a0cd909ee770ba2ce9deeea7732e2debff", "minifiedSpans": 32 },
+      { "name": "_unsupportedIterableToArray", "sha256": "b3315993f9c7fe64d1c89492250b43208487b9ae7c00b10abed5a000dfe64b8b", "minifiedSpans": 49 }
+    ],
+    "files": {
+      "code/lib/jspdf.src.js": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1",
+      "code/lib/jspdf.js": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
+    }
+  },
+  "umdRuntime": {
+    "jspdf@4.2.1": {
+      "files": {
+        "code/lib/jspdf.src.js": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1",
+        "code/lib/jspdf.js": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54"
+      },
+      "requirements": [
+        {
+          "name": "html2canvas",
+          "range": "^1.0.0-rc.5",
+          "optional": true,
+          "source": "src/modules/html.js",
+          "activation": "HTML rendering through the canvas or context2d worker.",
+          "routes": { "commonjs": "html2canvas", "amd": "html2canvas", "global": "html2canvas" }
+        },
+        {
+          "name": "dompurify",
+          "range": "^3.3.1",
+          "optional": true,
+          "source": "src/modules/html.js",
+          "activation": "Sanitizing HTML string input before rendering.",
+          "routes": { "commonjs": "dompurify", "amd": "dompurify", "global": "DOMPurify" }
+        },
+        {
+          "name": "canvg",
+          "range": "^3.0.11",
+          "optional": true,
+          "source": "src/modules/svg.js",
+          "activation": "Rendering through addSvgAsImage.",
+          "routes": { "commonjs": "canvg", "amd": "canvg", "global": "canvg" }
+        }
+      ]
+    },
+    "svg2pdf.js@2.7.0": {
+      "files": {
+        "code/lib/svg2pdf.src.js": "a2d1315beb148f18b15a04cdcee862bd5217f1e748b7bb4087f367b5b844eede",
+        "code/lib/svg2pdf.js": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723"
+      },
+      "requirements": [
+        {
+          "name": "jspdf",
+          "range": "^4.0.0 || ^3.0.0 || ^2.0.0",
+          "optional": false,
+          "source": "UMD wrapper",
+          "activation": "Initializing the svg2pdf UMD factory.",
+          "routes": { "commonjs": "jspdf", "amd": "jspdf", "global": "jspdf" },
+          "peer": "jspdf@4.2.1"
+        }
+      ]
+    }
+  },
+  "packages": {
+    "jspdf@4.2.1": {
+      "license": "MIT",
+      "dependencies": [
+        "fflate@0.8.1",
+        "fast-png@6.4.0"
+      ],
+      "sha512": "632017caf9e68d36d1e1b1d044bcdec770ae20d0839509c1aa8498ca32704cfdb1f630cbb8a0f3cbb68a525d21831dee85c97bc73837d9a827e6f9627ba1c895",
+      "embedded": [
+        "fflate@0.8.1",
+        "fast-png@6.4.0",
+        "iobuffer@5.4.0",
+        "pako@2.1.0"
+      ]
+    },
+    "svg2pdf.js@2.7.0": {
+      "license": "MIT",
+      "dependencies": [
+        "jspdf@4.2.1",
+        "cssesc@3.0.0",
+        "font-family-papandreou@0.2.0-patch1",
+        "svgpath@2.5.0",
+        "specificity@0.4.1",
+        "tslib@2.4.0"
+      ],
+      "sha512": "9d72b85b1dbc1f42ad3a4b5a9e6e67b29865d4a304a0b34c7a5013ffbefaab13c08fd0ec87061caa07692ae0676359eb7183ab8901475502c4e2d21a83e68324",
+      "embedded": [
+        "cssesc@3.0.0",
+        "font-family-papandreou@0.2.0-patch1",
+        "svgpath@2.5.0",
+        "specificity@0.4.1",
+        "tslib@2.4.0"
+      ]
+    },
+    "fflate@0.8.1": {
+      "license": "MIT",
+      "dependencies": [],
+      "sha512": "fdec4ebc4b9cfbf89a526d74e502223ade0ba4174c4d6b17c6a4741c3177e6fc777e668acf0ef7e788138a50a1e6b93312df166321bffe4bb78779d199dec21d"
+    },
+    "fast-png@6.4.0": {
+      "license": "MIT",
+      "dependencies": [
+        "iobuffer@5.4.0",
+        "pako@2.1.0"
+      ],
+      "sha512": "900a99ab54e58018d970baf999c37a34fe51bf85767f6db3d3473783cbd1af091caa37abc7b04484f6ce9d608fa9a1d49765d6401250bce4ff15085d313ed7fd"
+    },
+    "iobuffer@5.4.0": {
+      "license": "MIT",
+      "dependencies": [],
+      "sha512": "0d179b396baa0efc6e9df90d24095cdc8cd620f0f9c55c7050d6c7afbc4a07c13a68b27120f7cd5f70a83098217058e9bfa45642cadc25b821b44c123e826a30"
+    },
+    "pako@2.1.0": {
+      "license": "(MIT AND Zlib)",
+      "dependencies": [],
+      "sha512": "c3e7ae7e26755ae25880f5db57f3cedcd08c11cdf1ab2964287ce9f1bc69d6e5b8a9a48d41493098b2c473790ab1fcfc96957517c1eddd4d429bef52ae8836ba"
+    },
+    "tslib@2.4.0": {
+      "license": "0BSD",
+      "dependencies": [],
+      "sha512": "77ac4ea440dfb22d8265594f43319ebb1f173302d3f61b2c02c68f604c5a40cb98b24c1bfb1d71ec9dfbd6d5a56c17561eba32f7d2a7541eaa22451bb395f751"
+    },
+    "cssesc@3.0.0": {
+      "license": "MIT",
+      "dependencies": [],
+      "sha512": "fd36ff25c8cad75d67352706a1be4c36db27b4d3356823540e2a41fd39306458720ebac4e3b48ec7fd7cc05d9b6e381cdd9cc248a5b54f99ede446c5a00cff56"
+    },
+    "font-family-papandreou@0.2.0-patch1": {
+      "license": "MIT",
+      "dependencies": [],
+      "sha512": "97a58c6de87bf997784d3bb7c9450f47928e7a98ae18b77f4003df4c8a17f22a53928d0817b3d4e9db0ce18336cc20d3a043c83d2c8204a1099ca95275832068",
+      "pedigree": {
+        "notes": "The embedded parser is the font-family 0.2.0 code with a patch adding a state for whitespace in unquoted multiword family names.",
+        "ancestors": [{
+          "type": "library",
+          "name": "font-family",
+          "version": "0.2.0",
+          "purl": "pkg:npm/font-family@0.2.0",
+          "licenses": [{ "license": { "id": "MIT" } }],
+          "externalReferences": [{
+            "type": "distribution",
+            "url": "https://registry.npmjs.org/font-family/-/font-family-0.2.0.tgz",
+            "hashes": [{ "alg": "SHA-512", "content": "4e850c94f710562c2f5c056c2b672ff8bcb6a81dc1d10b79c77afb8c0e28c03a154c05ba7f229be267f69a63dd06c81e7bb6968fa3209ec3ed457018c9601daa" }]
+          }]
+        }]
+      }
+    },
+    "svgpath@2.5.0": {
+      "license": "MIT",
+      "dependencies": [],
+      "sha512": "a3fbe8870aa350ef670c0878adc8c4dca696feffff02df1426ed8b24cc9b5e275fe502d02d50386f11f4fffe180acafed47e06c355a2fc973adb29f348162277"
+    },
+    "specificity@0.4.1": {
+      "license": "MIT",
+      "dependencies": [],
+      "sha512": "d64940dc68b93c3d56bfd434c14a0e40dd48580b8fbb40f5534dd38574ebd1c276d3efe2ab6b474839caeca93fd0b5c9d73b54076ff53acd302a67f23605107e"
+    }
+  }
+}

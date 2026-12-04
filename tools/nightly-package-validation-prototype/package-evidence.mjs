@@ -4,7 +4,7 @@ import {
     closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync,
     readdirSync, realpathSync, writeFileSync
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPackResult } from './npm-pack.mjs';
 
@@ -106,35 +106,44 @@ export function recordCandidateEvidence(root, packageName, identity) {
 }
 
 export function verifyCandidateEvidence(root, packageName, identity, expectedDigest) {
+    const { provenanceSha256, version, files } = verifyCandidateDirectory(
+        join(root, 'candidate'), packageName, identity, expectedDigest
+    );
+    return { provenanceSha256, packageName, version, files };
+}
+
+export function verifyCandidateDirectory(directory, packageName, identity, expectedDigest) {
     const attempt = Number(identity.attempt);
     assert(shaPattern.test(identity.sourceSha) && runNumber.test(identity.runId) &&
         runNumber.test(identity.attempt) && Number.isSafeInteger(attempt),
     'Expected the Nightly source SHA, run ID and attempt');
     const [linkName, buildName, packName] = candidateFiles(packageName, 'nightly');
-    const linkPath = requiredFile(root, linkName);
-    const record = readJSON(linkPath);
+    const readRecord = name => readFileSync(requiredFile(directory, basename(name)));
+    const linkBytes = readRecord(linkName);
+    const record = JSON.parse(linkBytes);
     assert.equal(record.packageName, packageName, 'Candidate provenance package mismatch');
     for (const key of ['sourceSha', 'runId', 'attempt']) {
         assert.equal(record[key], identity[key], `Candidate provenance ${key} mismatch`);
     }
-    const tarball = requiredFile(root, 'candidate/candidate.tgz');
-    const digest = hash(tarball);
+    const tarball = readRecord('candidate.tgz');
+    const digest = sha256(tarball);
     assert.equal(digest, expectedDigest, 'Candidate tarball digest mismatch');
     assert.equal(record.tarballSha256, digest, 'Candidate provenance tarball digest mismatch');
-    const buildPath = requiredFile(root, buildName);
-    assert.equal(hash(buildPath), record.records?.[buildName], `Candidate manifest digest mismatch: ${buildName}`);
-    const build = readJSON(buildPath);
+    const buildBytes = readRecord(buildName);
+    const buildManifestSha256 = sha256(buildBytes);
+    assert.equal(buildManifestSha256, record.records?.[buildName], `Candidate manifest digest mismatch: ${buildName}`);
+    const build = JSON.parse(buildBytes);
     assert.equal(build.sourceSha, identity.sourceSha, 'Candidate manifest source SHA mismatch');
 
-    let staged, inventoryDigest, paths, version, integrity;
+    let staged, inventoryDigest, paths, version, integrity, pack;
     if (packName) {
         assert.equal(build.runId, identity.runId, 'Build manifest run ID mismatch');
         // A failed-job retry can reuse the successful distribution from an earlier attempt.
         assert(runNumber.test(build.buildAttempt) && Number(build.buildAttempt) <= attempt,
             'Build manifest attempt mismatch');
-        const packPath = requiredFile(root, packName);
-        assert.equal(hash(packPath), record.records?.[packName], 'Candidate pack record digest mismatch');
-        const pack = readPackResult(readFileSync(packPath, 'utf8'), packageName);
+        const packBytes = readRecord(packName);
+        assert.equal(sha256(packBytes), record.records?.[packName], 'Candidate pack record digest mismatch');
+        pack = readPackResult(packBytes.toString('utf8'), packageName);
         ({ version, integrity } = pack);
         paths = pack.files?.map(file => file.path?.replace(/^\.\//u, ''));
         ({ files: staged, directorySha256: inventoryDigest } = build);
@@ -148,7 +157,8 @@ export function verifyCandidateEvidence(root, packageName, identity, expectedDig
         assert.equal(staged?.find(([name]) => name === 'package.json')?.[1], build.packageManifestSha256,
             `${product} staged package manifest digest mismatch`);
     }
-    assert.equal(`sha512-${hash(tarball, 'sha512', 'base64')}`, integrity, 'Candidate pack integrity mismatch');
+    const sha512 = createHash('sha512').update(tarball).digest('base64');
+    assert.equal(`sha512-${sha512}`, integrity, 'Candidate pack integrity mismatch');
     assert(typeof version === 'string' && version, 'Candidate pack version unavailable');
     assert(Array.isArray(staged) && sha256(JSON.stringify(staged)) === inventoryDigest,
         'Candidate manifest inventory digest mismatch');
@@ -164,7 +174,10 @@ export function verifyCandidateEvidence(root, packageName, identity, expectedDig
         assert(sha256Pattern.test(fileDigest), `Packed file missing from candidate manifest: ${name}`);
         return [name, fileDigest];
     });
-    return { provenanceSha256: hash(linkPath), packageName, version, files };
+    return {
+        provenanceSha256: sha256(linkBytes), packageName, version, files,
+        build, buildManifestSha256, pack, tarball
+    };
 }
 
 export function verifyInstalledCandidate(installed, expected) {
