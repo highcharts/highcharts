@@ -52,6 +52,7 @@ import ResponsiveComposition from '../Grid/Core/Responsive/ResponsiveComposition
 
 import GridEvents from '../Grid/Pro/GridEvents.js';
 import CellEditingComposition from '../Grid/Pro/CellEditing/CellEditingComposition.js';
+import ColumnMovingComposition from '../Grid/Pro/ColumnMoving/ColumnMovingComposition.js';
 import CreditsProComposition from '../Grid/Pro/Credits/CreditsProComposition.js';
 import ExportingComposition from '../Grid/Pro/Export/ExportingComposition.js';
 import ValidatorComposition from '../Grid/Pro/ColumnTypes/ValidatorComposition.js';
@@ -96,6 +97,7 @@ import '../Grid/Pro/RowPinning/RowPinningComposition.js';
 import '../Grid/Pro/RowSelection/RowSelectionComposition.js';
 import '../Grid/Pro/GridEvents.js';
 import '../Grid/Pro/CellEditing/CellEditingComposition.js';
+import '../Grid/Pro/ColumnMoving/ColumnMovingComposition.js';
 import '../Grid/Pro/ColumnTypes/ValidatorComposition.js';
 import '../Grid/Pro/Credits/CreditsProComposition.js';
 import '../Grid/Pro/Export/ExportingComposition.js';
@@ -170,6 +172,7 @@ const G = {
 
 GridEvents.compose(G.Grid, G.Column, G.HeaderCell, G.TableCell);
 CellEditingComposition.compose(G.Table, G.TableCell, G.Column);
+ColumnMovingComposition.compose(G.Grid);
 CreditsProComposition.compose(G.Grid);
 ExportingComposition.compose(G.Grid);
 ValidatorComposition.compose(G.Table);
