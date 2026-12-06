@@ -2,7 +2,7 @@
  *
  *  (c) 2026 Highsoft AS
  *
- *  Boost2: shader for the `marker` pipeline.
+ *  GPU series: shader for the `marker` pipeline.
  *
  *  License: highcharts.com/license
  *

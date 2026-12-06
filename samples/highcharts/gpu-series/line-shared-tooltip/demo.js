@@ -24,7 +24,7 @@ Highcharts.chart('container', {
         zooming: { type: 'x' }
     },
     title: {
-        text: 'Boost2: a shared tooltip over 1,500,000 points'
+        text: 'GPU series: a shared tooltip over 1,500,000 points'
     },
     subtitle: {
         text: 'Three series of 500,000 readings, every one drawn on the GPU'
@@ -41,8 +41,7 @@ Highcharts.chart('container', {
         valueDecimals: 1
     },
     series: names.map((name, i) => ({
-        type: 'line',
-        boostThreshold: 1,
+        type: 'gpuline',
         lineWidth: 1,
         name: name,
         dataTable: {

@@ -2,7 +2,7 @@
  *
  *  (c) 2026 Highsoft AS
  *
- *  Boost2: GPU surface for a single series.
+ *  GPU series: drawing surface for a single series.
  *
  *  License: highcharts.com/license
  *
@@ -52,7 +52,7 @@ class GPUSurface {
         this.series = series;
 
         this.canvas = doc.createElement('canvas');
-        this.canvas.className = 'highcharts-boost2-canvas';
+        this.canvas.className = 'highcharts-gpu-canvas';
         this.canvas.style.cssText = 'display:block';
 
         this.foreignObject = series.chart.renderer

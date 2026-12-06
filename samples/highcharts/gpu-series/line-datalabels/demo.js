@@ -20,7 +20,7 @@ Highcharts.chart('container', {
         zooming: { type: 'x' }
     },
     title: {
-        text: 'Boost2: 200,000 points, labelled above a threshold'
+        text: 'GPU series: 200,000 points, labelled above a threshold'
     },
     xAxis: {
         type: 'datetime'
@@ -29,8 +29,7 @@ Highcharts.chart('container', {
         title: { text: null }
     },
     series: [{
-        type: 'line',
-        boostThreshold: 1,
+        type: 'gpuline',
         name: 'Measurement',
         dataLabels: {
             enabled: true,

@@ -16,7 +16,7 @@ Highcharts.chart('container', {
         zooming: { type: 'x' }
     },
     title: {
-        text: 'Boost2: 1,000,000 points on WebGPU'
+        text: 'GPU series: 1,000,000 points on WebGPU'
     },
     xAxis: {
         type: 'datetime'
@@ -25,8 +25,7 @@ Highcharts.chart('container', {
         title: { text: '' }
     },
     series: [{
-        type: 'line',
-        boostThreshold: 1,
+        type: 'gpuline',
         name: 'Measurement',
         lineWidth: 2,
         connectNulls: true,

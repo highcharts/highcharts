@@ -2,7 +2,7 @@
  *
  *  (c) 2026 Highsoft AS
  *
- *  Boost2: WGSL prepended to every shader.
+ *  GPU series: WGSL prepended to every shader.
  *
  *  License: highcharts.com/license
  *

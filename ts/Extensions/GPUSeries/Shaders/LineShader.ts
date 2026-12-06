@@ -2,7 +2,7 @@
  *
  *  (c) 2026 Highsoft AS
  *
- *  Boost2: shader for the `line` pipeline.
+ *  GPU series: shader for the `line` pipeline.
  *
  *  License: highcharts.com/license
  *

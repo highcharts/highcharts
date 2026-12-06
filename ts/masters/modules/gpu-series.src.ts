@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Highcharts
 /**
  * @license Highcharts JS v@product.version@ (@product.date@)
- * @module highcharts/modules/boost2
+ * @module highcharts/modules/gpu-series
  * @requires highcharts
  *
- * Boost2 - WebGPU renderer for series marks (proof of concept)
+ * GPU series - WebGPU-rendered series types (proof of concept)
  *
  * (c) 2026 Highsoft AS
  *
@@ -15,12 +15,13 @@
 'use strict';
 
 import Highcharts from '../../Core/Globals.js';
-import Boost2 from '../../Extensions/Boost2/Boost2.js';
+import GPUSeries from '../../Extensions/GPUSeries/GPUSeries.js';
+import '../../Series/GPULine/GPULineSeries.js';
 
 const G: AnyRecord = Highcharts;
 
-G.Boost2 = Boost2;
+G.GPUSeries = GPUSeries;
 
-Boost2.compose(G.Series, G.seriesTypes, G.Pointer);
+GPUSeries.compose(G.Pointer);
 
 export default Highcharts;

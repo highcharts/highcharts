@@ -2,7 +2,7 @@
  *
  *  (c) 2026 Highsoft AS
  *
- *  Boost2: WebGPU renderer for series marks - device context.
+ *  GPU series: WebGPU renderer for series types - device context.
  *
  *  License: highcharts.com/license
  *
@@ -139,8 +139,8 @@ class GPUContext {
             this.unavailable = true;
 
             error(
-                'Highcharts Boost2: WebGPU is not available, falling back ' +
-                'to SVG rendering. Secure context: ' + (
+                'Highcharts GPU series: WebGPU is not available, so a GPU ' +
+                'series cannot draw. Secure context: ' + (
                     typeof isSecureContext === 'undefined' ?
                         'unknown' :
                         String(isSecureContext)
@@ -154,8 +154,8 @@ class GPUContext {
         if (!adapter) {
             this.unavailable = true;
             error(
-                'Highcharts Boost2: no WebGPU adapter, falling back to ' +
-                'SVG rendering.'
+                'Highcharts GPU series: no WebGPU adapter, so a GPU series ' +
+                'cannot draw.'
             );
             return;
         }

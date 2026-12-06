@@ -2,7 +2,7 @@
  *
  *  (c) 2026 Highsoft AS
  *
- *  Boost2: GPU draw strategy for the line series.
+ *  GPU series: renderer for the gpuline series.
  *
  *  License: highcharts.com/license
  *
@@ -16,26 +16,32 @@
  *
  * */
 
-import type DataExtremesObject from '../../../Core/Series/DataExtremesObject';
-import type {
-    DataLabelsFilterOptionsObject
-} from '../../../Core/Series/DataLabelOptions';
-import type { AnimationOptions } from '../../../Core/Animation/AnimationOptions';
-import type Point from '../../../Core/Series/Point';
-import type SVGElement from '../../../Core/Renderer/SVG/SVGElement';
-import type PointerEvent from '../../../Core/PointerEvent';
-import type Series from '../../../Core/Series/Series';
+import type DataExtremesObject from '../../Core/Series/DataExtremesObject';
+import type { AnimationOptions } from '../../Core/Animation/AnimationOptions';
+import type Point from '../../Core/Series/Point';
+import type SVGElement from '../../Core/Renderer/SVG/SVGElement';
+import type PointerEvent from '../../Core/PointerEvent';
+import type GPULineSeries from '../../Series/GPULine/GPULineSeries';
 
-import { animate } from '../../../Core/Animation/AnimationUtilities.js';
-import Color from '../../../Core/Color/Color.js';
-import GPUContext from '../GPUContext.js';
-import GPUSurface from '../GPUSurface.js';
-import H from '../../../Core/Globals.js';
-const { doc, win } = H;
-import LineShader from '../Shaders/LineShader.js';
-import MarkerShader from '../Shaders/MarkerShader.js';
-import { BLOCK, BLOCK_SHIFT } from '../Shaders/Prelude.js';
-import { defined, isNumber, splat } from '../../../Shared/Utilities.js';
+import { animate } from '../../Core/Animation/AnimationUtilities.js';
+import Color from '../../Core/Color/Color.js';
+import GPUContext from './GPUContext.js';
+import GPUSurface from './GPUSurface.js';
+import H from '../../Core/Globals.js';
+const { win } = H;
+import LineShader from './Shaders/LineShader.js';
+import MarkerShader from './Shaders/MarkerShader.js';
+import { BLOCK, BLOCK_SHIFT } from './Shaders/Prelude.js';
+import {
+    DASH_SLOTS,
+    SYMBOL_MITER,
+    dashRuns,
+    passes,
+    resolveColor,
+    rowsBefore,
+    symbolIndex
+} from './GPUUtilities.js';
+import { defined, isNumber, splat } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -79,7 +85,6 @@ interface Uniforms {
 const UNIFORM_BYTES = 160;
 
 /** Dash runs the uniform holds, as two vec4f. */
-const DASH_SLOTS = 8;
 
 /** Bytes per zone: a vec4f color and a value, at vec4f alignment. */
 const ZONE_BYTES = 32;
@@ -87,12 +92,6 @@ const ZONE_BYTES = 32;
 /** Bytes per block origin: its distance from the domain minimum. */
 const ORIGIN_BYTES = 8;
 
-/**
- * Resolved color expressions, keyed by color scheme and expression. The same
- * CSS variable resolves differently in light and dark mode.
- * @internal
- */
-const colorCache: Record<string, Color.RGBA> = {};
 
 /* *
  *
@@ -100,308 +99,6 @@ const colorCache: Record<string, Color.RGBA> = {};
  *
  * */
 
-/**
- * Resolve a CSS color expression to RGBA. `Color.parse` handles neither
- * `var()` nor `color-mix()`, so those go through a probe element in the
- * chart container, where the cascade resolves them.
- *
- * @internal
- */
-function resolveColor(expression: string, container: HTMLElement): Color.RGBA {
-    // `Color.parse` returns NaN components for unresolved input, so the
-    // check is numeric rather than a null comparison.
-    const direct = Color.parse(expression).rgba;
-
-    if (direct.every(isNumber)) {
-        return direct;
-    }
-
-    const key = (win.matchMedia?.('(prefers-color-scheme: dark)').matches ?
-            'dark' : 'light') + '|' + expression,
-        cached = colorCache[key];
-
-    if (cached) {
-        return cached;
-    }
-
-    // The probe must be an HTML element inside the container; an SVG
-    // element in a `<div>` gets no computed style.
-    const probe = doc.createElement('div');
-
-    probe.style.cssText =
-        'position:absolute;width:0;height:0;visibility:hidden';
-    probe.style.color = expression;
-    container.appendChild(probe);
-
-    const resolved = Color.parse(win.getComputedStyle(probe).color).rgba;
-
-    probe.remove();
-
-    return (colorCache[key] = resolved.every(isNumber) ?
-        resolved :
-        [0, 0, 0, 1] as Color.RGBA);
-}
-
-/**
- * The rule from `Series.drawPoints`, which the core keeps as an
- * expression rather than a function. `closestPointRangePx` is supplied
- * in the `translate` branch, so both read the same input.
- *
- * @internal
- */
-function markersEnabled(series: Series): boolean {
-    const marker = series.options.marker || {},
-        xAxis = series.xAxis;
-
-    return marker.enabled ??
-        ((!xAxis || xAxis.isRadial) ? true : null) ??
-        // `radius` carries the series default, as it does in the core.
-        ((series.closestPointRangePx ?? -Infinity) >=
-            (marker.enabledThreshold ?? 2) * (marker.radius as number));
-}
-
-/**
- * Whether the zones of a series are ones this module can draw: bands of
- * the y domain carrying nothing but a color. The last one stands for
- * everything above the rest and needs no value of its own.
- *
- * @internal
- */
-function zonesSupported(series: Series): boolean {
-    const zones = series.zones;
-
-    return series.zoneAxis === 'y' && zones.every(
-        (zone, i): boolean => (
-            (i === zones.length - 1 || isNumber(zone.value)) &&
-            // The last zone carries no color when it stands for the
-            // color of the series, which is how `negativeColor` arrives.
-            (
-                typeof zone.color === 'string' ||
-                (i === zones.length - 1 && !defined(zone.color))
-            ) &&
-            !zone.dashStyle &&
-            !zone.fillColor
-        )
-    );
-}
-
-/**
- * Step mode of a series, encoded as `Series.getGraphPath` encodes it.
- * The reversal it applies to the bottom of a stack has no counterpart
- * here, since a stacked series does not reach the GPU.
- *
- * @internal
- */
-function stepMode(series: Series): number {
-    return Math.max(0, [
-        void 0,
-        'right',
-        'center',
-        'left'
-    ].indexOf(series.options.step));
-}
-
-/**
- * The runs `SVGElement.dashstyleSetter` would write, before scaling by
- * the stroke width. Empty for a solid stroke, and undefined for a
- * pattern this path cannot hold, which then falls back to SVG.
- *
- * @internal
- */
-function dashRuns(style?: string): (Array<number>|undefined) {
-    if (!style || style.toLowerCase() === 'solid') {
-        return [];
-    }
-
-    const runs = style
-        .toLowerCase()
-        .replace('shortdashdotdot', '3,1,1,1,1,1,')
-        .replace('shortdashdot', '3,1,1,1')
-        .replace('shortdot', '1,1,')
-        .replace('shortdash', '3,1,')
-        .replace('longdash', '8,3,')
-        .replace(/dot/g, '1,3,')
-        .replace('dash', '4,3,')
-        .replace(/,$/, '')
-        .split(',')
-        .map(Number);
-
-    // An odd count repeats with on and off swapped, which the shader
-    // does not do.
-    return (
-        runs.length <= DASH_SLOTS &&
-        runs.length % 2 === 0 &&
-        runs.every((run): boolean => run > 0)
-    ) ? runs : void 0;
-}
-
-/**
- * Stroke width in the state the series currently holds, as
- * `Series.setState` derives it for the graph element.
- *
- * @internal
- */
-function stateWidth(series: Series): number {
-    const options = series.options,
-        width = options.lineWidth ?? 2,
-        state = series.chart.styledMode ? '' : series.state;
-
-    if (!state) {
-        return width;
-    }
-
-    const stateOptions = options.states?.[state];
-
-    return stateOptions?.lineWidth ??
-        width + (stateOptions?.lineWidthPlus || 0);
-}
-
-/**
- * Marker shape as the shader numbers them, or -1 for one it cannot
- * draw, which then falls back to SVG.
- *
- * @internal
- */
-function symbolIndex(symbol?: string): number {
-    return [
-        'circle',
-        'square',
-        'diamond',
-        'triangle',
-        'triangle-down'
-    ].indexOf(symbol as string);
-}
-
-/**
- * How far a mitered outline reaches past the edge of a symbol, as a
- * multiple of half the stroke. The sharpest corner decides it: a right
- * angle on the square and the diamond, and the apex of a triangle at
- * 53 degrees. All stay inside the SVG miter limit of 4.
- *
- * @internal
- */
-const SYMBOL_MITER = [1, Math.SQRT2, Math.SQRT2, Math.sqrt(5), Math.sqrt(5)];
-
-/**
- * The comparison of `DataLabel.applyFilter`, against a raw column value
- * rather than a point.
- *
- * @internal
- */
-function passes(
-    value: unknown,
-    filter: DataLabelsFilterOptionsObject
-): boolean {
-    const v = filter.value;
-
-    switch (filter.operator) {
-        case '>': return (value as number) > (v as number);
-        case '<': return (value as number) < (v as number);
-        case '>=': return (value as number) >= (v as number);
-        case '<=': return (value as number) <= (v as number);
-        /* eslint-disable eqeqeq */
-        case '==': return value == v;
-        case '!=': return value != v;
-        /* eslint-enable eqeqeq */
-        case '===': return value === v;
-        case '!==': return value !== v;
-        default: return true;
-    }
-}
-
-/**
- * An ordinal axis places a value at `slope * index + offset`, and for a
- * series that fills the table alone the index is its row. Cropping only
- * shifts where the rows start, so it folds into the offset.
- *
- * Reported as offsets above the lower end of the domain, like every
- * other coordinate the shader sees. A zero slope means a plain axis.
- *
- * @internal
- */
-function ordinalTerms(
-    series: Series,
-    xMin: number
-): { ordSlope: number, ordOffset: number } {
-    const ordinal = series.xAxis?.ordinal;
-
-    if (!ordinal?.positions || !isNumber(ordinal.slope)) {
-        return { ordSlope: 0, ordOffset: 0 };
-    }
-
-    const slope = ordinal.slope,
-        start = series.cropped ? (series.cropStart || 0) : 0;
-
-    return {
-        ordSlope: slope,
-        ordOffset: (ordinal.offset || 0) - xMin - slope * start
-    };
-}
-
-/**
- * How many rows of a sorted x column come before `value`, which is also
- * the index of the first row that reaches it. With `orEqual`, rows equal
- * to `value` count as before, so the result is one past the last match.
- *
- * @internal
- */
-function rowsBefore(
-    xData: Array<number>,
-    value: number,
-    orEqual?: boolean
-): number {
-    let low = 0,
-        high = xData.length;
-
-    while (low < high) {
-        const mid = (low + high) >> 1;
-
-        if (orEqual ? xData[mid] <= value : xData[mid] < value) {
-            low = mid + 1;
-        } else {
-            high = mid;
-        }
-    }
-    return low;
-}
-
-/**
- * `max` composes overlapping coverage of one color without the fringes
- * adding up, but it mixes channels where two colors meet, so a zoned
- * series falls back to ordinary source-over blending.
- *
- * @internal
- */
-function buildPipeline(
-    device: GPUDevice,
-    format: GPUTextureFormat,
-    layout: GPUPipelineLayout,
-    code: string,
-    vertexEntry: string,
-    fragmentEntry: string,
-    topology: GPUPrimitiveTopology,
-    zoned: boolean
-): GPURenderPipeline {
-    const module = device.createShaderModule({ code }),
-        blendComponent: GPUBlendComponent = zoned ?
-            { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } :
-            { srcFactor: 'one', dstFactor: 'one', operation: 'max' };
-
-    return device.createRenderPipeline({
-        layout,
-        vertex: { module, entryPoint: vertexEntry },
-        fragment: {
-            module,
-            entryPoint: fragmentEntry,
-            targets: [{
-                format,
-                blend: { color: blendComponent, alpha: blendComponent }
-            }]
-        },
-        // Culling stays off: the strip winds both ways as the path turns.
-        primitive: { topology }
-    });
-}
 
 /* *
  *
@@ -416,7 +113,7 @@ function buildPipeline(
  *
  * @internal
  */
-class LineStrategy {
+class GPULineRenderer {
 
     /* *
      *
@@ -424,7 +121,7 @@ class LineStrategy {
      *
      * */
 
-    public constructor(series: Series) {
+    public constructor(series: GPULineSeries) {
         this.series = series;
     }
 
@@ -435,21 +132,15 @@ class LineStrategy {
      * */
 
     /** @internal */
-    public series: Series;
+    public series: GPULineSeries;
 
     /**
-     * Buffer and draw timings. Written here, read by nothing in the module.
-     * @todo Debugging only, remove.
+     * Largest coordinate offset written on each axis, in domain units.
+     * Block origins only help while it stays small, so this is what makes
+     * the precision of a given series measurable rather than assumed.
      * @internal
      */
-    public stats = {
-        uploads: 0,
-        draws: 0,
-        buildMs: 0,
-        drawMs: 0,
-        spreadX: 0,
-        spreadY: 0
-    };
+    public spread = { x: 0, y: 0 };
 
     /** Graph, in the clipped and animated series group. @internal */
     private surface?: GPUSurface;
@@ -606,6 +297,44 @@ class LineStrategy {
      * */
 
     /**
+     * `max` composes overlapping coverage of one color without the fringes
+     * adding up, but it mixes channels where two colors meet, so a zoned
+     * series falls back to ordinary source-over blending.
+     *
+     * @internal
+     */
+    private static buildPipeline(
+        device: GPUDevice,
+        format: GPUTextureFormat,
+        layout: GPUPipelineLayout,
+        code: string,
+        vertexEntry: string,
+        fragmentEntry: string,
+        topology: GPUPrimitiveTopology,
+        zoned: boolean
+    ): GPURenderPipeline {
+        const module = device.createShaderModule({ code }),
+            blendComponent: GPUBlendComponent = zoned ?
+                { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } :
+                { srcFactor: 'one', dstFactor: 'one', operation: 'max' };
+
+        return device.createRenderPipeline({
+            layout,
+            vertex: { module, entryPoint: vertexEntry },
+            fragment: {
+                module,
+                entryPoint: fragmentEntry,
+                targets: [{
+                    format,
+                    blend: { color: blendComponent, alpha: blendComponent }
+                }]
+            },
+            // Culling stays off: the strip winds both ways as the path turns.
+            primitive: { topology }
+        });
+    }
+
+    /**
      * Pack the uniforms and hand them to the device. The only place
      * that knows the layout, which runs in the order the shaders
      * declare it.
@@ -658,8 +387,7 @@ class LineStrategy {
      * @internal
      */
     public buildBuffer(): void {
-        const start = performance.now(),
-            series = this.series,
+        const series = this.series,
             xData = series.getColumn('x'),
             yData = series.getColumn('y'),
             length = Math.min(xData.length, yData.length);
@@ -673,7 +401,6 @@ class LineStrategy {
             yData === this.sourceY &&
             connect === this.sourceConnect
         ) {
-            this.stats.buildMs = performance.now() - start;
             return;
         }
 
@@ -769,15 +496,13 @@ class LineStrategy {
         // The largest offset an entry of the buffer holds. Precision in
         // pixels is this times 2^-24 over the units a pixel covers, so it
         // is what tells whether the block origins are tight enough.
-        this.stats.spreadX = spreadX;
-        this.stats.spreadY = spreadY;
+        this.spread.x = spreadX;
+        this.spread.y = spreadY;
 
         this.count = written;
         this.sourceX = xData;
         this.sourceY = yData;
         this.sourceConnect = connect;
-        this.stats.uploads++;
-        this.stats.buildMs = performance.now() - start;
     }
 
     /**
@@ -793,7 +518,7 @@ class LineStrategy {
     public prepareMarkers(): void {
         const series = this.series;
 
-        if (!GPUContext.ready || !markersEnabled(series)) {
+        if (!GPUContext.ready || !series.hasMarkers()) {
             return;
         }
 
@@ -900,23 +625,25 @@ class LineStrategy {
         // The pipelines share one bind group layout, so switching between
         // them leaves the bind group valid.
         this.pipeline = GPUContext.pipeline(
-            (hairline ? 'boost2-hairline' : 'boost2-line') + suffix,
-            (device, format, layout): GPURenderPipeline => buildPipeline(
-                device, format, layout, LineShader,
-                hairline ? 'vsHairline' : 'vsLine',
-                hairline ? 'fs' : 'fsLine',
-                hairline ? 'line-strip' : 'triangle-strip',
-                zoned
-            )
+            (hairline ? 'gpu-hairline' : 'gpu-line') + suffix,
+            (device, format, layout): GPURenderPipeline =>
+                GPULineRenderer.buildPipeline(
+                    device, format, layout, LineShader,
+                    hairline ? 'vsHairline' : 'vsLine',
+                    hairline ? 'fs' : 'fsLine',
+                    hairline ? 'line-strip' : 'triangle-strip',
+                    zoned
+                )
         );
 
         if (markers) {
             this.markerPipeline = GPUContext.pipeline(
-                'boost2-marker' + suffix,
-                (device, format, layout): GPURenderPipeline => buildPipeline(
-                    device, format, layout, MarkerShader,
-                    'vsMarker', 'fsMarker', 'triangle-strip', zoned
-                )
+                'gpu-marker' + suffix,
+                (device, format, layout): GPURenderPipeline =>
+                    GPULineRenderer.buildPipeline(
+                        device, format, layout, MarkerShader,
+                        'vsMarker', 'fsMarker', 'triangle-strip', zoned
+                    )
             );
         }
 
@@ -1045,7 +772,7 @@ class LineStrategy {
 
         animate(
             this.widthTween as unknown as SVGElement,
-            { width: stateWidth(this.series) },
+            { width: this.series.stateLineWidth() },
             {
                 ...animation,
                 complete: (): void => {
@@ -1070,18 +797,18 @@ class LineStrategy {
             return;
         }
 
-        const start = performance.now(),
-            series = this.series,
+        const series = this.series,
             options = series.options,
-            lineWidth = this.width ?? stateWidth(series),
-            hairline = options.boostHairline === true,
-            markers = markersEnabled(series),
+            lineWidth = this.width ?? series.stateLineWidth(),
+            hairline = options.hairline === true,
+            markers = series.hasMarkers(),
             marker = options.marker || {},
             // The outline straddles the edge, so half of it counts, and
             // a mitered corner carries it further still.
             stroke = markers ? (marker.lineWidth ?? 0) : 0,
             symbol = Math.max(0, symbolIndex(series.symbol)),
-            reach = (marker.radius ?? 4) +
+            radius = marker.radius ?? 4,
+            reach = radius +
                 stroke / 2 * SYMBOL_MITER[symbol] + 1,
             // How far a shape may reach past the plot box: a marker
             // centerd on the edge, and nothing else.
@@ -1112,7 +839,7 @@ class LineStrategy {
         }
 
         const ratio = win.devicePixelRatio || 1,
-            dash = (dashRuns(options.dashStyle) as Array<number>).map(
+            dash = dashRuns(options.dashStyle).map(
                 // Scaled once from the plain width: the core sets the
                 // pattern there and a state only widens the stroke.
                 (run): number => run * (options.lineWidth ?? 2) * ratio
@@ -1131,7 +858,7 @@ class LineStrategy {
             spanY = yMax - yMin,
             pad = this.surface.pad,
             height = this.surface.height,
-            step = stepMode(series);
+            step = series.stepMode();
 
         this.placeOrigins(xMin, yMin);
 
@@ -1152,8 +879,8 @@ class LineStrategy {
             shared = {
                 span: [spanX, spanY] as [number, number],
                 halfWidth: lineWidth * ratio / 2,
-                radius: (options.marker?.radius ?? 4) * ratio,
-                ...ordinalTerms(series, xMin),
+                radius: radius * ratio,
+                ...series.ordinalTerms(xMin),
                 count: this.count,
                 zoneCount: this.zoneCount,
                 step,
@@ -1194,37 +921,7 @@ class LineStrategy {
         }, this.uniformBuffer!);
 
         if (this.markerSurface) {
-            const surface = this.markerSurface,
-                // Where `Point.pos` puts a marker when the group it
-                // hangs in is left upright: both axes measured from
-                // their far end, and swapped.
-                mx = swap ?
-                    [
-                        surface.pad + (yAxis.len - plotYLow) * ratio,
-                        surface.pad + (yAxis.len - plotYHigh) * ratio
-                    ] :
-                    [xLow, xHigh],
-                my = swap ?
-                    [
-                        surface.height - surface.pad -
-                            (xAxis.len - plotXLow) * ratio,
-                        surface.height - surface.pad -
-                            (xAxis.len - plotXHigh) * ratio
-                    ] :
-                    [yLow, yHigh],
-                // A swapped surface takes x from the domain y and back.
-                spans = swap ? [spanY, spanX] : [spanX, spanY];
-
-            this.writeUniforms({
-                ...shared,
-                origin: [mx[0], my[0]],
-                scale: [
-                    (mx[1] - mx[0]) / spans[0],
-                    (my[1] - my[0]) / spans[1]
-                ],
-                viewport: [surface.width, surface.height],
-                swap: swap ? 1 : 0
-            }, this.markerUniformBuffer!);
+            this.writeMarkerUniforms(shared, swap);
         }
 
         const device = GPUContext.device!,
@@ -1254,9 +951,66 @@ class LineStrategy {
         }
 
         device.queue.submit([encoder.finish()]);
+    }
 
-        this.stats.draws++;
-        this.stats.drawMs = performance.now() - start;
+    /**
+     * Uniforms for the marker surface. The core rotates the series group
+     * on an inverted chart but leaves the marker group upright, so the
+     * two do not share a space: an upright surface takes a marker where
+     * `Point.pos` puts it, with both axes measured from their far end
+     * and swapped.
+     *
+     * The axis translations are taken again rather than passed in, so
+     * that the mapping reads in one place.
+     *
+     * @internal
+     */
+    private writeMarkerUniforms(
+        shared: Omit<Uniforms, 'origin'|'scale'|'viewport'|'swap'>,
+        swap: boolean
+    ): void {
+        const surface = this.markerSurface!,
+            { xAxis, yAxis } = this.series,
+            ratio = win.devicePixelRatio || 1,
+            pad = surface.pad,
+            height = surface.height,
+            // Column coordinate from the axis that runs across the
+            // canvas, row coordinate from the one that runs up it.
+            along = swap ? yAxis : xAxis,
+            across = swap ? xAxis : yAxis,
+            // A swapped surface measures from the far end of each axis.
+            columnAt = (value: number): number => {
+                const plot = along.translate(
+                    value, false, swap, false, true
+                ) as number;
+
+                return pad + (swap ? along.len - plot : plot) * ratio;
+            },
+            rowAt = (value: number): number => {
+                const plot = across.translate(
+                    value, false, !swap, false, true
+                ) as number;
+
+                return height - pad -
+                    (swap ? across.len - plot : plot) * ratio;
+            },
+            columnLow = columnAt(along.min as number),
+            columnHigh = columnAt(along.max as number),
+            rowLow = rowAt(across.min as number),
+            rowHigh = rowAt(across.max as number);
+
+        this.writeUniforms({
+            ...shared,
+            origin: [columnLow, rowLow],
+            scale: [
+                (columnHigh - columnLow) /
+                    ((along.max as number) - (along.min as number)),
+                (rowHigh - rowLow) /
+                    ((across.max as number) - (across.min as number))
+            ],
+            viewport: [surface.width, height],
+            swap: swap ? 1 : 0
+        }, this.markerUniformBuffer!);
     }
 
     /**
@@ -1722,12 +1476,4 @@ class LineStrategy {
  * */
 
 /** @internal */
-export {
-    dashRuns,
-    markersEnabled,
-    stateWidth,
-    stepMode,
-    symbolIndex,
-    zonesSupported
-};
-export default LineStrategy;
+export default GPULineRenderer;
