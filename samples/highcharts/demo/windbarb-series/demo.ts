@@ -34,7 +34,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://seklima.met.no/"' +
-            'target="_blank">seklima</a>'
+            ' target="_blank">seklima</a>'
     },
 
     xAxis: {

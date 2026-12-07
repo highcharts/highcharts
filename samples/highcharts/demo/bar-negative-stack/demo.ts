@@ -18,7 +18,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: <a ' +
             'href="https://countryeconomy.com/demography/population-structure/andorra"' +
-            'target="_blank">countryeconomy.com</a>'
+            ' target="_blank">countryeconomy.com</a>'
     },
     accessibility: {
         point: {
