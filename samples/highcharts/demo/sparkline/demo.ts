@@ -32,9 +32,6 @@ Highcharts.SparkLine = function (
                 overflow: 'visible'
             }
         },
-        palette: {
-            injectCSS: false
-        },
         title: {
             text: ''
         },
