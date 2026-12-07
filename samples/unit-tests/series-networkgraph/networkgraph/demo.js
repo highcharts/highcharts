@@ -347,6 +347,16 @@ QUnit.test('Layout operations', function (assert) {
         chart.series.length,
         'Series is removed from layout.series collection.'
     );
+    assert.strictEqual(
+        chart.series[0].layout.nodes.length,
+        chart.series[0].nodes.length,
+        'Removed series nodes should be removed from the layout.'
+    );
+    assert.strictEqual(
+        chart.series[0].layout.links.length,
+        chart.series[0].points.length,
+        'Removed series links should be removed from the layout.'
+    );
 });
 
 QUnit.test('Network Graph and legend', assert => {
@@ -368,72 +378,58 @@ QUnit.test('Network Graph and legend', assert => {
     assert.ok(true, 'No errors when networkgraph rendered in legend (#12424).');
 });
 
-QUnit.test('Networkgraph and series updates', assert => {
-    var chart = Highcharts.chart('container', {
+QUnit.test('Series lifecycle', assert => {
+    const chart = Highcharts.chart('container', {
         chart: {
             type: 'line'
         },
-        series: [
-            {
-                data: [['a', 'b']],
-                type: 'networkgraph'
-            }
-        ]
+        series: [{
+            type: 'networkgraph',
+            data: [['A', 'B'], ['B', 'C']]
+        }]
     });
 
-    chart.update({
-        chart: {
-            type: 'column'
-        },
-        series: [
-            {
-                color: 'red'
-            }
-        ]
-    });
-
-    assert.strictEqual(
-        chart.series[0].nodes[0].color,
-        'red',
-        '#15134: Updating color should work'
-    );
-
-    assert.ok(
-        true,
-        'No errors when updating series and chart at the same time (#13570).'
-    );
-});
-
-QUnit.test('#14397: Updating networkgraph series', assert => {
-    const chart = Highcharts.chart('container', {
-        chart: {
-            type: 'networkgraph'
-        },
-        plotOptions: {
-            networkgraph: {
-                keys: ['from', 'to']
-            }
-        },
-        series: [
-            {
-                data: [['Proto Indo-European', 'Balto-Slavic']]
-            }
-        ]
-    });
-
-    const nodes = chart.series[0].nodes;
-    const layout = chart.series[0].layout;
+    const { layout, nodes } = chart.series[0];
 
     chart.series[0].update({ dataLabels: { enabled: true } });
 
     assert.strictEqual(
         chart.series[0].nodes,
         nodes,
-        'series.nodes should be preserved through update()'
+        'series.nodes should be preserved through update() (#14397)'
     );
     assert.strictEqual(
         chart.series[0].layout,
         layout,
-        'series.layout should be preserved through update()'
+        'series.layout should be preserved through update() (#14397)'
+    );
+
+    chart.update({
+        chart: {
+            type: 'column'
+        },
+        series: [{
+            color: 'red'
+        }]
+    });
+
+    assert.ok(
+        true,
+        'No errors when updating series and chart at the same time (#13570).'
+    );
+    assert.strictEqual(
+        chart.series[0].nodes[0].color,
+        'red',
+        'Updating series color should update node color (#15134)'
+    );
+
+    const removedNodes = chart.series[0].nodes.slice();
+
+    removedNodes[0].onMouseOver();
+    chart.series[0].remove();
+
+    assert.ok(
+        removedNodes.every(node => node.destroyed),
+        'Removing a series with a hovered node should destroy all nodes'
     );
 });
