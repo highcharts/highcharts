@@ -99,7 +99,13 @@ function test_grid() {
                 }]
             }]
         },
+        search: {
+            enabled: true,
+            value: 'a b',
+            columns: ['x']
+        },
         lang: {
+            search: 'Find',
             rowPinning: {
                 label: 'Pinning',
                 pinRowTop: 'Pin to top',

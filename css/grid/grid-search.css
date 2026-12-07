@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: LicenseRef-Highcharts */
+
+/* Grid Pro search */
+.hcg-container .hcg-search {
+    --ig-input-font-family: var(--hcg-input-font-family, var(--ig-font-family));
+    --ig-input-font-size: var(--hcg-input-font-size, var(--ig-font-size));
+}
+
+.hcg-themed .hcg-search {
+    margin-bottom: var(--ig-vertical-padding);
+}
