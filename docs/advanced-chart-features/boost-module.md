@@ -114,6 +114,7 @@ Optimizing tips
 * Set the extremes ([min](https://api.highcharts.com/highcharts/xAxis.min) and [max](https://api.highcharts.com/highcharts/xAxis.max)) explicitly on the `xAxis` and `yAxis` in order for Highcharts to avoid computing the extremes. In a scatter chart with 1M points, this may reduce the rendering time by ~10%.
 * If the value increments on both the X and Y axis aren't small, consider setting [`useGPUTranslations`](https://api.highcharts.com/highcharts/boost.useGPUTranslations) to true. If you do this and the increments are small (e.g. datetime axis with small time increments) it may cause rendering issues due to floating point rounding errors, so this should be considered case by case.
 * Tune [`chunkSize`](https://api.highcharts.com/highcharts/boost.chunkSize) to balance UI responsiveness against k-d tree build time in boost mode. The value must be greater than `0`; values less than or equal to `0` fall back to the default (`3000`).
+* In a web page with many chart instances, the chart creation itself can affect performance. In that case, it is a good idea to lazy render the charts, so that we don't spend browser resources on charts that are outside the viewport. See the [lazy-render](https://highcharts.com/samples/highcharts/boost/lazy-render) plugin for an example. This is not part of the Boost module per se, but it works nice in combination with boost.
 
 
 Getting timing information

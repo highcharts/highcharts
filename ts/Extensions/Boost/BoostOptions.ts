@@ -264,6 +264,8 @@ declare module '../../Core/Options'{
          *         Heat map
          * @sample highcharts/boost/treemap
          *         Tree map
+         * @sample highcharts/boost/lazy-render
+         *         Lazy render multiple charts
          *
          * @product   highcharts highstock
          * @requires  modules/boost
