@@ -9,8 +9,7 @@
     Highcharts.mapChart('container', {
 
         chart: {
-            map: provinces,
-            margin: 0
+            map: provinces
         },
 
         title: {

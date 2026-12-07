@@ -2,11 +2,17 @@
 Highcharts.mapChart('container', {
 
     title: {
-        text: 'Turkey Fire Areas from 2000-2021'
+        text: 'Turkey Fire Areas from 2000-2021',
+        style: {
+            textOutline: '2px contrast'
+        }
     },
 
     subtitle: {
-        text: 'Highcharts Maps using GeoHeatMap and TiledWebMap series'
+        text: 'Highcharts Maps using GeoHeatMap and TiledWebMap series',
+        style: {
+            textOutline: '2px contrast'
+        }
     },
 
     mapNavigation: {
@@ -33,6 +39,14 @@ Highcharts.mapChart('container', {
             from: 15000,
             color: 'rgba(255,0,0,0.6)'
         }]
+    },
+
+    legend: {
+        backgroundColor: `color-mix(
+            var(--highcharts-background-color),
+            transparent 25%
+        )`,
+        borderRadius: 4
     },
 
     tooltip: {

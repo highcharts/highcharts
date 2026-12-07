@@ -11,7 +11,10 @@
                 height: '50%'
             },
             title: {
-                text: 'US map of top 100 cities by population'
+                text: 'Top 100 US cities by population',
+                style: {
+                    textOutline: '3px contrast'
+                }
             },
             mapNavigation: {
                 enabled: true,

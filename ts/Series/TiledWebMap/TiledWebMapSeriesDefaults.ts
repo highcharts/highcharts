@@ -38,17 +38,17 @@ import type TiledWebMapSeriesOptions from './TiledWebMapSeriesOptions';
  * @extends      plotOptions.map
  * @excluding    affectsMapView, allAreas, allowPointSelect, animation,
  * animationLimit, boostBlending, boostThreshold, borderColor, borderWidth,
- * clip, color, colorAxis, colorByPoint, colorIndex, colorKey, colors,
- * cursor, dashStyle, dataLabels, dragDrop,
- * enableMouseTracking, findNearestPointBy, joinBy, keys, marker,
- * negativeColor, nullColor, nullInteraction, onPoint, point,
- * pointDescriptionFormatter, selected, shadow, showCheckbox,
+ * color, colorAxis, colorByPoint, colorIndex, colorKey, colors, cursor,
+ * dashStyle, dataLabels, dragDrop, enableMouseTracking, findNearestPointBy,
+ * joinBy, keys, marker, negativeColor, nullColor, nullInteraction, onPoint,
+ * point, pointDescriptionFormatter, selected, shadow, showCheckbox,
  * sonification, stickyTracking, tooltip, type
  * @product      highmaps
  * @requires     modules/tiledwebmap
  * @optionparent plotOptions.tiledwebmap
  */
 const TiledWebMapSeriesDefaults: TiledWebMapSeriesOptions = {
+    clip: false,
     states: {
         inactive: {
             enabled: false
@@ -74,11 +74,11 @@ const TiledWebMapSeriesDefaults: TiledWebMapSeriesOptions = {
  * @extends   series,plotOptions.tiledwebmap
  * @excluding affectsMapView, allAreas, allowPointSelect, animation,
  * animationLimit, boostBlending, boostThreshold, borderColor, borderWidth,
- * clip, color, colorAxis, colorByPoint, colorIndex, colorKey, colors, cursor,
- * dashStyle, dataLabels, dragDrop, enableMouseTracking,
- * findNearestPointBy, joinBy, keys, marker, negativeColor, nullColor,
- * nullInteraction, onPoint, point, pointDescriptionFormatter, selected, shadow,
- * showCheckbox, stickyTracking, tooltip, type
+ * color, colorAxis, colorByPoint, colorIndex, colorKey, colors, cursor,
+ * dashStyle, dataLabels, dragDrop, enableMouseTracking, findNearestPointBy,
+ * joinBy, keys, marker, negativeColor, nullColor, nullInteraction, onPoint,
+ * point, pointDescriptionFormatter, selected, shadow, showCheckbox,
+ * stickyTracking, tooltip, type
  * @product   highmaps
  * @requires  modules/tiledwebmap
  * @apioption series.tiledwebmap

@@ -1,8 +1,4 @@
 Highcharts.mapChart('container', {
-    chart: {
-        margin: 0
-    },
-
     title: {
         text: 'Highcharts Maps basic TiledWebMap Series'
     },

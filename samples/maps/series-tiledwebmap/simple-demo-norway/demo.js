@@ -136,11 +136,19 @@
         },
 
         title: {
-            text: 'Highcharts Maps tiled web map'
+            text: 'Highcharts Maps tiled web map',
+            style: {
+                color: 'white',
+                textOutline: '2px contrast'
+            }
         },
 
         subtitle: {
-            text: 'Source map: <a href="https://code.highcharts.com/mapdata/countries/no/no-all-all.topo.json">Norway, admin2</a>'
+            text: 'Source map: <a href="https://code.highcharts.com/mapdata/countries/no/no-all-all.topo.json">Norway, admin2</a>',
+            style: {
+                color: 'silver',
+                textOutline: '2px contrast'
+            }
         },
 
         mapNavigation: {

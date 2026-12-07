@@ -11,10 +11,6 @@
 
     // Create the chart
     Highcharts.mapChart('container', {
-        chart: {
-            margin: 0
-        },
-
         title: {
             text: ''
         },

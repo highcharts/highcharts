@@ -3,10 +3,6 @@ Highcharts.Templating.helpers.trim = (txt, len) => txt.slice(0, -len);
 
 // Create the chart
 Highcharts.mapChart('container', {
-    chart: {
-        margin: 0
-    },
-
     title: {
         text: ''
     },
