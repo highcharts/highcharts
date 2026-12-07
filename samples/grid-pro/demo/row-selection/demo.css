@@ -1,0 +1,72 @@
+@import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
+
+body {
+    font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Roboto,
+        Helvetica,
+        Arial,
+        sans-serif;
+    background: var(--highcharts-background-color);
+    color: var(--highcharts-neutral-color-100);
+}
+
+.demo {
+    padding: 8px 12px;
+}
+
+.highcharts-description {
+    padding: 0 8px;
+}
+
+.hcg-theme-default {
+    --hcg-row-selected-background: #7cb5ec;
+    --hcg-row-selected-opacity: 25%;
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(127, 127, 127, 0.35);
+    border-radius: 8px;
+    background: rgba(127, 127, 127, 0.08);
+    color: inherit;
+}
+
+.headline {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.chips {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.18);
+    font-size: 0.8rem;
+}
+
+#clear {
+    margin-left: auto;
+    padding: 5px 10px;
+    border: 1px solid rgba(127, 127, 127, 0.5);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
