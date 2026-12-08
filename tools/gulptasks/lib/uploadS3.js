@@ -791,13 +791,42 @@ async function uploadDirectory(
 
 
 /**
+ * Publishes complete bytes under a new mirror path, or reuses identical bytes.
+ * @param {string} targetPath Guarded mirror destination.
+ * @param {Buffer} content Object bytes.
+ * @return {Promise<void>} Resolves when the mirror contains the expected bytes.
+ */
+async function writeImmutableDryRunFile(targetPath, content) {
+    const staging = await FS.promises.mkdtemp(Path.join(Path.dirname(targetPath), '.upload-'));
+    const stagedFile = Path.join(staging, 'object');
+    try {
+        await FS.promises.writeFile(stagedFile, content);
+        try {
+            await FS.promises.link(stagedFile, targetPath);
+        } catch (error) {
+            if (error.code !== 'EEXIST') {
+                throw error;
+            }
+            const existing = await FS.promises.readFile(targetPath);
+            if (!existing.equals(content)) {
+                throw new Error(`Dry-run object ${targetPath} already exists with different bytes. Use a new release version.`);
+            }
+        }
+    } finally {
+        await FS.promises.rm(staging, { recursive: true, force: true });
+    }
+}
+
+
+/**
  * Writes raw object bytes to the dry-run mirror and clears deletion evidence.
  * @param {string} key Object key.
  * @param {Buffer|string} content Object content.
  * @param {S3Session} session Dry-run session.
+ * @param {boolean} [immutable] Require a new key or identical existing bytes.
  * @return {Promise<string>} Written mirror path.
  */
-async function writeDryRunObject(key, content, session) {
+async function writeDryRunObject(key, content, session, immutable = false) {
     const targetPath = Path.join('tmp', 's3', session.bucket, key);
     const deleteMarkerPath = getDryRunDeleteMarkerPath(key, session);
     const tempRoot = NativePath.resolve('tmp');
@@ -816,7 +845,13 @@ async function writeDryRunObject(key, content, session) {
     assertNoDryRunSymlinkAncestors(targetPath, mirrorBucketPath);
     assertNoDryRunSymlinkAncestors(deleteMarkerPath, markerBucketPath);
 
-    await FS.promises.writeFile(targetPath, content, { encoding: 'binary' });
+    if (immutable) {
+        await writeImmutableDryRunFile(
+            targetPath, Buffer.isBuffer(content) ? content : Buffer.from(content, 'binary')
+        );
+    } else {
+        await FS.promises.writeFile(targetPath, content, { encoding: 'binary' });
+    }
     await FS.promises.rm(
         deleteMarkerPath,
         { force: true }

@@ -18,7 +18,8 @@ const {
     getGitIgnoreMeProperties,
     getVersionPaths,
     getUploadRegion,
-    startS3Session
+    startS3Session,
+    writeDryRunObject
 } = require('./lib/uploadS3');
 
 
@@ -106,6 +107,11 @@ function readReleaseZip(productName, version, manifest) {
 }
 
 async function ensureVersionedZip(zip, key, session) {
+    if (session.dryrun) {
+        const path = await writeDryRunObject(key, zip.content, session, true);
+        log.message(path, 'would be uploaded');
+        return;
+    }
     for (let attempt = 1; ; ++attempt) {
         try {
             await uploadFile(zip.path, key, session, void 0, { IfNoneMatch: '*' }, zip.content);

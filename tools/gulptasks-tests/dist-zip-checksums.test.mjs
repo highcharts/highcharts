@@ -95,9 +95,11 @@ test('publishes release ZIP checksums and records them in products.json', async 
         products
     );
 
-    await runDashboardsTask(
+    const uploadHotfix = () => runDashboardsTask(
         'dist-upload-code', '--dryrun', '--bucket', 'hotfix', '--skip-root'
     );
+    await uploadHotfix();
+    await uploadHotfix();
     await verifyPublishedZip('hotfix', versioned);
     const latestPath = join(root, 'tmp', 's3', 'hotfix', 'zips', latest);
     await assert.rejects(readFile(latestPath), { code: 'ENOENT' });
@@ -116,11 +118,17 @@ test('publishes release ZIP checksums and records them in products.json', async 
         { code: 'ENOENT' }
     );
 
-    await writeFile(join(dist, versioned), 'changed archive');
+    const changed = Buffer.from('changed archive');
+    await writeFile(join(dist, versioned), changed);
     await assert.rejects(
         runDashboardsTask('dist-upload-code', '--dryrun', '--skip-root'),
         /Checksum mismatch/u
     );
+
+    const changedDigest = createHash('sha512').update(changed).digest('hex');
+    await writeFile(join(dist, `${versioned}.sha512`), `${changedDigest}  ${versioned}\n`);
+    await assert.rejects(uploadHotfix(), /already exists with different bytes/u);
+    await verifyPublishedZip('hotfix', versioned);
 
     await rm(join(dist, `${versioned}.sha512`));
     await assert.rejects(
