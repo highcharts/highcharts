@@ -1,4 +1,3 @@
-/* eslint no-console: 0 */
 const gulp = require('gulp');
 
 // [npm package, file in that package, filename in vendor/]
@@ -18,10 +17,10 @@ const vendorFiles = [
 /**
  * Update the vendor files for distribution
  *
- * @return {Promise<Array<*>>}
- *         Promises to keep
+ * @return {Promise<void>}
+ *         Resolves after all requested updates finish.
  */
-function updateVendor() {
+async function updateVendor() {
 
     const {
         copyFile
@@ -31,16 +30,19 @@ function updateVendor() {
     // Create the vendor folder if it doesn't exist
     mkdirSync('./vendor', { recursive: true });
 
-    console.log((
-        'Note: This task only copies the files into the vendor folder.\n' +
-        'To upgrade, run npm update'
-    ).yellow);
-
-    return Promise.all(vendorFiles.map(
+    await Promise.all(vendorFiles.map(
         ([name, source, target]) => copyFile(`./node_modules/${name}/${source}`, `./vendor/${target}`)
     ));
 
+    if (process.argv.includes('--refresh-pdf-inventory')) {
+        const { refreshPdfInventory } = require('../lib/refresh-pdf-inventory');
+        await refreshPdfInventory(vendorFiles);
+    }
 }
+updateVendor.description = 'Copy installed vendor files into vendor/.';
+updateVendor.flags = {
+    '--refresh-pdf-inventory': 'Prepare changes to the PDF bundle inventory for manual review.'
+};
 gulp.task('update-vendor', updateVendor);
 
 module.exports = { vendorFiles };

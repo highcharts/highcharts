@@ -74,14 +74,22 @@ a compatible jsPDF, the dependency graph links svg2pdf.js to that copy.
 Composition is marked incomplete because unaudited bundle contents and
 dependencies supplied by the application are outside its coverage.
 
-When upgrading either PDF library, check the source maps for both distributed
-variants and verify embedded package versions against the supplier's release
-lockfile. Update the component records and SHA-256 hashes together in the
+After upgrading either PDF library, run `npx gulp update-vendor --refresh-pdf-inventory`.
+The task copies the vendor files and compares both UMD variants with the
 [PDF bundle inventory](tools/gulptasks/lib/pdf-bundle-components.json).
-The [source audit for jsPDF 4.2.1 and svg2pdf.js 2.7.0](https://github.com/highcharts/highcharts/blob/34010aef4f2e266eb555f01afb553781ef633311/tools/sbom/core-zip-source-audit.md)
-documents the source maps, copied code and generated helpers for these versions.
-The task warns when a shipped PDF bundle matches the installed package but its
-contents have yet to be audited.
+For a changed supplier it reads the installed source maps and looks up the
+supplier's release lockfile using npm and GitHub. It writes the proposed
+hashes and package evidence under `pendingReview`. Both `npm ci` and
+plain `npx gulp update-vendor` leave this inventory unchanged.
+
+Review the entries in `pendingReview.manualReview` against both bundles.
+Source maps can identify npm packages but can miss copied code, generated
+helpers and embedded data. Check those entries, licenses, and dependency
+relationships against the supplier source. Update the audited `components`,
+supplier metadata, and hashes together, then remove `pendingReview`.
+The SBOM uses only the audited inventory for embedded components.
+See the [source audit for jsPDF 4.2.1 and svg2pdf.js 2.7.0](https://github.com/highcharts/highcharts/blob/34010aef4f2e266eb555f01afb553781ef633311/tools/sbom/core-zip-source-audit.md)
+for worked examples.
 
 ### Node setup for Apple Mx CPU
 
