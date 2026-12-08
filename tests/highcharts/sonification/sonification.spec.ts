@@ -190,40 +190,54 @@ test('Sonification: mapping functions', async ({ page }) => {
     });
 });
 
-test('Destroying a chart before audio playback is allowed (#25724)', async ({
-    page
-}) => {
-    const checkpoint = 'Finished reporting audio resume errors';
-    await page.addInitScript(checkpoint => {
-        window.AudioContext = class extends AudioContext {
-            private rejectResume?: (error: DOMException) => void;
+for (const [chartState, errorName] of [
+    ['destroyed', 'InvalidStateError'],
+    ['live', 'InvalidStateError'],
+    ['destroyed', 'NotAllowedError']
+] as const) {
+    const title = `Audio resume ${errorName} on a ${chartState} chart (#25724)`;
 
-            public override resume(): Promise<void> {
-                return new Promise((_, reject) => {
-                    this.rejectResume = reject;
-                    queueMicrotask(() => {
-                        window.Highcharts.charts[0]?.destroy();
+    test(title, async ({ page }) => {
+        const checkpoint = 'Finished reporting audio resume errors';
+        const message = `Test audio resume failure: ${errorName}`;
+        await page.addInitScript(({
+            chartState, errorName, message, checkpoint
+        }) => {
+            window.AudioContext = class extends AudioContext {
+                private rejectResume?: () => void;
+
+                public override resume(): Promise<void> {
+                    return new Promise((_, reject) => {
+                        this.rejectResume = () => {
+                            reject(new DOMException(message, errorName));
+                            // Report the control after the resume handler.
+                            queueMicrotask(() => {
+                                void Promise.reject(new Error(checkpoint));
+                            });
+                        };
+                        queueMicrotask(chartState === 'live' ?
+                            this.rejectResume :
+                            () => window.Highcharts.charts[0].destroy()
+                        );
                     });
-                });
-            }
+                }
 
-            public override close(): Promise<void> {
-                this.rejectResume?.(new DOMException(
-                    'AudioContext is closed.', 'InvalidStateError'
-                ));
-                // Report a control rejection after resume's rejection handler.
-                queueMicrotask(() => {
-                    void Promise.reject(new Error(checkpoint));
-                });
-                return super.close();
-            }
-        };
-    }, checkpoint);
-    const reported = page.waitForEvent('pageerror', error =>
-        error.message.includes(checkpoint)
-    );
-    await page.goto('/highcharts/sonification/chart-sequential');
-    const control = await reported;
-    expect((await page.pageErrors()).map(e => e.message))
-        .toEqual([control.message]);
-});
+                public override close(): Promise<void> {
+                    this.rejectResume?.();
+                    return super.close();
+                }
+            };
+        }, { chartState, errorName, message, checkpoint });
+        const reported = page.waitForEvent('pageerror', error =>
+            error.message.includes(checkpoint)
+        );
+        await page.goto('/highcharts/sonification/chart-sequential');
+        const control = await reported;
+        const errors = (await page.pageErrors()).map(e => e.message);
+        expect(errors).toEqual(
+            chartState === 'destroyed' && errorName === 'InvalidStateError' ?
+                [control.message] :
+                [expect.stringContaining(message), control.message]
+        );
+    });
+}
