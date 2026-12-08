@@ -243,6 +243,28 @@ test('retains the PDF package when its bundle no longer matches the audited dige
     assert.deepEqual(embedded.evidence.occurrences, [{ location: minPath }]);
 });
 
+test('links an installed svg2pdf bundle to the shipped compatible jsPDF peer', async t => {
+    const root = await createDist(t);
+    const svg2Pdf = new URL('../../node_modules/svg2pdf.js/', import.meta.url);
+    const jsPdf = new URL('../../node_modules/jspdf/', import.meta.url);
+    const svgManifest = JSON.parse(await readFile(new URL('package.json', svg2Pdf), 'utf8'));
+    const jsPdfManifest = JSON.parse(await readFile(new URL('package.json', jsPdf), 'utf8'));
+    const svgRef = `pkg:npm/svg2pdf.js@${svgManifest.version}`;
+    const jsPdfRef = `pkg:npm/jspdf@${jsPdfManifest.version}`;
+    const svgPath = 'code/lib/svg2pdf.js';
+    t.mock.property(pdfBundles['svg2pdf.js'].files, 'svg2pdf.js', '0'.repeat(64));
+
+    await writeProductFile(root, 'code/highcharts.js', '/**\n * @license Highcharts JS v13.1.1\n */\n');
+    await writeProductFile(root, svgPath, await readFile(new URL('dist/svg2pdf.umd.min.js', svg2Pdf)));
+    await writeProductFile(root, 'code/lib/jspdf.js', await readFile(new URL('dist/jspdf.umd.min.js', jsPdf)));
+    await distSbom('highcharts', root);
+
+    const bom = JSON.parse(await readFile(join(root, 'highcharts.cdx.json'), 'utf8'));
+    const svg = bom.components.find(({ purl }) => purl === svgRef);
+    assert.deepEqual(svg?.evidence.occurrences, [{ location: svgPath }]);
+    assert.deepEqual(bom.dependencies.find(({ ref }) => ref === svgRef)?.dependsOn, [jsPdfRef]);
+});
+
 test('rejects unknown products and missing product entries', async t => {
     const root = await createDist(t);
     await writeProductFile(root, 'SECURITY.md', 'missing the built entry');

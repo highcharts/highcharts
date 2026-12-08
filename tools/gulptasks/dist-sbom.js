@@ -101,11 +101,13 @@ async function identifyVendors(digests) {
             continue;
         }
 
-        const { version, license } = JSON.parse(manifest);
+        const { version, license, peerDependencies } = JSON.parse(manifest);
         if (bundle) {
             log.warn(`No verified inventory of bundled dependencies for ${location} (${name}@${version}).`);
         }
-        record({ name, version, license, purl: `pkg:npm/${name}@${version}` }, location, 'product');
+        record({
+            name, version, license, peerDependencies, purl: `pkg:npm/${name}@${version}`
+        }, location, 'product');
     }
     // A shipped peer supplies a runtime dependency from its own file.
     for (const [caller, ranges] of peerRequirements) {
