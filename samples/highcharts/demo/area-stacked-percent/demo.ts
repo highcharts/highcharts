@@ -19,7 +19,8 @@ Highcharts.chart('container', {
     accessibility: {
         point: {
             valueDescriptionFormat:
-                '{index}. {point.y} cars, {point.percentage:.1f}%.'
+                '{index}. {xDescription}, {point.y} cars, ' +
+                '{point.percentage:.1f}%.'
         }
     },
     xAxis: {
