@@ -95,8 +95,20 @@
           "type": "evidence",
           "url": "https://web.archive.org/web/20210921225400id_/http://josephmyers.com/",
           "comment": "Joseph Myers' public-domain statement covers his original MD5 implementation."
+        }, {
+          "type": "evidence",
+          "url": "https://github.com/parallax/jsPDF/pull/2959#discussion_r508989962",
+          "comment": "Owen Leong contributed the adaptation and discussed the public-domain status of Myers' original in review."
+        }, {
+          "type": "license",
+          "url": "https://github.com/parallax/jsPDF/blob/c44b9c1e02fd83e25a226f4e2ff55d20eee83743/LICENSE",
+          "comment": "jsPDF's MIT license at the merge of Leong's contribution."
+        }, {
+          "type": "evidence",
+          "url": "https://github.com/github/site-policy/blob/b059da293f92c65ab7ea1e683825bd9bac2032d1/Policies/github-terms-of-service.md#L118-L121",
+          "comment": "Section D.6 in force in October 2020 applies the repository license to contributions unless a separate agreement supersedes it."
         }],
-        "note": "Joseph Myers placed the original in the public domain. Terms for Owen Leong's modifications are unresolved."
+        "note": "Joseph Myers placed the original implementation in the public domain. Owen Leong submitted his modifications to jsPDF under the repository's MIT contribution terms."
       },
       {
         "name": "FPDF RC4 adaptation",

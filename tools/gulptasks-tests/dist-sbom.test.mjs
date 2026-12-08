@@ -169,6 +169,8 @@ test('attributes embedded libraries to verified PDF bundle variants', async t =>
     const md5 = byName.get('md5.js adaptation');
     assert.ok(!Object.hasOwn(md5, 'licenses'));
     assert.ok(md5.externalReferences.some(({ comment }) => comment?.includes('original MD5 implementation')));
+    assert.ok(md5.externalReferences.some(({ type, url }) => type === 'license' && url.endsWith('/LICENSE')));
+    assert.match(md5.description, /Owen Leong.*MIT/u);
 
     const decoder = byName.get('WebPDecoder.js');
     assert.equal(
