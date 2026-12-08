@@ -96,10 +96,14 @@ function getColorAxisRange(data) {
     };
 }
 
+// The space between the map and the border when the whole map is shown. The
+// chart has no spacing, so the map can fill the box when zoomed in.
+const mapPadding = 10;
+
 // recommendMapView keeps the padding of the previous map when the new map has
 // none
 function resetMapPadding(chart) {
-    chart.mapView.update({ padding: 0 }, false);
+    chart.mapView.update({ padding: mapPadding }, false);
 }
 
 // Without animation, so that the new map gets its colors at once
@@ -634,6 +638,7 @@ function moveActiveOption(step) {
         },
 
         chart: {
+            spacing: [0, 0, 0, 0],
             events: {
                 drilldown,
                 afterDrillUp,
@@ -655,11 +660,24 @@ function moveActiveOption(step) {
             endOnTick: false
         },
 
+        // The default position is in the bottom spacing, which the chart
+        // doesn't have
+        credits: {
+            position: {
+                x: -mapPadding,
+                y: -5
+            }
+        },
+
         drilldown: {
-            // Next to the zoom buttons, which are 28px wide with the padding
+            // Over the map, like the zoom buttons, so the map isn't cut off
+            // below them. Next to the zoom buttons, which are 28px wide with
+            // the padding.
             breadcrumbs: {
+                floating: true,
                 position: {
-                    x: 36
+                    x: mapPadding + 36,
+                    y: mapPadding
                 }
             },
             activeDataLabelStyle: {
@@ -676,6 +694,7 @@ function moveActiveOption(step) {
                 width: 12,
                 height: 12,
                 padding: 8,
+                x: mapPadding,
                 style: {
                     color: 'var(--highcharts-neutral-color-80)'
                 },
@@ -684,7 +703,20 @@ function moveActiveOption(step) {
                     r: 8,
                     'stroke-width': 0
                 }
+            },
+            // The zoom out button is 28px below the zoom in button
+            buttons: {
+                zoomIn: {
+                    y: mapPadding
+                },
+                zoomOut: {
+                    y: mapPadding + 28
+                }
             }
+        },
+
+        mapView: {
+            padding: mapPadding
         },
 
         // The data is fake, so the color axis has no legend
@@ -741,13 +773,21 @@ function moveActiveOption(step) {
                     drilldown: {
                         breadcrumbs: {
                             position: {
-                                x: 0
+                                x: mapPadding
                             }
                         }
                     },
                     mapNavigation: {
                         buttonOptions: {
                             verticalAlign: 'bottom'
+                        },
+                        buttons: {
+                            zoomIn: {
+                                y: -mapPadding
+                            },
+                            zoomOut: {
+                                y: 28 - mapPadding
+                            }
                         }
                     }
                 }
