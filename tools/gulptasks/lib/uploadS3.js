@@ -856,9 +856,13 @@ async function uploadFile(
     session = defaultSession,
     filterCallback = void 0,
     s3Params = {},
-    fileContent = FS.readFileSync(sourcePath)
+    fileContent = void 0
 ) {
     const log = require('../../libs/log');
+
+    if (fileContent === void 0) {
+        fileContent = FS.readFileSync(sourcePath);
+    }
 
     if (filterCallback) {
         fileContent = filterCallback(sourcePath, fileContent);
