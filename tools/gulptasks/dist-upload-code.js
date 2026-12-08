@@ -13,6 +13,7 @@ const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
 const { isDirectory, isDotEntry } = require('../libs/fs');
 const {
+    uploadFile,
     uploadFiles,
     getGitIgnoreMeProperties,
     getVersionPaths,
@@ -102,6 +103,36 @@ function readReleaseZip(productName, version, manifest) {
     }
 
     return { name: zipName, path: zipPath, content: zipContent, digest };
+}
+
+async function publishZipPair(zip, name, session) {
+    const key = `zips/${name}`;
+    const latest = name !== zip.name;
+    const cache = latest ? { CacheControl: 'no-cache' } : {};
+    const zipParams = latest ? { ...cache, Metadata: { sha512: zip.digest } } : cache;
+    await uploadFile(zip.path, key, session, void 0, zipParams, zip.content);
+
+    let digest = zip.digest;
+    for (;;) {
+        await uploadFile(
+            zip.path + '.sha512', key + '.sha512', session, void 0, cache,
+            `${digest}  ${name}\n`
+        );
+        if (!latest || session.dryrun) {
+            return;
+        }
+        // Check after the sidecar PUT so a delayed writer repairs its own
+        // stale checksum, even when another release republishes identical bytes.
+        const { Metadata } = await session.region.headObject({ Bucket: session.bucket, Key: key });
+        const current = Metadata?.sha512;
+        if (current === digest) {
+            return;
+        }
+        if (typeof current !== 'string' || !/^[a-f0-9]{128}$/u.test(current)) {
+            throw new Error(`Missing or invalid SHA-512 metadata on ${key}`);
+        }
+        digest = current;
+    }
 }
 
 /**
@@ -223,24 +254,12 @@ async function uploadProductPackage(productProps, zip, options) {
         throw new globalThis.AggregateError(purgeErrors, `Failed to purge JS/gfx files for ${prettyName}`);
     }
 
+    const session = await startS3Session(options.bucket, options.profile, getUploadRegion(options.bucket), options.dryrun);
     const zipNames = skipRoot ? [zip.name] : [zip.name, getZipFileName(prettyName, 'latest')];
     for (const name of zipNames) {
-        const files = [
-            { from: zip.path, to: `zips/${name}`, content: zip.content },
-            {
-                from: zip.path + '.sha512',
-                to: `zips/${name}.sha512`,
-                content: `${zip.digest}  ${name}\n`
-            }
-        ];
-        await uploadFiles({
-            ...options,
-            batchSize: 1,
-            files,
-            name: prettyName,
-            s3Params: name === zip.name ? {} : { CacheControl: 'no-cache' }
-        });
-        await cloudflarePurgeCode(files.map(file => `https://code.highcharts.com/${file.to}`));
+        await publishZipPair(zip, name, session);
+        const url = `https://code.highcharts.com/zips/${name}`;
+        await cloudflarePurgeCode([url, url + '.sha512']);
     }
 }
 

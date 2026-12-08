@@ -56,9 +56,9 @@ test('merges release metadata against current S3 objects', async t => {
     await writeFile(`${directory}/${js}`, 'var products = ' + JSON.stringify(legacy(local)) + '\n');
 
     const objects = new Map();
-    function save(key, body) {
+    function save(key, body, metadata) {
         const etag = '"' + createHash('sha256').update(body).digest('hex') + '"';
-        objects.set(key, { body, etag });
+        objects.set(key, { body, etag, metadata });
     }
     function saveManifests(products) {
         save(json, JSON.stringify(products));
@@ -100,15 +100,19 @@ test('merges release metadata against current S3 objects', async t => {
         return { Body: { transformToString: async () => body }, ETag: etag };
     });
     t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
-        beforeHead?.(Key);
+        if (Key === js) {
+            beforeHead?.(Key);
+        }
         if (!objects.has(Key)) {
             throw s3Error('NotFound', 404);
         }
-        return { ETag: objects.get(Key).etag };
+        const { etag, metadata } = objects.get(Key);
+        return { ETag: etag, Metadata: metadata };
     });
-    t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, IfMatch, IfNoneMatch }) => {
+    t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, Metadata, IfMatch, IfNoneMatch }) => {
         if (Key !== js && Key !== json) {
-            return {};
+            save(Key, Body, Metadata);
+            return { ETag: objects.get(Key).etag };
         }
         writes.push(Key);
         beforePut?.(Key, IfNoneMatch);

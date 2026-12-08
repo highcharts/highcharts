@@ -64,13 +64,22 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         };
     });
     t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
-        assert.equal(Key, 'products.js');
         if (!saved.has(Key)) {
-            throw Object.assign(new Error('Missing products.js'), {
+            throw Object.assign(new Error('Missing ' + Key), {
                 name: 'NotFound', $metadata: { httpStatusCode: 404 }
             });
         }
-        return { ETag: '"published-js"' };
+        const object = saved.get(Key);
+        let metadata = object.Metadata;
+        if (Key === latest && failure === 'missing digest') {
+            metadata = {};
+        } else if (Key === latest && failure === 'invalid digest') {
+            metadata = { sha512: 'invalid' };
+        }
+        return {
+            ETag: '"' + createHash('sha256').update(object.Body).digest('hex') + '"',
+            Metadata: metadata
+        };
     });
     const putObject = t.mock.method(S3.prototype, 'putObject', async params => {
         if (failure === 'script upload' && params.Key.endsWith(scripts[0])) {
@@ -132,11 +141,24 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         assert.equal(purges.filter(purge => purge.files.includes(base + latest)).length, 2);
         assert.ok(purges.some(({ files }) => files.includes(base + latest + '.sha512')));
         assert.ok(purges.some(({ files }) => files.includes(base + 'zips/' + file + '.sha512')));
+        assert.equal(saved.get(latest).Metadata.sha512, digest);
+        assert.equal(saved.get(latest + '.sha512').Body.toString(), `${digest}  Highcharts-Dashboards-latest.zip\n`);
         assert.match(saved.get(latest).ContentType, /^application\/zip/u);
         assert.match(saved.get(latest + '.sha512').ContentType, /^text\/plain/u);
         assert.equal(saved.get(latest).CacheControl, 'no-cache');
         assert.equal(saved.get(latest + '.sha512').CacheControl, 'no-cache');
     });
+
+    async function assertInvalidLatestMetadata(reason) {
+        failure = reason;
+        await assert.rejects(upload(), /invalid SHA-512 metadata/u);
+        assert.ok(saved.has(latest));
+        assert.equal(saved.has('products.json'), false);
+        assert.equal(saved.has('products.js'), false);
+    }
+    for (const reason of ['missing digest', 'invalid digest']) {
+        await t.test('rejects a latest ZIP with ' + reason, () => assertInvalidLatestMetadata(reason));
+    }
 
     await t.test('purges assets even when a ZIP upload fails', async () => {
         failure = 'ZIP upload';
