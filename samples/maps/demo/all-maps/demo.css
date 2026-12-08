@@ -8,6 +8,14 @@
     --map-max-color: #0a3a8c;
     --map-border-color: light-dark(var(--highcharts-background-color), #272727);
 
+    /* Box behind the data labels */
+    --map-label-background:
+        color-mix(
+            in srgb,
+            var(--highcharts-background-color) 80%,
+            transparent
+        );
+
     /* Thumbnail colors from the design, dimmed in dark mode */
     --map-thumbnail-min-color:
         light-dark(

@@ -182,6 +182,14 @@ function getSeriesOptions(mapName, mapKey, mapData, order = mapNames) {
         custom: {
             mapName,
             mapKey,
+            // Short codes in the labels for maps of countries, like the
+            // world or Europe, and for the US
+            shortLabels: (
+                mapKey === 'countries/us/us-all' ||
+                mapData.objects.default.geometries.some(
+                    g => g.properties['iso-a2']
+                )
+            ),
             // Used to restore the order after drilling up
             suggested: order === suggestedNames
         }
@@ -681,7 +689,7 @@ function moveActiveOption(step) {
                 }
             },
             activeDataLabelStyle: {
-                color: 'contrast',
+                color: 'var(--highcharts-neutral-color-100)',
                 fontWeight: 'normal',
                 textDecoration: 'none'
             }
@@ -730,13 +738,17 @@ function moveActiveOption(step) {
                 borderColor: 'var(--map-border-color)',
                 dataLabels: {
                     enabled: dataLabelsCheckbox.checked,
-                    // Short codes for the world and the US
+                    // A light box in light mode and a dark box in dark mode,
+                    // the same on every area color
+                    backgroundColor: 'var(--map-label-background)',
+                    borderRadius: 3,
+                    padding: [1, 4],
+                    style: {
+                        fontSize: '0.7em',
+                        textOutline: 'none'
+                    },
                     formatter: function () {
-                        const { mapKey } = this.series.options.custom;
-                        return (
-                            mapKey === 'custom/world' ||
-                            mapKey === 'countries/us/us-all'
-                        ) ?
+                        return this.series.options.custom.shortLabels ?
                             (
                                 this.point.properties &&
                                 this.point.properties['hc-a2']
