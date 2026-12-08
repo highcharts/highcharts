@@ -4,7 +4,7 @@
 
 /* eslint func-style: 0, no-console: 0, max-len: 0 */
 const gulp = require('gulp');
-const { hash } = require('node:crypto');
+const { createHash, hash } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
 const { formatLegacyProducts } = require('./dist-productsjs');
@@ -105,12 +105,37 @@ function readReleaseZip(productName, version, manifest) {
     return { name: zipName, path: zipPath, content: zipContent, digest };
 }
 
-async function publishZipPair(zip, name, session) {
+async function ensureVersionedZip(zip, key, session) {
+    for (let attempt = 1; ; ++attempt) {
+        try {
+            await uploadFile(zip.path, key, session, void 0, { IfNoneMatch: '*' }, zip.content);
+            return;
+        } catch (error) {
+            const status = error.$metadata?.httpStatusCode;
+            if (status === 412) {
+                break;
+            }
+            if (status !== 409 || attempt >= 5) {
+                throw error;
+            }
+        }
+    }
+
+    // Older ZIPs can lack metadata and sidecars. Compare the stored archive.
+    const { Body } = await session.region.getObject({ Bucket: session.bucket, Key: key });
+    const digest = createHash('sha512');
+    for await (const chunk of Body) {
+        digest.update(chunk);
+    }
+    if (digest.digest('hex') !== zip.digest) {
+        throw new Error(`Versioned ZIP ${key} already exists with different bytes. Use a new release version.`);
+    }
+}
+
+async function publishLatestZip(zip, name, session) {
     const key = `zips/${name}`;
-    const latest = name !== zip.name;
-    const cache = latest ? { CacheControl: 'no-cache' } : {};
-    const zipParams = latest ? { ...cache, Metadata: { sha512: zip.digest } } : cache;
-    await uploadFile(zip.path, key, session, void 0, zipParams, zip.content);
+    const cache = { CacheControl: 'no-cache' };
+    await uploadFile(zip.path, key, session, void 0, { ...cache, Metadata: { sha512: zip.digest } }, zip.content);
 
     let digest = zip.digest;
     for (;;) {
@@ -118,7 +143,7 @@ async function publishZipPair(zip, name, session) {
             zip.path + '.sha512', key + '.sha512', session, void 0, cache,
             `${digest}  ${name}\n`
         );
-        if (!latest || session.dryrun) {
+        if (session.dryrun) {
             return;
         }
         // Check after the sidecar PUT so a delayed writer repairs its own
@@ -141,9 +166,10 @@ async function publishZipPair(zip, name, session) {
  * @param {object} productProps containing name, prettyName, cdnPath and version
  * @param {object} zip verified archive and digest
  * @param {object} options that includes s3 options that will be passed to the sdk.
+ * @param {object} session S3 session for the release bucket.
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
-async function uploadProductPackage(productProps, zip, options) {
+async function uploadProductPackage(productProps, zip, options, session) {
     const { distpath: localPath, name: prettyName, version, cdnpath } = productProps;
     const promises = [];
     const skipRoot = options.skipRoot;
@@ -254,10 +280,9 @@ async function uploadProductPackage(productProps, zip, options) {
         throw new globalThis.AggregateError(purgeErrors, `Failed to purge JS/gfx files for ${prettyName}`);
     }
 
-    const session = await startS3Session(options.bucket, options.profile, getUploadRegion(options.bucket), options.dryrun);
-    const zipNames = skipRoot ? [zip.name] : [zip.name, getZipFileName(prettyName, 'latest')];
-    for (const name of zipNames) {
-        await publishZipPair(zip, name, session);
+    if (!skipRoot) {
+        const name = getZipFileName(prettyName, 'latest');
+        await publishLatestZip(zip, name, session);
         const url = `https://code.highcharts.com/zips/${name}`;
         await cloudflarePurgeCode([url, url + '.sha512']);
     }
@@ -318,12 +343,19 @@ async function distUploadCode() {
             throw error;
         }
     };
-    let manifestSession;
+    const session = await startS3Session(bucket, argv.profile, getUploadRegion(bucket), argv.dryrun);
     if (!argv.skipRoot && !argv.dryrun) {
-        manifestSession = await startS3Session(bucket, argv.profile, getUploadRegion(bucket));
-        await readManifestBase(manifestSession);
+        await readManifestBase(session);
     }
-    await Promise.all(packages.map(({ props, zip }) => uploadProductPackage(props, zip, options)));
+    // Establish every versioned archive before changing mutable release URLs.
+    for (const { zip } of packages) {
+        const key = `zips/${zip.name}`;
+        await ensureVersionedZip(zip, key, session);
+        await uploadFile(zip.path + '.sha512', key + '.sha512', session, void 0, {}, `${zip.digest}  ${zip.name}\n`);
+        const url = `https://code.highcharts.com/${key}`;
+        await cloudflarePurgeCode([url, url + '.sha512']);
+    }
+    await Promise.all(packages.map(({ props, zip }) => uploadProductPackage(props, zip, options, session)));
 
     if (!argv.skipRoot) {
         const updates = Object.fromEntries(productNames.map(name => [name, manifest[name]]));
@@ -334,7 +366,7 @@ async function distUploadCode() {
             ].map(file => ({ ...file, from: `${DIST_DIR}/${file.to}` }));
             await uploadFiles({ ...options, files, name: 'product manifests' });
         } else {
-            await publishProductManifests(manifestSession, updates);
+            await publishProductManifests(session, updates);
         }
         await cloudflarePurgeCode(['https://code.highcharts.com/products.js', 'https://code.highcharts.com/products.json']);
     }
