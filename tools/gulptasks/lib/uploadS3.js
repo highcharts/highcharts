@@ -937,6 +937,10 @@ function getVersionPaths(version) {
 }
 
 
+function getUploadRegion(bucket) {
+    return bucket === 'staging-code.highcharts.com' ? 'eu-central-1' : 'eu-west-1';
+}
+
 /**
  * Upload w/progress bar.
  *
@@ -951,10 +955,6 @@ async function uploadFiles(params) {
     const log = require('../../libs/log');
     const { files, name, bucket, s3Params, region } = params;
 
-    const stagingBuckets = [
-        'staging-code.highcharts.com'
-    ];
-
     params = Object.assign(
         {
             batchSize: 1500,
@@ -965,9 +965,7 @@ async function uploadFiles(params) {
             callback: (from, to) => {
                 log.message(`Uploaded ${from} --> ${to}`);
             },
-            region: region || stagingBuckets.includes(bucket) ?
-                'eu-central-1' :
-                'eu-west-1'
+            region: region || getUploadRegion(bucket)
         },
         params
     );
@@ -1018,6 +1016,7 @@ module.exports = {
     getGitIgnoreMeProperties,
     getS3LastModified,
     getS3Object,
+    getUploadRegion,
     getVersionPaths,
     putS3Object,
     startS3Session,

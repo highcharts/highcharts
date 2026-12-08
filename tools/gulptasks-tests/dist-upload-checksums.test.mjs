@@ -55,6 +55,23 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     const purges = [];
     let failure;
     let failedBatch;
+    t.mock.method(S3.prototype, 'getObject', async ({ Key }) => {
+        assert.equal(Key, 'products.json');
+        const body = saved.get(Key)?.Body.toString() ?? '{}';
+        return {
+            ETag: '"' + createHash('sha256').update(body).digest('hex') + '"',
+            Body: { transformToString: async () => body }
+        };
+    });
+    t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
+        assert.equal(Key, 'products.js');
+        if (!saved.has(Key)) {
+            throw Object.assign(new Error('Missing products.js'), {
+                name: 'NotFound', $metadata: { httpStatusCode: 404 }
+            });
+        }
+        return { ETag: '"published-js"' };
+    });
     const putObject = t.mock.method(S3.prototype, 'putObject', async params => {
         if (failure === 'script upload' && params.Key.endsWith(scripts[0])) {
             throw new Error('script upload failed');

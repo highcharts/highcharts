@@ -47,12 +47,15 @@ async function fetchCurrentProducts() {
     return response.json();
 }
 
+function formatLegacyProducts(products) {
+    const entries = Object.entries(products).map(([name, { date, nr }]) => [name, { date, nr }]);
+    return JS_PREFIX + JSON.stringify(Object.fromEntries(entries), null, 4) + '\n';
+}
+
 async function writeProducts(products) {
-    const jsProducts = {};
     const jsonProducts = {};
     for (const [name, product] of Object.entries(products)) {
-        const { date, nr } = product;
-        jsProducts[name] = { date, nr };
+        const { nr } = product;
         jsonProducts[name] = {
             ...product,
             zipURL: product.zipURL || `https://code.highcharts.com/zips/${getZipFileName(name, nr)}`
@@ -61,7 +64,7 @@ async function writeProducts(products) {
 
     await fs.promises.writeFile(
         TARGET_FILE,
-        JS_PREFIX + JSON.stringify(jsProducts, void 0, '    ') + '\n'
+        formatLegacyProducts(products)
     );
 
     await fs.promises.writeFile(
@@ -142,6 +145,7 @@ async function distProductsJS(options) {
 gulp.task('dist-productsjs', distProductsJS);
 
 module.exports = {
+    formatLegacyProducts,
     writeProducts,
     fetchCurrentProducts,
     distProductsJS

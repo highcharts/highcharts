@@ -7,13 +7,16 @@ const gulp = require('gulp');
 const { hash } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
+const { publishProductManifests } = require('./lib/publish-product-manifests');
 const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
 const { isDirectory, isDotEntry } = require('../libs/fs');
 const {
     uploadFiles,
     getGitIgnoreMeProperties,
-    getVersionPaths
+    getVersionPaths,
+    getUploadRegion,
+    startS3Session
 } = require('./lib/uploadS3');
 
 
@@ -257,9 +260,15 @@ async function distUploadCode() {
                 return require('../../build-properties.json');
         }
     })();
-    const products = ((argv.products && argv.products.split(',')) || properties.products); // one or more of 'highcharts', 'highstock', 'highmaps', 'gantt', ...
-
-    console.log(products);
+    const names = Object.keys(properties.products);
+    const productNames = argv.products ? argv.products.split(',').map(value => {
+        const selection = value.trim();
+        const name = names.find(key => key === selection || properties.products[key].distpath === '/' + selection);
+        if (!name) {
+            throw new Error('Unknown release product: ' + selection);
+        }
+        return name;
+    }) : names;
 
     let bucket = argv.bucket;
     if (argv.useGitIgnoreMe) {
@@ -273,11 +282,8 @@ async function distUploadCode() {
 
     const manifestContent = argv.skipRoot ? void 0 : fs.readFileSync(`${DIST_DIR}/products.json`);
     const manifest = argv.skipRoot ? void 0 : JSON.parse(manifestContent.toString('utf8'));
-    const packages = Object.keys(products).map(productName => {
-        if (!properties.products[productName]) {
-            throw new Error(`Could not find entry in build-properties.json for: ${productName}`);
-        }
-        const props = { name: productName, ...products[productName], version: properties.version };
+    const packages = productNames.map(productName => {
+        const props = { name: productName, ...properties.products[productName], version: properties.version };
         const gzippedFileDir = `${DIST_DIR}${props.distpath}/js-gzip`;
         if (!isDirectory(gzippedFileDir)) {
             throw new Error(`Missing folder ${gzippedFileDir}`);
@@ -300,16 +306,12 @@ async function distUploadCode() {
             { from: `${DIST_DIR}/products.js`, to: 'products.js' },
             { from: `${DIST_DIR}/products.json`, to: 'products.json', content: manifestContent }
         ];
-        await uploadFiles({
-            dryrun: argv.dryrun,
-            files,
-            name: 'product manifests',
-            bucket,
-            profile: argv.profile,
-            onError: error => {
-                throw error;
-            }
-        });
+        if (argv.dryrun) {
+            await uploadFiles({ ...options, files, name: 'product manifests' });
+        } else {
+            const session = await startS3Session(bucket, argv.profile, getUploadRegion(bucket));
+            await publishProductManifests(session, manifest, productNames);
+        }
         await cloudflarePurgeCode(files.map(file => `https://code.highcharts.com/${file.to}`));
     }
 }
