@@ -90,6 +90,11 @@ Highcharts.chart('container', {
             y: 'Diesel'
         }
     }],
+    exporting: {
+        csv: {
+            dateFormat: '%Y, %b'
+        }
+    },
     credits: {
         href: null,
         text: 'Data: SVV/OFV via Robbie Andrew, <a href="https://robbieandrew.github.io/carsales/">robbieandrew</a> (CC BY 4.0)'
