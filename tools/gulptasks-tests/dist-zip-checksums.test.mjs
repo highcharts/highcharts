@@ -10,12 +10,11 @@ import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
-const { unzipSync } = require('fflate');
 const { version } = require('../gulptasks/dashboards/build-properties.json');
-const runNode = promisify(execFile);
+const runFile = promisify(execFile);
 
 function runTask(cwd, product, task, ...args) {
-    return runNode(process.execPath, [
+    return runFile(process.execPath, [
         '--require', join(cwd, 'offline.cjs'),
         require.resolve('gulp-cli/bin/gulp.js'),
         '--gulpfile', require.resolve('../../gulpfile.ts'),
@@ -215,8 +214,12 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
     for (const product of Object.keys(products)) {
         const prefix = product.replaceAll(' ', '-');
         const name = `${prefix}-${release}.zip`;
-        const zip = await readFile(join(dist, name));
-        assert.deepEqual(Buffer.from(unzipSync(zip)['graphics/search.png']), icon);
+        const archive = join(dist, name);
+        const zip = await readFile(archive);
+        const [command, flag] = process.platform === 'win32' ?
+            ['tar.exe', '-xOf'] : ['unzip', '-p'];
+        const { stdout } = await runFile(command, [flag, archive, 'graphics/search.png'], { encoding: 'buffer' });
+        assert.deepEqual(stdout, icon);
         const digest = createHash('sha512').update(zip).digest('hex');
         assert.equal(manifest[product].nr, '13.1.1');
         assert.equal(manifest[product].zipURL, `https://code.highcharts.com/zips/${name}`);
