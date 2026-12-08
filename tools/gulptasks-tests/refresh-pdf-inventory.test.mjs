@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 const { refreshPdfInventory } = require('../gulptasks/lib/refresh-pdf-inventory.js');
 const task = require.resolve('../gulptasks/unsorted/update-vendor.js');
 const { vendorFiles } = require(task);
+const fixtureTime = new Date('2000-01-01T00:00:00Z');
 const suppliers = ['jspdf', 'svg2pdf.js'];
 const candidatePackage = { name: 'codec', version: '2.0.0', license: 'MIT' };
 const candidateReview = 'Check whether the revised codec is bundled.';
@@ -71,13 +72,13 @@ async function createFixture(t) {
     const file = join(root, 'tools/gulptasks/lib/pdf-bundle-components.json');
     const original = `${JSON.stringify(inventory, null, 4)}\n`;
     await write(file, original);
-    await utimes(file, 1, 1);
-    return { root, file, inventory, original, mtime: (await stat(file)).mtimeMs };
+    await utimes(file, fixtureTime, fixtureTime);
+    return { root, file, inventory, original };
 }
 
-async function assertUnchanged({ file, original, mtime }) {
+async function assertUnchanged({ file, original }) {
     assert.equal(await readFile(file, 'utf8'), original);
-    assert.equal((await stat(file)).mtimeMs, mtime);
+    assert.equal((await stat(file)).mtimeMs, fixtureTime.getTime());
 }
 
 test('skips evidence collection and keeps the exact inventory when audited inputs match', async t => {
@@ -136,10 +137,9 @@ test('records new hashes and manual review flags without replacing audited entri
     assert.ok(pendingReview.manualReview.some(reason => reason.includes('Copied renderer')));
     assert.ok(pendingReview.manualReview.some(reason => reason.includes('Copied decoder')));
 
-    await utimes(file, 1, 1);
-    const mtime = (await stat(file)).mtimeMs;
+    await utimes(file, fixtureTime, fixtureTime);
     await refreshPdfInventory(vendorFiles, root, collectCandidate);
-    await assertUnchanged({ file, original: refreshed, mtime });
+    await assertUnchanged({ file, original: refreshed });
 });
 
 test('leaves the inventory intact if a later supplier fails evidence collection', async t => {
@@ -174,13 +174,12 @@ test('keeps a verified proposal when upstream is unavailable for the same bundle
         manualReview: [candidateReview]
     }));
     const verified = await readFile(file, 'utf8');
-    await utimes(file, 1, 1);
-    const mtime = (await stat(file)).mtimeMs;
+    await utimes(file, fixtureTime, fixtureTime);
 
     const upstream = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
     await refreshPdfInventory(vendorFiles, root);
     assert.equal(upstream.mock.callCount(), 1);
-    await assertUnchanged({ file, original: verified, mtime });
+    await assertUnchanged({ file, original: verified });
 
     const nextBytes = '// Second update\n';
     await writeBundle(root, entry, nextBytes);
