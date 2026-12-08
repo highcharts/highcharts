@@ -36,32 +36,12 @@ const PRODUCT_NAMES = {
  *
  * */
 
-async function fetchCurrentProducts() {
-    const url = 'https://code.highcharts.com/products.json';
-    const response = await global.fetch(url, {
-        headers: { Referer: 'https://www.highcharts.com/' }
-    });
-    if (!response.ok) {
-        throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
-    }
-    return response.json();
-}
-
 function formatLegacyProducts(products) {
     const entries = Object.entries(products).map(([name, { date, nr }]) => [name, { date, nr }]);
     return JS_PREFIX + JSON.stringify(Object.fromEntries(entries), null, 4) + '\n';
 }
 
 async function writeProducts(products) {
-    const jsonProducts = {};
-    for (const [name, product] of Object.entries(products)) {
-        const { nr } = product;
-        jsonProducts[name] = {
-            ...product,
-            zipURL: product.zipURL || `https://code.highcharts.com/zips/${getZipFileName(name, nr)}`
-        };
-    }
-
     await fs.promises.writeFile(
         TARGET_FILE,
         formatLegacyProducts(products)
@@ -69,12 +49,12 @@ async function writeProducts(products) {
 
     await fs.promises.writeFile(
         TARGET_FILE.replace('products.js', 'products.json'),
-        JSON.stringify(jsonProducts, void 0, '    ') + '\n'
+        JSON.stringify(products, void 0, '    ') + '\n'
     );
 }
 
 /**
- * Writes product versions to products.js and ZIP metadata to products.json.
+ * Writes local versions and ZIP metadata for the product family being built.
  *
  * @param  {object} options
  *         Options in case of dashboards.
@@ -91,7 +71,7 @@ async function distProductsJS(options) {
     const release = options.release || argv.release;
 
     LogLib.message(`Creating ${TARGET_FILE} for ${distProduct} ...`);
-    const products = await fetchCurrentProducts();
+    const products = {};
 
     let date, version;
 
@@ -147,6 +127,5 @@ gulp.task('dist-productsjs', distProductsJS);
 module.exports = {
     formatLegacyProducts,
     writeProducts,
-    fetchCurrentProducts,
     distProductsJS
 };

@@ -7,6 +7,7 @@ const gulp = require('gulp');
 const { hash } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
+const { formatLegacyProducts } = require('./dist-productsjs');
 const { publishProductManifests } = require('./lib/publish-product-manifests');
 const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
@@ -280,8 +281,7 @@ async function distUploadCode() {
         throw new Error('No --bucket or --use-git-ignore-me argument specified.');
     }
 
-    const manifestContent = argv.skipRoot ? void 0 : fs.readFileSync(`${DIST_DIR}/products.json`);
-    const manifest = argv.skipRoot ? void 0 : JSON.parse(manifestContent.toString('utf8'));
+    const manifest = argv.skipRoot ? void 0 : JSON.parse(fs.readFileSync(`${DIST_DIR}/products.json`, 'utf8'));
     const packages = productNames.map(productName => {
         const props = { name: productName, ...properties.products[productName], version: properties.version };
         const gzippedFileDir = `${DIST_DIR}${props.distpath}/js-gzip`;
@@ -302,17 +302,18 @@ async function distUploadCode() {
     await Promise.all(packages.map(({ props, zip }) => uploadProductPackage(props, zip, options)));
 
     if (!argv.skipRoot) {
-        const files = [
-            { from: `${DIST_DIR}/products.js`, to: 'products.js' },
-            { from: `${DIST_DIR}/products.json`, to: 'products.json', content: manifestContent }
-        ];
+        const updates = Object.fromEntries(productNames.map(name => [name, manifest[name]]));
         if (argv.dryrun) {
+            const files = [
+                { to: 'products.js', content: Buffer.from(formatLegacyProducts(updates)) },
+                { to: 'products.json', content: Buffer.from(JSON.stringify(updates, null, 4) + '\n') }
+            ].map(file => ({ ...file, from: `${DIST_DIR}/${file.to}` }));
             await uploadFiles({ ...options, files, name: 'product manifests' });
         } else {
             const session = await startS3Session(bucket, argv.profile, getUploadRegion(bucket));
-            await publishProductManifests(session, manifest, productNames);
+            await publishProductManifests(session, updates);
         }
-        await cloudflarePurgeCode(files.map(file => `https://code.highcharts.com/${file.to}`));
+        await cloudflarePurgeCode(['https://code.highcharts.com/products.js', 'https://code.highcharts.com/products.json']);
     }
 }
 

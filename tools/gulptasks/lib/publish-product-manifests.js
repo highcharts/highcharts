@@ -51,9 +51,7 @@ async function updateManifest(key, session, prepare) {
     }
 }
 
-async function publishProductManifests(session, manifest, selectedNames) {
-    const updates = Object.fromEntries(selectedNames.map(name => [name, manifest[name]]));
-
+async function publishProductManifests(session, updates) {
     await updateManifest('products.json', session, async () => {
         let current;
         try {
@@ -65,7 +63,7 @@ async function publishProductManifests(session, manifest, selectedNames) {
             const legacy = await legacyWriteCondition(session);
             if (legacy.IfNoneMatch === '*') {
                 return {
-                    content: JSON.stringify(manifest, null, 4) + '\n',
+                    content: JSON.stringify(updates, null, 4) + '\n',
                     condition: { IfNoneMatch: '*' }
                 };
             }

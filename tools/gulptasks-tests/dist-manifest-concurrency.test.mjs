@@ -153,6 +153,12 @@ test('merges release metadata against current S3 objects', async t => {
         assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
     });
 
+    await t.test('seeds an empty bucket with only the uploaded products', async () => {
+        objects.clear();
+        await upload();
+        assertManifests({ [dashboards]: release });
+    });
+
     await t.test('retries a bootstrap race against the winning Grid release', async () => {
         objects.clear();
         beforePut = (target, ifNoneMatch) => {

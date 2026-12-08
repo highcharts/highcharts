@@ -8,28 +8,26 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
-import { unzipSync } from 'fflate';
 
 const require = createRequire(import.meta.url);
+const { unzipSync } = require('fflate');
 const { version } = require('../gulptasks/dashboards/build-properties.json');
 const runNode = promisify(execFile);
 
 function runTask(cwd, product, task, ...args) {
     return runNode(process.execPath, [
-        '--require', join(cwd, 'mock-products.cjs'),
+        '--require', join(cwd, 'offline.cjs'),
         require.resolve('gulp-cli/bin/gulp.js'),
         '--gulpfile', require.resolve('../../gulpfile.ts'),
         '--cwd', cwd, task, '--product', product, ...args
     ]);
 }
 
-function mockProducts(root, products) {
-    return writeFile(join(root, 'mock-products.cjs'), `
+function disableFetch(root) {
+    return writeFile(join(root, 'offline.cjs'), `
         global.fetch = async url => {
-            if (url !== 'https://code.highcharts.com/products.json') {
-                throw new Error('Unexpected fetch: ' + url);
-            }
-            return Response.json(${JSON.stringify(products)});
+            process.exitCode = 1;
+            throw new Error('Unexpected network request: ' + url);
         };
     `);
 }
@@ -42,25 +40,12 @@ test('publishes release ZIP checksums and records them in products.json', async 
     const dist = join(root, 'build', 'dist');
     const code = join(dist, 'dashboards', 'code');
     const dashboards = 'Highcharts Dashboards';
-    const previousProducts = {
-        Highcharts: {
-            date: '2026-09-20',
-            nr: '13.1.1',
-            zipURL: 'https://code.highcharts.com/zips/Highcharts-13.1.1.zip',
-            zipSha512: 'a'.repeat(128),
-            label: 'Versión estable — 高级'
-        },
-        [dashboards]: {
-            date: '2026-09-20',
-            nr: '4.1.0',
-            zipURL: 'https://code.highcharts.com/zips/Highcharts-Dashboards-4.1.0.zip',
-            zipSha512: 'b'.repeat(128)
-        }
-    };
-    await mockProducts(root, previousProducts);
+    await disableFetch(root);
     await mkdir(code, { recursive: true });
     await writeFile(join(code, 'dashboards.js'), 'console.log("Dashboards");\n');
 
+    const productsPath = join(dist, 'products.json');
+    await writeFile(productsPath, JSON.stringify({ Highcharts: { nr: 'stale' } }));
     await runDashboardsTask('dist-compress');
     await runDashboardsTask('dist-productsjs');
 
@@ -73,23 +58,18 @@ test('publishes release ZIP checksums and records them in products.json', async 
         `${digest}  ${versioned}\n`
     );
 
-    const productsPath = join(dist, 'products.json');
     const products = JSON.parse(await readFile(productsPath, 'utf8'));
     const release = products[dashboards];
     assert.equal(release.nr, version);
     assert.match(release.date, /^\d{4}-\d{2}-\d{2}$/u);
     assert.equal(release.zipURL, `https://code.highcharts.com/zips/${versioned}`);
     assert.equal(release.zipSha512, digest);
-    assert.deepEqual(products.Highcharts, previousProducts.Highcharts);
+    assert.deepEqual(Object.keys(products), [dashboards]);
 
     const legacyPrefix = 'var products = ';
     const legacyText = await readFile(join(dist, 'products.js'), 'utf8');
     assert.ok(legacyText.startsWith(legacyPrefix));
     assert.deepEqual(JSON.parse(legacyText.slice(legacyPrefix.length)), {
-        Highcharts: {
-            date: previousProducts.Highcharts.date,
-            nr: previousProducts.Highcharts.nr
-        },
         [dashboards]: { date: release.date, nr: version }
     });
 
@@ -102,6 +82,9 @@ test('publishes release ZIP checksums and records them in products.json', async 
         );
     }
 
+    // Exercise the dry-run writer with non-ASCII metadata.
+    release.label = 'Versión estable — 高级';
+    await writeFile(productsPath, JSON.stringify(products));
     await runDashboardsTask('dist-upload-code', '--dryrun', '--bucket', 'release');
     await verifyPublishedZip('release', versioned);
     await verifyPublishedZip('release', latest);
@@ -123,7 +106,7 @@ test('publishes release ZIP checksums and records them in products.json', async 
     await runDashboardsTask('dist-productsjs', '--skip-dist-compress');
     const productsWithoutCompression = JSON.parse(await readFile(productsPath, 'utf8'));
     assert.equal(Object.hasOwn(productsWithoutCompression[dashboards], 'zipSha512'), false);
-    assert.deepEqual(productsWithoutCompression.Highcharts, previousProducts.Highcharts);
+    assert.deepEqual(Object.keys(productsWithoutCompression), [dashboards]);
     await assert.rejects(
         runDashboardsTask('dist-upload-code', '--dryrun', '--bucket', 'stale-manifest'),
         /products\.json does not match/u
@@ -152,7 +135,7 @@ test('validates all product ZIPs before publishing any objects', async t => {
     const runGridTask = runTask.bind(null, root, 'Grid');
     const { version: gridVersion } = require('../gulptasks/grid/build-properties.json');
     const dist = join(root, 'build', 'dist');
-    await mockProducts(root, {});
+    await disableFetch(root);
 
     for (const product of ['grid-lite', 'grid-pro']) {
         const code = join(dist, product, 'code');
@@ -161,6 +144,19 @@ test('validates all product ZIPs before publishing any objects', async t => {
     }
     await runGridTask('dist-compress');
     await runGridTask('dist-productsjs');
+    const manifest = JSON.parse(await readFile(join(dist, 'products.json'), 'utf8'));
+    assert.deepEqual(Object.keys(manifest).sort(), ['Highcharts Grid Lite', 'Highcharts Grid Pro']);
+    await runGridTask('dist-upload-code', '--products', 'grid-pro', '--dryrun', '--bucket', 'pro-only');
+    const preview = join(root, 'tmp', 's3', 'pro-only');
+    const pro = 'Highcharts Grid Pro';
+    assert.deepEqual(JSON.parse(await readFile(join(preview, 'products.json'), 'utf8')), {
+        [pro]: manifest[pro]
+    });
+    const script = await readFile(join(preview, 'products.js'), 'utf8');
+    assert.deepEqual(JSON.parse(script.replace(/^var products = /u, '')), {
+        [pro]: { date: manifest[pro].date, nr: gridVersion }
+    });
+
     await writeFile(join(dist, `Highcharts-Grid-Pro-${gridVersion}.zip`), 'changed archive');
 
     await assert.rejects(
@@ -187,9 +183,9 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
     const release = '13.1.1-rc.2';
     const icon = await readFile(new URL('../../samples/graphics/search.png', import.meta.url));
     const propertiesPath = require.resolve('../../build-properties.json');
-    await mockProducts(root, {});
+    await disableFetch(root);
     await writeFile(
-        join(root, 'mock-products.cjs'),
+        join(root, 'offline.cjs'),
         `require(${JSON.stringify(propertiesPath)}).version = ${JSON.stringify(release)};\n`,
         { flag: 'a' }
     );
@@ -207,6 +203,7 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
 
     const published = join(root, 'tmp', 's3', 'release');
     const manifest = JSON.parse(await readFile(join(published, 'products.json'), 'utf8'));
+    assert.deepEqual(Object.keys(manifest).sort(), Object.keys(products).sort());
     for (const product of Object.keys(products)) {
         const prefix = product.replaceAll(' ', '-');
         const name = `${prefix}-${release}.zip`;
