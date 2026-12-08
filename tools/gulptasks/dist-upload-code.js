@@ -4,7 +4,7 @@
 
 /* eslint func-style: 0, no-console: 0, max-len: 0 */
 const gulp = require('gulp');
-const { createHash, hash } = require('node:crypto');
+const { createHash, hash, randomUUID } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
 const { formatLegacyProducts } = require('./dist-productsjs');
@@ -138,10 +138,11 @@ async function ensureVersionedZip(zip, key, session) {
     }
 }
 
-async function publishLatestZip(zip, name, session) {
+async function publishLatestZip(zip, name, session, releaseId) {
     const key = `zips/${name}`;
     const cache = { CacheControl: 'no-cache' };
-    await uploadFile(zip.path, key, session, void 0, { ...cache, Metadata: { sha512: zip.digest } }, zip.content);
+    const metadata = { sha512: zip.digest, releaseid: releaseId };
+    await uploadFile(zip.path, key, session, void 0, { ...cache, Metadata: metadata }, zip.content);
 
     let digest = zip.digest;
     for (;;) {
@@ -288,7 +289,7 @@ async function uploadProductPackage(productProps, zip, options, session) {
 
     if (!skipRoot) {
         const name = getZipFileName(prettyName, 'latest');
-        await publishLatestZip(zip, name, session);
+        await publishLatestZip(zip, name, session, options.releaseId);
         const url = `https://code.highcharts.com/zips/${name}`;
         await cloudflarePurgeCode([url, url + '.sha512']);
     }
@@ -345,6 +346,7 @@ async function distUploadCode() {
         dryrun: argv.dryrun,
         profile: argv.profile,
         skipRoot: argv.skipRoot,
+        releaseId: argv.skipRoot ? void 0 : randomUUID(),
         onError: error => {
             throw error;
         }
@@ -372,7 +374,7 @@ async function distUploadCode() {
             ].map(file => ({ ...file, from: `${DIST_DIR}/${file.to}` }));
             await uploadFiles({ ...options, files, name: 'product manifests' });
         } else {
-            await publishProductManifests(session, updates);
+            await publishProductManifests(session, updates, options.releaseId);
         }
         await cloudflarePurgeCode(['https://code.highcharts.com/products.js', 'https://code.highcharts.com/products.json']);
     }

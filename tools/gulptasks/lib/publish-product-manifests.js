@@ -4,6 +4,7 @@
 
 const { formatLegacyProducts } = require('../dist-productsjs');
 const { putS3Object } = require('./uploadS3');
+const { getZipFileName } = require('../utils');
 
 async function readProducts(session) {
     const { Body, ETag } = await session.region.getObject({
@@ -60,41 +61,73 @@ async function readManifestBase(session) {
     return initialized;
 }
 
-async function updateManifest(key, session, prepare) {
-    for (let attempt = 1; ; ++attempt) {
-        const { content, condition } = await prepare();
+async function updateManifest(key, session, prepare, isCurrent) {
+    for (let attempt = 1; attempt <= 5; ++attempt) {
+        const update = await prepare();
+        if (!update) {
+            return false;
+        }
+        const { content, condition } = update;
         if (!condition.IfMatch && condition.IfNoneMatch !== '*') {
             throw new Error('Missing S3 ETag for ' + key);
         }
         try {
             await putS3Object(key, content, condition, session);
-            return;
         } catch (error) {
             const status = error.$metadata?.httpStatusCode;
             if (attempt >= 5 || (status !== 412 && status !== 409)) {
                 throw error;
             }
+            continue;
+        }
+        if (!isCurrent || await isCurrent(content)) {
+            return true;
         }
     }
+    throw new Error(`Could not publish a current ${key} after 5 attempts`);
 }
 
-async function publishProductManifests(session, updates) {
-    await updateManifest('products.json', session, async () => {
+async function publishProductManifests(session, updates, releaseId) {
+    const published = await updateManifest('products.json', session, async () => {
+        // Read the destination ETag before checking which aliases we still own.
         const current = await readManifestBase(session);
-        const products = { ...current?.products, ...updates };
+        const products = { ...current?.products };
+        let ownsAlias = false;
+        for (const [name, entry] of Object.entries(updates)) {
+            const key = 'zips/' + getZipFileName(name, 'latest');
+            const { Metadata } = await session.region.headObject({ Bucket: session.bucket, Key: key });
+            if (!Metadata?.releaseid) {
+                throw new Error('Missing release ID on ' + key);
+            }
+            if (Metadata.releaseid === releaseId) {
+                // Even an identical retry must change the ETag to fence out a delayed writer.
+                products[name] = { ...entry, zipReleaseId: releaseId };
+                ownsAlias = true;
+            }
+        }
+        if (!ownsAlias) {
+            return null;
+        }
         return {
             content: JSON.stringify(products, null, 4) + '\n',
             condition: current ? { IfMatch: current.ETag } : { IfNoneMatch: '*' }
         };
     });
+    if (!published) {
+        return;
+    }
 
+    async function readLegacyContent() {
+        return formatLegacyProducts((await readProducts(session)).products);
+    }
+    // Repeated legacy content can regain its old ETag. Verify the projection
+    // after the PUT as well, so a delayed writer repairs any stale overwrite.
     await updateManifest('products.js', session, async () => {
         // Observe the destination before reading JSON. A newer projection will
         // then either be included in our read or cause our write to conflict.
         const condition = await legacyWriteCondition(session);
-        const { products } = await readProducts(session);
-        return { content: formatLegacyProducts(products), condition };
-    });
+        return { content: await readLegacyContent(), condition };
+    }, async content => content === await readLegacyContent());
 }
 
 module.exports = { publishProductManifests, readManifestBase };

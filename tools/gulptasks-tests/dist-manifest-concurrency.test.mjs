@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -68,6 +68,13 @@ test('merges release metadata against current S3 objects', async t => {
     }
     function currentJson() {
         return JSON.parse(objects.get(json).body);
+    }
+    function publishedEntry(name, entry) {
+        const key = 'zips/' + name.replaceAll(' ', '-') + '-latest.zip';
+        const { releaseid, sha512 } = objects.get(key).metadata;
+        assert.equal(sha512, entry.zipSha512);
+        assert.ok(releaseid, 'Latest ZIP must identify its publishing release');
+        return { ...entry, zipReleaseId: releaseid };
     }
     function assertManifests(expected) {
         assert.deepEqual(currentJson(), expected);
@@ -140,7 +147,7 @@ test('merges release metadata against current S3 objects', async t => {
         };
         await upload();
         assert.ok(writes.filter(target => target === key).length >= 2, 'Must retry the conflict');
-        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
+        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: publishedEntry(dashboards, release) });
     }
     for (const key of [json, js]) {
         await t.test(
@@ -156,13 +163,13 @@ test('merges release metadata against current S3 objects', async t => {
             saveManifests({ ...currentJson(), [grid]: newerGrid });
         };
         await upload();
-        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
+        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: publishedEntry(dashboards, release) });
     });
 
     await t.test('seeds an empty bucket with only the uploaded products', async () => {
         objects.clear();
         await upload();
-        assertManifests({ [dashboards]: release });
+        assertManifests({ [dashboards]: publishedEntry(dashboards, release) });
     });
 
     await t.test('accepts another release initializing both manifests during preflight', async () => {
@@ -172,7 +179,7 @@ test('merges release metadata against current S3 objects', async t => {
             saveManifests({ ...origin, [grid]: newerGrid });
         };
         await upload();
-        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
+        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: publishedEntry(dashboards, release) });
     });
 
     await t.test('retries a bootstrap race against the winning Grid release', async () => {
@@ -185,7 +192,7 @@ test('merges release metadata against current S3 objects', async t => {
         };
         await upload();
         assert.ok(writes.filter(target => target === json).length >= 2);
-        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
+        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: publishedEntry(dashboards, release) });
     });
 
     await t.test('rejects a legacy-only bucket before any S3 write or CDN purge', async context => {
@@ -246,7 +253,7 @@ test('merges release metadata against current S3 objects', async t => {
     await t.test('creates a missing legacy projection conditionally', async () => {
         objects.delete(js);
         await upload();
-        assertManifests({ ...origin, [dashboards]: release });
+        assertManifests({ ...origin, [dashboards]: publishedEntry(dashboards, release) });
     });
 
     await t.test('stops after persistent conditional-write conflicts', async () => {
@@ -275,13 +282,13 @@ test('merges release metadata against current S3 objects', async t => {
             }
         };
         await assert.rejects(upload(), { name: 'AccessDenied' });
-        assert.deepEqual(currentJson(), { ...origin, [dashboards]: release });
+        assert.deepEqual(currentJson(), { ...origin, [dashboards]: publishedEntry(dashboards, release) });
         assert.equal(objects.get(js), previous);
 
         save(json, JSON.stringify({ ...currentJson(), [grid]: newerGrid }));
         beforePut = void 0;
         await upload();
-        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
+        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: publishedEntry(dashboards, release) });
     });
 
     await t.test('a Grid Pro-only release preserves the current Grid Lite metadata', async () => {
@@ -294,6 +301,34 @@ test('merges release metadata against current S3 objects', async t => {
         saveManifests(current);
         await writeFile(`${directory}/${json}`, JSON.stringify({ [grid]: proRelease, [lite]: olderGrid }));
         await upload();
-        assertManifests({ ...current, [grid]: proRelease });
+        assertManifests({ ...current, [grid]: publishedEntry(grid, proRelease) });
+    });
+
+    await t.test('a competing Grid Pro publication preserves the pending Grid Lite update', async () => {
+        const lite = 'Highcharts Grid Lite';
+        const { version: gridVersion } = require('../gulptasks/grid/build-properties.json');
+        const liteRelease = await prepareRelease(lite, 'grid-lite', gridVersion);
+        const proRelease = await prepareRelease(grid, 'grid-pro', gridVersion);
+        argv.product = 'Grid';
+        await writeFile(`${directory}/${json}`, JSON.stringify({ [lite]: liteRelease, [grid]: proRelease }));
+
+        // Pro wins its alias and both manifests just before the family JSON PUT.
+        const winningPro = {
+            ...proRelease,
+            nr: '9.0.0',
+            zipURL: 'https://code.highcharts.com/zips/Highcharts-Grid-Pro-9.0.0.zip',
+            zipReleaseId: randomUUID()
+        };
+        beforePut = key => {
+            assert.equal(key, json);
+            beforePut = void 0;
+            save('zips/Highcharts-Grid-Pro-latest.zip', 'archive', {
+                releaseid: winningPro.zipReleaseId,
+                sha512: winningPro.zipSha512
+            });
+            saveManifests({ ...currentJson(), [grid]: winningPro });
+        };
+        await upload();
+        assertManifests({ ...origin, [lite]: publishedEntry(lite, liteRelease), [grid]: winningPro });
     });
 });
