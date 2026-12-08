@@ -4,10 +4,9 @@ import { Title, XAxis } from '@highcharts/react';
 import { LineSeries } from '@highcharts/react/series/Line';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import type { LineData } from './types';
 
 import 'highcharts/es-modules/masters/modules/price-indicator.src.js';
-
-import type { LineData } from './types';
 
 export default function BasicLineChart() {
     const [data, setData] = useState<LineData | null>(null);
