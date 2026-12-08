@@ -39,7 +39,7 @@ import {
     pushUnique
 } from '../../../Shared/Utilities.js';
 
-const { makeHTMLElement } = GridUtils;
+const { formatText, makeHTMLElement } = GridUtils;
 
 
 /* *
@@ -103,7 +103,21 @@ export function compose(GridClass: typeof Grid): void {
         return;
     }
 
-    merge(true, defaultOptions, { lang: { search: 'Search' } });
+    merge(true, defaultOptions, {
+        lang: {
+            accessibility: {
+                search: {
+                    announcements: {
+                        searchApplied: 'Search applied for {value}. ' +
+                            '{rowsCount} results found.',
+                        searchCleared: 'Search cleared. ' +
+                            '{rowsCount} results found.'
+                    }
+                }
+            },
+            search: 'Search'
+        }
+    });
 
     addEvent(GridClass, 'afterRenderViewport', renderInput);
     addEvent(GridClass, 'getFilterConditions', onGetFilterConditions);
@@ -166,6 +180,37 @@ function onGetFilterConditions(
 }
 
 /**
+ * Applies the value typed in the search input and announces the number of
+ * the found rows.
+ *
+ * @param grid
+ * Grid instance.
+ *
+ * @param value
+ * Value of the search input.
+ */
+async function applyInputValue(grid: Grid, value: string): Promise<void> {
+    await grid.update({ search: { value } });
+
+    const { accessibility, dataProvider, options } = grid;
+    const lang = options?.lang?.accessibility?.search?.announcements;
+
+    if (
+        accessibility &&
+        dataProvider &&
+        options?.accessibility?.announcements?.filtering
+    ) {
+        accessibility.announce(formatText(
+            (value.trim() ? lang?.searchApplied : lang?.searchCleared) || '',
+            {
+                value,
+                rowsCount: await dataProvider.getPrePaginationRowCount()
+            }
+        ));
+    }
+}
+
+/**
  * Requeries the data instead of re-rendering the grid when the search value
  * or columns change, and syncs the input with the value.
  *
@@ -215,7 +260,7 @@ function renderInput(this: Grid): void {
         internalClearTimeout(timeout);
         timeout = setTimeout((): void => {
             if (input.isConnected) {
-                void this.update({ search: { value: input.value } });
+                void applyInputValue(this, input.value);
             }
         }, 300);
     });
@@ -233,6 +278,35 @@ function renderInput(this: Grid): void {
  *  Declarations
  *
  * */
+
+declare module '../../Core/Accessibility/A11yOptions' {
+    interface LangAccessibilityOptions {
+        /**
+         * Language options for the accessibility descriptions in search.
+         */
+        search?: {
+            /**
+             * Announcements after a search typed in the search input. Enabled
+             * with `accessibility.announcements.filtering`.
+             */
+            announcements?: {
+                /**
+                 * The message when the search was applied.
+                 *
+                 * @default 'Search applied for {value}. {rowsCount} results found.'
+                 */
+                searchApplied?: string;
+
+                /**
+                 * The message when the search was cleared.
+                 *
+                 * @default 'Search cleared. {rowsCount} results found.'
+                 */
+                searchCleared?: string;
+            };
+        };
+    }
+}
 
 declare module '../../Core/Grid' {
     export default interface Grid {

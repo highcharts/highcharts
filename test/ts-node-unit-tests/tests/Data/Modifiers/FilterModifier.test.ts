@@ -183,6 +183,26 @@ describe('FilterModifier', () => {
             );
         });
 
+        it('should not match null with the contains operator', async () => {
+            const data = ['Null', null, 'menu'];
+            const table = new DataTable({ columns: { name: data } });
+            const modifier = new FilterModifier({
+                condition: {
+                    operator: 'contains',
+                    columnId: 'name',
+                    value: 'nu'
+                }
+            });
+
+            await modifier.modify(table);
+
+            deepStrictEqual(
+                table.getModified().getColumns(),
+                { name: ['Null', 'menu'] },
+                'contains "nu" skips the null cell.'
+            );
+        });
+
         it('should filter with not contains operator', async () => {
             const data = ['Apple', 'banana', 'Cherry', 'date', 'apricot'];
             const table = new DataTable({ columns: { name: data } });

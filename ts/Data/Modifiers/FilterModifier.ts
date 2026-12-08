@@ -138,7 +138,7 @@ class FilterModifier extends DataModifier {
 
         const { ignoreCase } = condition;
         const str = (val: DataTableCellType): string => {
-            const s = '' + val;
+            const s = '' + (val ?? '');
             return (ignoreCase ?? true) ? s.toLowerCase() : s;
         };
 

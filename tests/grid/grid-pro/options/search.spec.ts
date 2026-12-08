@@ -75,6 +75,20 @@ test.describe('Search', () => {
         ).toEqual(['BERGEN', true, true]);
     });
 
+    test('announces the number of found rows', async ({ page }) => {
+        const announcer = page.locator('#container [aria-live="polite"]');
+
+        await page.locator(input).fill('bergen');
+        await expect(announcer).toHaveText(
+            'Search applied for bergen. 2 results found.'
+        );
+
+        await page.locator(input).fill('');
+        await expect(announcer).toHaveText(
+            'Search cleared. 6 results found.'
+        );
+    });
+
     test('syncs the input with the updated value', async ({ page }) => {
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({ search: { value: 'kari' } });
