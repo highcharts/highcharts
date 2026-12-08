@@ -33,6 +33,33 @@ async function legacyWriteCondition(session) {
     }
 }
 
+async function readProductsIfPresent(session) {
+    try {
+        return await readProducts(session);
+    } catch (error) {
+        if (error.name === 'NoSuchKey' && error.$metadata?.httpStatusCode === 404) {
+            return null;
+        }
+        throw error;
+    }
+}
+
+async function readManifestBase(session) {
+    const current = await readProductsIfPresent(session);
+    if (current || (await legacyWriteCondition(session)).IfNoneMatch === '*') {
+        return current;
+    }
+    // A concurrent release may have created both objects since our first GET.
+    const initialized = await readProductsIfPresent(session);
+    if (!initialized) {
+        throw new Error(
+            `Bucket ${session.bucket} contains products.js but no products.json. ` +
+            'Restore products.json or migrate the legacy manifest with verified release metadata before retrying.'
+        );
+    }
+    return initialized;
+}
+
 async function updateManifest(key, session, prepare) {
     for (let attempt = 1; ; ++attempt) {
         const { content, condition } = await prepare();
@@ -53,28 +80,11 @@ async function updateManifest(key, session, prepare) {
 
 async function publishProductManifests(session, updates) {
     await updateManifest('products.json', session, async () => {
-        let current;
-        try {
-            current = await readProducts(session);
-        } catch (error) {
-            if (error.name !== 'NoSuchKey' || error.$metadata?.httpStatusCode !== 404) {
-                throw error;
-            }
-            const legacy = await legacyWriteCondition(session);
-            if (legacy.IfNoneMatch === '*') {
-                return {
-                    content: JSON.stringify(updates, null, 4) + '\n',
-                    condition: { IfNoneMatch: '*' }
-                };
-            }
-            // Another release may have created both objects since our GET.
-            // If JSON is still missing, leave the existing legacy data intact.
-            current = await readProducts(session);
-        }
-        const products = { ...current.products, ...updates };
+        const current = await readManifestBase(session);
+        const products = { ...current?.products, ...updates };
         return {
             content: JSON.stringify(products, null, 4) + '\n',
-            condition: { IfMatch: current.ETag }
+            condition: current ? { IfMatch: current.ETag } : { IfNoneMatch: '*' }
         };
     });
 
@@ -87,4 +97,4 @@ async function publishProductManifests(session, updates) {
     });
 }
 
-module.exports = { publishProductManifests };
+module.exports = { publishProductManifests, readManifestBase };

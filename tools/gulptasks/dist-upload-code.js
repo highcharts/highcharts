@@ -8,7 +8,7 @@ const { hash } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
 const { formatLegacyProducts } = require('./dist-productsjs');
-const { publishProductManifests } = require('./lib/publish-product-manifests');
+const { publishProductManifests, readManifestBase } = require('./lib/publish-product-manifests');
 const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
 const { isDirectory, isDotEntry } = require('../libs/fs');
@@ -318,6 +318,11 @@ async function distUploadCode() {
             throw error;
         }
     };
+    let manifestSession;
+    if (!argv.skipRoot && !argv.dryrun) {
+        manifestSession = await startS3Session(bucket, argv.profile, getUploadRegion(bucket));
+        await readManifestBase(manifestSession);
+    }
     await Promise.all(packages.map(({ props, zip }) => uploadProductPackage(props, zip, options)));
 
     if (!argv.skipRoot) {
@@ -329,8 +334,7 @@ async function distUploadCode() {
             ].map(file => ({ ...file, from: `${DIST_DIR}/${file.to}` }));
             await uploadFiles({ ...options, files, name: 'product manifests' });
         } else {
-            const session = await startS3Session(bucket, argv.profile, getUploadRegion(bucket));
-            await publishProductManifests(session, updates);
+            await publishProductManifests(manifestSession, updates);
         }
         await cloudflarePurgeCode(['https://code.highcharts.com/products.js', 'https://code.highcharts.com/products.json']);
     }

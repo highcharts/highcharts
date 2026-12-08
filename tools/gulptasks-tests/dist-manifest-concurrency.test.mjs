@@ -8,6 +8,7 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { S3 } = require('@aws-sdk/client-s3');
+const Cloudflare = require('cloudflare');
 const { version } = require('../gulptasks/dashboards/build-properties.json');
 require('../gulptasks/dist-upload-code');
 const upload = require('gulp').task('dist-upload-code').unwrap();
@@ -42,6 +43,7 @@ test('merges release metadata against current S3 objects', async t => {
         const zip = `${name.replaceAll(' ', '-')}-${nr}.zip`;
         const digest = createHash('sha512').update('archive').digest('hex');
         await mkdir(`${directory}/${distpath}/js-gzip`, { recursive: true });
+        await writeFile(`${directory}/${distpath}/js-gzip/script.js`, 'script');
         await writeFile(`${directory}/${zip}`, 'archive');
         await writeFile(`${directory}/${zip}.sha512`, `${digest}  ${zip}\n`);
         return { date: '2026-12-08', nr, zipURL: 'https://code.highcharts.com/zips/' + zip, zipSha512: digest };
@@ -109,7 +111,7 @@ test('merges release metadata against current S3 objects', async t => {
         const { etag, metadata } = objects.get(Key);
         return { ETag: etag, Metadata: metadata };
     });
-    t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, Metadata, IfMatch, IfNoneMatch }) => {
+    const putObject = t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, Metadata, IfMatch, IfNoneMatch }) => {
         if (Key !== js && Key !== json) {
             save(Key, Body, Metadata);
             return { ETag: objects.get(Key).etag };
@@ -163,6 +165,16 @@ test('merges release metadata against current S3 objects', async t => {
         assertManifests({ [dashboards]: release });
     });
 
+    await t.test('accepts another release initializing both manifests during preflight', async () => {
+        objects.clear();
+        beforeHead = () => {
+            beforeHead = void 0;
+            saveManifests({ ...origin, [grid]: newerGrid });
+        };
+        await upload();
+        assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
+    });
+
     await t.test('retries a bootstrap race against the winning Grid release', async () => {
         objects.clear();
         beforePut = (target, ifNoneMatch) => {
@@ -176,11 +188,48 @@ test('merges release metadata against current S3 objects', async t => {
         assertManifests({ ...origin, [grid]: newerGrid, [dashboards]: release });
     });
 
-    await t.test('leaves a legacy-only bucket alone when the canonical JSON is missing', async () => {
+    await t.test('rejects a legacy-only bucket before any S3 write or CDN purge', async context => {
+        const purge = context.mock.method(Cloudflare.prototype, 'fetchWithTimeout', async () =>
+            Response.json({ success: true, result: { id: 'zone' } }));
+        await writeFile('git-ignore-me.properties', [
+            'amazon.s3.bucketname=release', 'cloudflare.zone=zone', 'cloudflare.token=test'
+        ].join('\n'));
+        argv.useGitIgnoreMe = true;
+        context.after(() => {
+            delete argv.useGitIgnoreMe;
+        });
         objects.delete(json);
         const previous = objects.get(js);
-        await assert.rejects(upload());
-        assert.deepEqual(writes, []);
+        const previousPuts = putObject.mock.callCount();
+        await assert.rejects(upload(), error => {
+            assert.match(error.message, /release/u);
+            assert.match(error.message, /products\.js\b/u);
+            assert.match(error.message, /products\.json/u);
+            assert.match(error.message, /restore|migrat/iu);
+            return true;
+        });
+        assert.equal(putObject.mock.callCount(), previousPuts);
+        assert.equal(purge.mock.callCount(), 0);
+        assert.equal(objects.get(js), previous);
+        assert.ok(!objects.has(json));
+    });
+
+    await t.test('allows a version-only upload to a legacy-only bucket without reading manifests', async context => {
+        objects.delete(json);
+        const previous = objects.get(js);
+        context.mock.method(S3.prototype, 'getObject', () => assert.fail('Unexpected S3 GET'));
+        context.mock.method(S3.prototype, 'headObject', () => assert.fail('Unexpected S3 HEAD'));
+        argv.skipRoot = true;
+        context.after(() => {
+            delete argv.skipRoot;
+        });
+        await upload();
+        const base = 'zips/Highcharts-Dashboards-';
+        assert.ok(objects.has(base + version + '.zip'));
+        assert.ok(objects.has(base + version + '.zip.sha512'));
+        assert.ok(!objects.has(base + 'latest.zip'));
+        assert.ok(!objects.has(base + 'latest.zip.sha512'));
+        assert.ok(!objects.has('dashboards/script.js'));
         assert.equal(objects.get(js), previous);
         assert.ok(!objects.has(json));
     });
