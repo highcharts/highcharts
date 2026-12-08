@@ -1,5 +1,20 @@
 /* eslint no-console: 0 */
 const gulp = require('gulp');
+
+// [npm package, file in that package, filename in vendor/]
+const vendorFiles = [
+    ['jspdf', 'dist/jspdf.umd.js', 'jspdf.src.js'],
+    ['jspdf', 'dist/jspdf.umd.min.js', 'jspdf.js'],
+    ['svg2pdf.js', 'dist/svg2pdf.umd.js', 'svg2pdf.src.js'],
+    ['svg2pdf.js', 'dist/svg2pdf.umd.min.js', 'svg2pdf.js'],
+    ['moment', 'min/moment.min.js', 'moment.js'],
+    ['moment-timezone', 'builds/moment-timezone-with-data-2012-2022.js', 'moment-timezone-with-data-2012-2022.js'],
+    ['requirejs', 'require.js', 'require.js'],
+    ['proj4', 'dist/proj4.js', 'proj4.js'],
+    ['jquery', 'dist/jquery.min.js', 'jquery.js'],
+    ['topojson-client', 'dist/topojson-client.min.js', 'topojson-client.min.js']
+];
+
 /**
  * Update the vendor files for distribution
  *
@@ -21,50 +36,11 @@ function updateVendor() {
         'To upgrade, run npm update'
     ).yellow);
 
-    const promises = [
-        [
-            './node_modules/jspdf/dist/jspdf.umd.js',
-            './vendor/jspdf.src.js'
-        ],
-        [
-            './node_modules/jspdf/dist/jspdf.umd.min.js',
-            './vendor/jspdf.js'
-        ],
-        [
-            './node_modules/svg2pdf.js/dist/svg2pdf.umd.js',
-            './vendor/svg2pdf.src.js'
-        ],
-        [
-            './node_modules/svg2pdf.js/dist/svg2pdf.umd.min.js',
-            './vendor/svg2pdf.js'
-        ],
-        [
-            './node_modules/moment/min/moment.min.js',
-            './vendor/moment.js'
-        ],
-        [
-            './node_modules/moment-timezone/builds/moment-timezone-with-data-2012-2022.js',
-            './vendor/moment-timezone-with-data-2012-2022.js'
-        ],
-        [
-            './node_modules/requirejs/require.js',
-            './vendor/require.js'
-        ],
-        [
-            './node_modules/proj4/dist/proj4.js',
-            './vendor/proj4.js'
-        ],
-        [
-            './node_modules/jquery/dist/jquery.min.js',
-            './vendor/jquery.js'
-        ],
-        [
-            './node_modules/topojson-client/dist/topojson-client.min.js',
-            './vendor/topojson-client.min.js'
-        ]
-    ].map(([source, target]) => copyFile(source, target));
-
-    return Promise.all(promises);
+    return Promise.all(vendorFiles.map(
+        ([name, source, target]) => copyFile(`./node_modules/${name}/${source}`, `./vendor/${target}`)
+    ));
 
 }
 gulp.task('update-vendor', updateVendor);
+
+module.exports = { vendorFiles };

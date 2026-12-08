@@ -59,6 +59,30 @@ npm ci
 gulp
 ```
 
+### Generate a distribution SBOM
+
+After `npx gulp dist`, run `npx gulp dist-sbom` to write a CycloneDX 1.6
+report to `build/dist/highcharts.cdx.json`. To select another staged product,
+pass its directory name, for example `npx gulp dist-sbom --product highstock`.
+
+The report lists distribution files with their SHA-256 hashes. It identifies
+audited jsPDF and svg2pdf.js bundles from their shipped bytes, including when
+the local npm installation has changed. For other vendor files it checks the
+installed npm package. The report records embedded packages, copied code and
+data, and the files containing each component. When the distribution includes
+a compatible jsPDF, the dependency graph links svg2pdf.js to that copy.
+Composition is marked incomplete because unaudited bundle contents and
+dependencies supplied by the application are outside its coverage.
+
+When upgrading either PDF library, check the source maps for both distributed
+variants and verify embedded package versions against the supplier's release
+lockfile. Update the component records and SHA-256 hashes together in the
+[PDF bundle inventory](tools/gulptasks/lib/pdf-bundle-components.json).
+The [source audit for jsPDF 4.2.1 and svg2pdf.js 2.7.0](https://github.com/highcharts/highcharts/blob/34010aef4f2e266eb555f01afb553781ef633311/tools/sbom/core-zip-source-audit.md)
+documents the source maps, copied code and generated helpers for these versions.
+The task warns when a shipped PDF bundle matches the installed package but its
+contents have yet to be audited.
+
 ### Node setup for Apple Mx CPU
 
 When running Node natively on ARM64 MacOS, some Node packages like [node-canvas](https://github.com/Automattic/node-canvas#compiling) with integrated compiling might fail. Install additional tools to resolve the problem:
