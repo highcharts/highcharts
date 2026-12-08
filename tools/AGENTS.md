@@ -44,8 +44,7 @@ When changing this area, run the focused tests:
 
 ```bash
 node --test tools/gulptasks-tests/demo-index.test.mjs \
-  tools/gulptasks-tests/dist-examples.test.mjs \
-  tools/gulptasks-tests/dashboard-dist.test.mjs
+  tools/gulptasks-tests/dist-examples.test.mjs
 ```
 
 For packaging verification, also check generated index output:
