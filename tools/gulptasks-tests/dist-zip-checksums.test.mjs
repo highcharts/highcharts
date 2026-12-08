@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
+import { unzipSync } from 'fflate';
 
 const require = createRequire(import.meta.url);
 const { version } = require('../gulptasks/dashboards/build-properties.json');
@@ -184,6 +185,7 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
         'Highcharts Gantt': 'gantt'
     };
     const release = '13.1.1-rc.2';
+    const icon = await readFile(new URL('../../samples/graphics/search.png', import.meta.url));
     const propertiesPath = require.resolve('../../build-properties.json');
     await mockProducts(root, {});
     await writeFile(
@@ -195,6 +197,9 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
         const code = join(dist, directory, 'code');
         await mkdir(code, { recursive: true });
         await writeFile(join(code, 'index.js'), `console.log("${directory}");\n`);
+        const graphics = join(dist, directory, 'graphics');
+        await mkdir(graphics, { recursive: true });
+        await writeFile(join(graphics, 'search.png'), icon);
     }
     await runHighchartsTask('dist-compress');
     await runHighchartsTask('dist-productsjs');
@@ -206,6 +211,7 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
         const prefix = product.replaceAll(' ', '-');
         const name = `${prefix}-${release}.zip`;
         const zip = await readFile(join(dist, name));
+        assert.deepEqual(Buffer.from(unzipSync(zip)['graphics/search.png']), icon);
         const digest = createHash('sha512').update(zip).digest('hex');
         assert.equal(manifest[product].nr, '13.1.1');
         assert.equal(manifest[product].zipURL, `https://code.highcharts.com/zips/${name}`);

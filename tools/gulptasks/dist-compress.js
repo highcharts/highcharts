@@ -57,7 +57,7 @@ function distZip() {
         log.message(`Zipping file: ${DIST_DIR}/${zipFileName}, excluding sub-directory ${excludedDir}`);
 
         return pipeline(
-            gulp.src([dirToZip + '/**', excludedDir]),
+            gulp.src([dirToZip + '/**', excludedDir], { encoding: false }),
             zip(zipFileName),
             gulp.dest(DIST_DIR),
             async files => {
