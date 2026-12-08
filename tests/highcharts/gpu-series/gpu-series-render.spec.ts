@@ -174,6 +174,50 @@ test.describe('GPU series rendering', () => {
         });
     }
 
+    test('breaks a dashed stroke as much as the SVG one does', async ({
+        page
+    }) => {
+        // Pixel counts are not comparable between the renderers, but the
+        // share of a stroke that a dash pattern removes is.
+        const withDash = (type: 'gpuline'|'line', dashStyle?: string) => {
+            const opts = options(type);
+
+            (opts.series as Array<Record<string, unknown>>)[0].dashStyle =
+                dashStyle;
+
+            return opts;
+        };
+
+        const measure = async (): Promise<number> => {
+            await captureChart(page);
+            return (await inkBounds(page, 128)).count;
+        };
+
+        const gpuDashed = await createGPUChart(
+                page, withDash('gpuline', 'Dash'), { css: CSS }
+            ).then(measure),
+            gpuSolid = await createGPUChart(
+                page, withDash('gpuline'), { css: CSS }
+            ).then(measure),
+            svgDashed = await createChart(
+                page, withDash('line', 'Dash'), { css: CSS }
+            ).then(measure),
+            svgSolid = await createChart(
+                page, withDash('line'), { css: CSS }
+            ).then(measure);
+
+        const gpuRatio = gpuDashed / gpuSolid,
+            svgRatio = svgDashed / svgSolid;
+
+        expect(gpuRatio, 'a dash removes part of the stroke')
+            .toBeLessThan(0.9);
+        expect(
+            Math.abs(gpuRatio - svgRatio),
+            `dashed share: GPU ${gpuRatio.toFixed(2)}, SVG ` +
+            `${svgRatio.toFixed(2)}`
+        ).toBeLessThan(0.12);
+    });
+
     test('finds the point under the pointer without a k-d tree', async ({
         page
     }) => {

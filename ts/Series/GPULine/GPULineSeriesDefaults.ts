@@ -25,24 +25,23 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  * */
 
 /**
- * A line series drawn entirely on the GPU. It keeps no graph path, no
- * marker elements and no point objects, so the cost of a redraw stops
- * following the number of points.
+ * A line series rendered on the GPU through WebGPU, for datasets large
+ * enough that the cost of drawing them matters. The time a redraw takes
+ * does not grow with the number of points.
  *
- * The series has no SVG renderer behind it. Where WebGPU is unavailable
- * it draws nothing and says so in the console.
+ * The series renders on the GPU or not at all: where WebGPU is
+ * unavailable it draws nothing and reports why in the console.
  *
- * It reads the raw data columns, which asks three things of the chart
- * around it: linear axes, an ordinal axis it does not share with another
- * series, and no data grouping. Styled mode is not supported, since the
- * series resolves its colors rather than naming a class.
+ * The series requires linear axes and no data grouping, and where the x
+ * axis is ordinal, it has to be the only series on that axis. Styled
+ * mode is not supported.
  *
  * @sample highcharts/gpu-series/line/
  *         A million points, with the options the series supports
  * @sample highcharts/gpu-series/line-shared-tooltip/
  *         A shared tooltip over three GPU series
  *
- * @extends      plotOptions.line
+ * @extends      plotOptions.series
  * @since        next
  * @product      highcharts
  * @requires     modules/gpu-series
@@ -52,16 +51,21 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  */
 const GPULineSeriesDefaults: GPULineSeriesOptions = {
 
-    // Nothing differs from the line series defaults. The doclet above is
-    // what this file exists for.
+    /**
+     * What type of legend symbol to render for this series.
+     *
+     * @since   next
+     * @product highcharts
+     */
+    legendSymbol: 'lineMarker'
 
 };
 
 /**
- * The dash style of the graph. The series draws every pattern the core
- * names. A hand-written one is drawn only when it has an even number of
- * runs, at most eight, since the pattern travels to the shader in a
- * fixed-size uniform; anything else is drawn solid.
+ * The dash style of the graph. Every named style applies. A custom
+ * pattern is given as comma-separated lengths, and is drawn when it has
+ * an even number of them, at most eight; any other pattern is drawn as
+ * a solid line.
  *
  * @type      {Highcharts.DashStyleValue}
  * @since     next
@@ -83,9 +87,8 @@ const GPULineSeriesDefaults: GPULineSeriesOptions = {
  */
 
 /**
- * An array of data points for the series. Typed arrays passed through
- * `dataTable` are copied straight into GPU memory, so they are the
- * cheapest form to supply.
+ * An array of data points for the series. Supplying the columns as typed
+ * arrays through `dataTable` is the fastest form.
  *
  * @basic
  * @type      {Array<number|Array<(number|string),(number|null)>|null|*>}

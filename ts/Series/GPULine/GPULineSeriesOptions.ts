@@ -14,7 +14,7 @@
  *
  * */
 
-import type LineSeriesOptions from '../Line/LineSeriesOptions';
+import type { SeriesOptions } from '../../Core/Series/SeriesOptions';
 import type { PointMarkerOptions } from '../../Core/Series/PointOptions';
 import type { SeriesZonesOptions } from '../../Core/Series/SeriesOptions';
 
@@ -32,8 +32,8 @@ import type { SeriesZonesOptions } from '../../Core/Series/SeriesOptions';
 export interface GPULineSeriesMarkerOptions extends PointMarkerOptions {
 
     /**
-     * A predefined shape for the marker. The series draws these from a
-     * distance field, which is why the choice is narrower than elsewhere.
+     * A predefined shape for the marker. One of `circle`, `diamond`,
+     * `square`, `triangle` or `triangle-down`.
      *
      * @since   next
      * @product highcharts
@@ -67,11 +67,11 @@ export interface GPULineSeriesZonesOptions extends SeriesZonesOptions {
  *
  * @internal
  */
-export interface GPULineSeriesOptions extends LineSeriesOptions {
+export interface GPULineSeriesOptions extends SeriesOptions {
 
     /**
      * Draw the graph one device pixel wide, ignoring `lineWidth` and
-     * joins, from a quarter of the vertices.
+     * the joins between segments.
      *
      * @internal
      */

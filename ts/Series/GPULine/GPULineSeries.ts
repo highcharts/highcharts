@@ -19,7 +19,6 @@
 
 import type DataExtremesObject from '../../Core/Series/DataExtremesObject';
 import type GPULineSeriesOptions from './GPULineSeriesOptions';
-import type LineSeriesOptions from '../Line/LineSeriesOptions';
 import type Point from '../../Core/Series/Point';
 import type PointerEvent from '../../Core/PointerEvent';
 import type { StatesOptionsKey } from '../../Core/Series/StatesOptions';
@@ -31,7 +30,7 @@ import GPULinePoint from './GPULinePoint.js';
 import GPULineSeriesDefaults from './GPULineSeriesDefaults.js';
 import GPULineRenderer from
     '../../Extensions/GPUSeries/GPULineRenderer.js';
-import LineSeries from '../Line/LineSeries.js';
+import Series from '../../Core/Series/Series.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import { fireEvent, isNumber, merge } from '../../Shared/Utilities.js';
 
@@ -47,7 +46,7 @@ import { fireEvent, isNumber, merge } from '../../Shared/Utilities.js';
  *
  * @internal
  */
-class GPULineSeries extends LineSeries {
+class GPULineSeries extends Series {
 
     /* *
      *
@@ -55,10 +54,11 @@ class GPULineSeries extends LineSeries {
      *
      * */
 
-    // Merged into a copy, so that `plotOptions.gpuline` is not the object
-    // the line series defaults are read from.
-    public static override defaultOptions: LineSeriesOptions =
-        merge(LineSeries.defaultOptions, GPULineSeriesDefaults);
+    // The line series is not in this chain: it contributes `legendSymbol`
+    // and two graph-path methods this type never calls, so the defaults
+    // are merged from `Series` and the one option carried over.
+    public static override defaultOptions: GPULineSeriesOptions =
+        merge(Series.defaultOptions, GPULineSeriesDefaults);
 
     /* *
      *
@@ -216,10 +216,6 @@ class GPULineSeries extends LineSeries {
                 this.chart.redraw(false);
             }
         });
-    }
-
-    /** The graph is a canvas draw, so there is no `d` attribute to build. */
-    public override drawGraph(): void {
     }
 
     /** Markers are drawn from the same buffer as the graph. */

@@ -43,6 +43,33 @@ test.describe('GPU series module', () => {
         ).toBe(false);
     });
 
+    test('draws the same legend symbol as a line series', async ({ page }) => {
+        // `legendSymbol` was the only thing this type inherited from
+        // LineSeries, so nothing else covers it.
+        const read = async (type: string): Promise<unknown> => {
+            await createGPUChart(page, {
+                legend: { enabled: true },
+                series: [{ type, data: data.slice(0, 50) }]
+            });
+
+            return page.evaluate(() => {
+                const chart = Highcharts.charts.filter(Boolean)[0];
+
+                return [...chart.container.querySelectorAll(
+                    '.highcharts-legend-item > *'
+                )].map((el): string => el.tagName.toLowerCase()).join(',');
+            });
+        };
+
+        const gpu = await read('gpuline');
+
+        // Asserted outright, so that an empty reading cannot pass by
+        // matching an equally empty one.
+        expect(gpu, 'a line marker is two paths and a label')
+            .toBe('path,path,text');
+        expect(gpu).toBe(await read('line'));
+    });
+
     test('draws without point objects or an SVG graph', async ({ page }) => {
         const chart = await createGPUChart(page, {
             series: [{ type: 'gpuline', data } as any]
