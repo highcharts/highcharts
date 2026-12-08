@@ -2,6 +2,7 @@ import { Chart, Title, YAxis } from '@highcharts/react';
 import { GaugeSeries } from '@highcharts/react/series/Gauge';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+
 import 'highcharts/es-modules/masters/themes/adaptive.src.js';
 
 export default function GaugeChart() {

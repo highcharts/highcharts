@@ -16,7 +16,7 @@ export default function VariableRadiusPieChart() {
             <Tooltip
                 headerFormat=""
                 pointFormat={
-                    '<span style="color:{point.color}">●</span> <b> ' +
+                    '<span style="color:{point.color}">\u25CF</span> <b> ' +
                     '{point.name}</b><br/>' +
                     'Area (square km): <b>{point.y}</b><br/>' +
                     'Population density (people per square km): <b>{point.z}</b><br/>'
