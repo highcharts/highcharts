@@ -71,7 +71,7 @@ body {
 /* The container doesn't collapse margins, so the 8px body margin adds to
    these */
 #demo-wrapper {
-    max-width: 890px;
+    max-width: 1400px;
     margin: 28px auto;
     display: flex;
     gap: 30px;
@@ -85,8 +85,14 @@ body {
     border-radius: 3px;
 }
 
+/* 312px is the side box, the gap and the border, 0.625 is 16:10 */
 #container {
-    height: 408px;
+    height:
+        clamp(
+            408px,
+            (min(100cqw, 1400px) - 312px) * 0.625,
+            100vh - 64px
+        );
 }
 
 /* The default width of the search input would widen the column */
