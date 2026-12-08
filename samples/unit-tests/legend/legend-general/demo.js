@@ -205,6 +205,13 @@ QUnit.test(
                 {
                     data: [[0, 1], [50, 2], [100, 3], [150, 4], [199, 5]],
                     visible: false
+                },
+                {
+                    type: 'scatter',
+                    data: []
+                },
+                {
+                    data: []
                 }
             ]
         });
@@ -227,6 +234,26 @@ QUnit.test(
             '1',
             'A hidden series should keep the marker it would show once ' +
                 'visible'
+        );
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[3]),
+            '0',
+            'A series without points should keep its legend marker'
+        );
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[4]),
+            '0',
+            'An empty line series should keep its legend marker too'
+        );
+
+        chart.series[3].setData([[0, 1], [1, 2]]);
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[3]),
+            '0',
+            'Adding points should not take the legend marker away'
         );
 
         chart.xAxis[0].setExtremes(0, 10);

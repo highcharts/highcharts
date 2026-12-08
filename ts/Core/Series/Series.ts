@@ -3321,7 +3321,7 @@ class Series {
             }
         }
 
-        series.hasMarkers = hasMarkers;
+        series.hasMarkers = points.length ? hasMarkers : globallyEnabled;
     }
 
     /**
