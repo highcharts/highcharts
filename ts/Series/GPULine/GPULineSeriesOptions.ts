@@ -69,12 +69,6 @@ export interface GPULineSeriesZonesOptions extends SeriesZonesOptions {
  */
 export interface GPULineSeriesOptions extends SeriesOptions {
 
-    /**
-     * Draw the graph one device pixel wide, ignoring `lineWidth` and
-     * the joins between segments.
-     *
-     * @internal
-     */
     hairline?: boolean;
 
     marker?: GPULineSeriesMarkerOptions;

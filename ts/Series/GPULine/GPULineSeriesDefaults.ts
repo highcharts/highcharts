@@ -25,16 +25,15 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  * */
 
 /**
- * A line series rendered on the GPU through WebGPU, for datasets large
- * enough that the cost of drawing them matters. The time a redraw takes
- * does not grow with the number of points.
+ * A line series rendered on the GPU through WebGPU. The time a redraw
+ * takes does not grow with the number of points.
  *
- * The series renders on the GPU or not at all: where WebGPU is
- * unavailable it draws nothing and reports why in the console.
+ * There is no SVG fallback: where WebGPU is unavailable the series
+ * draws nothing and reports why in the console.
  *
- * The series requires linear axes and no data grouping, and where the x
- * axis is ordinal, it has to be the only series on that axis. Styled
- * mode is not supported.
+ * It requires linear axes and no data grouping, and where the x axis is
+ * ordinal, it has to be the only series on that axis. Styled mode is
+ * not supported.
  *
  * @sample highcharts/gpu-series/line/
  *         A million points, with the options the series supports
@@ -52,6 +51,19 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
 const GPULineSeriesDefaults: GPULineSeriesOptions = {
 
     /**
+     * Draw the graph one device pixel wide, which renders faster on a
+     * very dense series.
+     *
+     * `lineWidth` then has no effect, the line appears thinner on a
+     * high-density display, and segments meet without a join, which
+     * shows as a notch at a sharp turn.
+     *
+     * @since   next
+     * @product highcharts
+     */
+    hairline: false,
+
+    /**
      * What type of legend symbol to render for this series.
      *
      * @since   next
@@ -63,9 +75,8 @@ const GPULineSeriesDefaults: GPULineSeriesOptions = {
 
 /**
  * The dash style of the graph. Every named style applies. A custom
- * pattern is given as comma-separated lengths, and is drawn when it has
- * an even number of them, at most eight; any other pattern is drawn as
- * a solid line.
+ * pattern is given as comma-separated lengths, and needs an even number
+ * of them, at most eight; anything else is drawn solid.
  *
  * @type      {Highcharts.DashStyleValue}
  * @since     next

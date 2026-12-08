@@ -12,9 +12,6 @@ data labels. Axes may be reversed and the chart inverted. `gpuarea` and
 These are drawn without the option rather than reported. Each needs
 either support or a place on one of the two lists below.
 
-- `hairline` draws one device pixel, so it thins as the pixel ratio
-  rises: measured 0.8 CSS px at 1.25 and 0.33 at 3, where SVG holds one
-  CSS pixel throughout.
 - `Series.markerAttribs` snaps a marker's x through `crisp`, which this
   path does not, so a marker can sit half a pixel from the SVG one. The
   width of its outline matches: measured 4.00, 8.01 and 16.01 against
@@ -48,8 +45,7 @@ empty.
 - Zones carrying more than a color: a `fillColor` or a `dashStyle` of
   their own, and styled mode, where the color lives in a class. Any
   number of y zones is drawn.
-- Markers drawn from an image, which `symbol: 'url(...)'` asks for and
-  no distance field can express.
+- Markers drawn from an image, which `symbol: 'url(...)'` asks for.
 - A `dashStyle` of more than eight runs, or of an odd number of them,
   which repeats with on and off swapped. Every style the core names is
   six or fewer and even, so this guards hand-written patterns.
@@ -100,17 +96,16 @@ empty.
   carries the overlap of its own antialiased edges, measured at 8% above
   SVG on an unzoned series before the switch.
 
-## Unmeasured
+## Measured
 
-- `hairline` cuts the vertex count to a quarter, but the GPU draw
-  measured 0.2 ms of a 159 ms frame, so the saving has no established
-  effect on frame time. It needs a measurement across many charts before
-  being presented as a performance option rather than a visual one.
+- `hairline` cuts the vertex count to a quarter and the redraw by about
+  an eighth: 19.3 ms against 16.7 ms over twenty zooms of a million
+  points, matching on a software renderer and on a GPU. Its cost is in
+  the doclet: one device pixel means 0.8 CSS px at a pixel ratio of 1.25
+  and 0.33 at 3, where SVG holds one CSS pixel throughout.
 
 ## Cleanup
 
-- `GPULineRenderer.stats` is debug instrumentation that nothing in the
-  module reads.
 - `GPUSeries.compose` still wraps `Pointer.getHoverData`, which gathers a
   shared tooltip across series and so belongs to no single one. Every
   other branch is now a method on `GPULineSeries` or `GPULinePoint`.
