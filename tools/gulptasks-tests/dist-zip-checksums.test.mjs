@@ -263,16 +263,18 @@ test('validates all product ZIPs before publishing any objects', async t => {
     await assert.rejects(access(bucket), { code: 'ENOENT' });
 });
 
-test('publishes suffixed Highcharts family ZIPs with their own checksums', async t => {
+test('publishes suffixed ZIPs and checksums for every configured Highcharts product', async t => {
     const root = await mkdtemp(join(tmpdir(), 'highcharts-family-zip-checksums-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const runHighchartsTask = runTask.bind(null, root, 'Highcharts');
     const dist = join(root, 'build', 'dist');
+    const additionalProduct = 'Highcharts Test Product';
     const products = {
         Highcharts: 'highcharts',
         'Highcharts Stock': 'highstock',
         'Highcharts Maps': 'highmaps',
-        'Highcharts Gantt': 'gantt'
+        'Highcharts Gantt': 'gantt',
+        [additionalProduct]: 'test-product'
     };
     const release = '13.1.1-rc.2';
     const icon = await readFile(new URL('../../samples/graphics/search.png', import.meta.url));
@@ -280,7 +282,12 @@ test('publishes suffixed Highcharts family ZIPs with their own checksums', async
     await disableFetch(root);
     await writeFile(
         join(root, 'offline.cjs'),
-        `require(${JSON.stringify(propertiesPath)}).version = ${JSON.stringify(release)};\n`,
+        `const properties = require(${JSON.stringify(propertiesPath)});
+        properties.version = ${JSON.stringify(release)};
+        properties.products[${JSON.stringify(additionalProduct)}] = {
+            cdnpath: '/test-product',
+            distpath: '/test-product'
+        };\n`,
         { flag: 'a' }
     );
     for (const directory of Object.values(products)) {

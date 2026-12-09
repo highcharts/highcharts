@@ -11,6 +11,17 @@ const processLib = require('../libs/process');
  * */
 const PRODUCTS = ['Highcharts', 'Grid', 'Dashboards'];
 
+function getBuildProperties(product) {
+    switch (product) {
+        case 'Grid':
+            return { family: 'Grid', properties: require('./grid/build-properties.json') };
+        case 'Dashboards':
+            return { family: 'Dashboards', properties: require('./dashboards/build-properties.json') };
+        default:
+            return { family: 'Highcharts', properties: require('../../build-properties.json') };
+    }
+}
+
 function getZipFileName(productName, version) {
     return `${productName.replace(/ /gu, '-')}-${version}.zip`;
 }
@@ -62,6 +73,7 @@ async function buildCode(products) {
 
 
 module.exports = {
+    getBuildProperties,
     getZipFileName,
     validateProduct,
     buildCode

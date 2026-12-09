@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { mockS3, s3Error } from './fixtures/s3.mjs';
 
 const require = createRequire(import.meta.url);
 const { S3 } = require('@aws-sdk/client-s3');
@@ -52,49 +53,15 @@ test('versioned ZIPs are immutable across uploads', async t => {
     await preparePackage('dashboards', name);
     await writeFile(dist + '/products.json', manifest(local));
 
-    const objects = new Map();
     let beforePut;
-    const committed = [];
-    function save(target, body, metadata) {
-        const bytes = Buffer.from(body);
-        const ETag = '"' + createHash('md5').update(bytes).digest('hex') + '"';
-        objects.set(target, { bytes, ETag, Metadata: metadata });
-    }
-    function error(code, status) {
-        return Object.assign(new Error(code), { name: code, $metadata: { httpStatusCode: status } });
-    }
+    const { objects, save, committed } = mockS3(t, {
+        beforePut: ({ Key }) => beforePut?.(Key)
+    });
     t.beforeEach(() => {
         argv.skipRoot = true;
         objects.clear();
         beforePut = void 0;
         committed.length = 0;
-    });
-    t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
-        if (!objects.has(Key)) {
-            throw error('NotFound', 404);
-        }
-        return objects.get(Key);
-    });
-    t.mock.method(S3.prototype, 'getObject', async ({ Key }) => {
-        if (!objects.has(Key)) {
-            throw error('NoSuchKey', 404);
-        }
-        const stored = objects.get(Key);
-        const Body = Object.assign(Readable.from([stored.bytes]), {
-            transformToByteArray: async () => stored.bytes,
-            transformToString: async () => stored.bytes.toString()
-        });
-        return { ...stored, Body };
-    });
-    t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, Metadata, IfNoneMatch, IfMatch }) => {
-        beforePut?.(Key);
-        const stored = objects.get(Key);
-        if ((IfNoneMatch === '*' && stored) || (IfMatch && IfMatch !== stored?.ETag)) {
-            throw error('PreconditionFailed', 412);
-        }
-        committed.push(Key);
-        save(Key, Body, Metadata);
-        return { ETag: objects.get(Key).ETag };
     });
 
     for (const skipRoot of [true, false]) {
@@ -135,7 +102,7 @@ test('versioned ZIPs are immutable across uploads', async t => {
     await t.test('finishes an interrupted first publication without rewriting the ZIP', async () => {
         beforePut = target => {
             if (target === sidecar) {
-                throw error('AccessDenied', 403);
+                throw s3Error('AccessDenied', 403);
             }
         };
         await assert.rejects(upload(), { name: 'AccessDenied' });
@@ -152,7 +119,7 @@ test('versioned ZIPs are immutable across uploads', async t => {
         beforePut = target => {
             if (target === key && ++attempts === 1) {
                 save(key, local);
-                throw error('ConditionalRequestConflict', 409);
+                throw s3Error('ConditionalRequestConflict', 409);
             }
         };
         await upload();

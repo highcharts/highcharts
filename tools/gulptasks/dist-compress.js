@@ -13,25 +13,10 @@ const log = require('../libs/log');
 const yargs = require('yargs');
 const zip = require('gulp-zip');
 const { pipeline } = require('node:stream/promises');
-const { getZipFileName } = require('./utils');
+const { getBuildProperties, getZipFileName } = require('./utils');
 
 
 const DIST_DIR = 'build/dist';
-
-function getProperties() {
-    const argv = require('yargs').argv;
-    const distProduct = argv.product || 'Highcharts';
-
-    switch (distProduct) {
-        case 'Grid':
-            return require('./grid/build-properties.json');
-        case 'Dashboards':
-            return require('./dashboards/build-properties.json');
-        default:
-            return require('../../build-properties.json');
-    }
-}
-
 
 /**
  * Creates release ZIPs and their SHA-512 checksum files.
@@ -39,7 +24,7 @@ function getProperties() {
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
 function distZip() {
-    const { products, version } = getProperties();
+    const { properties: { products, version } } = getBuildProperties(yargs.argv.product);
     // ZIP DOS timestamps store local calendar fields.
     const modifiedTime = new Date(1980, 0, 1);
 
@@ -84,7 +69,7 @@ function distZip() {
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
 function distGZip() {
-    const { products } = getProperties();
+    const { properties: { products } } = getBuildProperties(yargs.argv.product);
 
     Object
         .keys(products)

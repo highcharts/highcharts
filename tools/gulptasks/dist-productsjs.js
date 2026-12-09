@@ -5,7 +5,7 @@
 const gulp = require('gulp');
 const fs = require('node:fs');
 const Path = require('path');
-const { getZipFileName } = require('./utils');
+const { getBuildProperties, getZipFileName } = require('./utils');
 
 /* *
  *
@@ -15,20 +15,6 @@ const { getZipFileName } = require('./utils');
 
 const TARGET_FILE = Path.join('build', 'dist', 'products.js');
 const JS_PREFIX = 'var products = ';
-
-const PRODUCT_NAMES = {
-    Highcharts: [
-        'Highcharts',
-        'Highcharts Stock',
-        'Highcharts Maps',
-        'Highcharts Gantt'
-    ],
-    Dashboards: ['Highcharts Dashboards'],
-    Grid: [
-        'Highcharts Grid Lite',
-        'Highcharts Grid Pro'
-    ]
-};
 
 /* *
  *
@@ -78,39 +64,23 @@ async function distProductsJS(options) {
     const distProduct = argv.product || (
         options.dashboards ? 'Dashboards' : 'Highcharts'
     );
-    const release = options.release || argv.release;
+    const { family, properties } = getBuildProperties(distProduct);
+    if (family !== distProduct) {
+        throw new Error(`The specified product '${distProduct}' is not valid.`);
+    }
 
     LogLib.message(`Creating ${TARGET_FILE} for ${distProduct} ...`);
     const products = {};
 
-    let date, version;
+    const date = family === 'Highcharts' ?
+        properties.date || '' :
+        new Date().toISOString().split('T')[0];
+    const version = family === 'Highcharts' ?
+        properties.version || require('../../package.json').version :
+        properties.version;
 
-    if (distProduct === 'Highcharts') {
-        const buildProperties = require('../../build-properties.json');
-        const packageJson = require('../../package.json');
-        date = buildProperties.date || '';
-        version = buildProperties.version || packageJson.version;
-    } else if (distProduct === 'Grid') {
-        const buildProperties = require('./grid/build-properties.json');
-
-        date = new Date().toISOString().split('T')[0];
-        version = buildProperties.version;
-    } else if (distProduct === 'Dashboards') {
-        const buildProperties = require('./dashboards/build-properties.json');
-
-        date = new Date().toISOString().split('T')[0];
-        version = buildProperties.version;
-    } else {
-        if (!release) {
-            throw new Error('No `--release x.x.x` provided.');
-        }
-
-        date = new Date().toISOString().split('T')[0];
-        version = release;
-    }
-
-    const nr = getManifestVersion(distProduct, version);
-    for (const name of PRODUCT_NAMES[distProduct]) {
+    const nr = getManifestVersion(family, version);
+    for (const name of Object.keys(properties.products)) {
         const zipName = getZipFileName(name, version);
         const zipURL = `https://code.highcharts.com/zips/${zipName}`;
         const product = { date, nr, zipURL };

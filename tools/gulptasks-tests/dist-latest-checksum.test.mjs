@@ -4,11 +4,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
 import test from 'node:test';
+import { mockS3, s3Error } from './fixtures/s3.mjs';
 
 const require = createRequire(import.meta.url);
-const { S3 } = require('@aws-sdk/client-s3');
 const properties = require('../gulptasks/dashboards/build-properties.json');
 require('../gulptasks/dist-upload-code');
 const upload = require('gulp').task('dist-upload-code').unwrap();
@@ -46,54 +45,22 @@ test('overlapping releases publish matching latest ZIPs, checksums and manifests
         await upload();
     }
 
-    const objects = new Map();
-    function s3Error(name, status) {
-        return Object.assign(new Error(name), { name, $metadata: { httpStatusCode: status } });
-    }
-    function save(Key, Body, Metadata) {
-        const ETag = '"' + createHash('sha256').update(Body).digest('hex') + '"';
-        objects.set(Key, { bytes: Buffer.from(Body), ETag, Metadata });
-        return { ETag };
-    }
-    let failAliasRead;
-    t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
-        if (Key === alias && failAliasRead) {
-            const error = failAliasRead;
-            failAliasRead = void 0;
-            throw error;
+    let failAliasRead, beforePut;
+    const { objects } = mockS3(t, {
+        beforeHead(key) {
+            if (key === alias && failAliasRead) {
+                const error = failAliasRead;
+                failAliasRead = void 0;
+                throw error;
+            }
+        },
+        beforePut({ Key }) {
+            if (beforePut?.key === Key) {
+                const { publishWinner } = beforePut;
+                beforePut = void 0;
+                return publishWinner();
+            }
         }
-        const object = objects.get(Key);
-        if (!object) {
-            throw s3Error('NotFound', 404);
-        }
-        return { ETag: object.ETag, Metadata: object.Metadata };
-    });
-    t.mock.method(S3.prototype, 'getObject', async ({ Key }) => {
-        const object = objects.get(Key);
-        if (!object) {
-            throw s3Error('NoSuchKey', 404);
-        }
-        return {
-            ETag: object.ETag,
-            Metadata: object.Metadata,
-            Body: Object.assign(Readable.from([object.bytes]), {
-                transformToString: async () => object.bytes.toString()
-            })
-        };
-    });
-
-    let beforePut;
-    t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, Metadata, IfMatch, IfNoneMatch }) => {
-        if (beforePut?.key === Key) {
-            const { publishWinner } = beforePut;
-            beforePut = void 0;
-            await publishWinner();
-        }
-        const current = objects.get(Key);
-        if ((IfNoneMatch === '*' && current) || (IfMatch && current?.ETag !== IfMatch)) {
-            throw s3Error('PreconditionFailed', 412);
-        }
-        return save(Key, Body, Metadata);
     });
 
     const initial = ['4.0.0', 'original archive'];

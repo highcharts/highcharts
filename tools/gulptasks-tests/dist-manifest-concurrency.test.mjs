@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { mockS3, s3Error } from './fixtures/s3.mjs';
 
 const require = createRequire(import.meta.url);
 const { S3 } = require('@aws-sdk/client-s3');
@@ -21,10 +22,6 @@ const grid = 'Highcharts Grid Pro';
 function legacy(products) {
     return Object.fromEntries(Object.entries(products).map(([name, { date, nr }]) =>
         [name, { date, nr }]));
-}
-
-function s3Error(name, status) {
-    return Object.assign(new Error(name), { name, $metadata: { httpStatusCode: status } });
 }
 
 test('merges release metadata against current S3 objects', async t => {
@@ -57,35 +54,55 @@ test('merges release metadata against current S3 objects', async t => {
     const local = { [dashboards]: release, [grid]: olderGrid, 'Stale entry': olderGrid };
     await writeFile(`${directory}/${js}`, 'var products = ' + JSON.stringify(legacy(local)) + '\n');
 
-    const objects = new Map();
-    function save(key, body, metadata) {
-        const etag = '"' + createHash('sha256').update(body).digest('hex') + '"';
-        objects.set(key, { body, etag, metadata });
-    }
+    let beforeHead, beforePut, readError;
+    const writes = [];
+    const { objects, save, putObject } = mockS3(t, {
+        beforeGet() {
+            if (readError) {
+                throw readError;
+            }
+        },
+        beforeHead(key) {
+            if (key === js) {
+                beforeHead?.(key);
+            }
+        },
+        beforePut({ Key, IfMatch, IfNoneMatch }) {
+            if (Key !== js && Key !== json) {
+                return;
+            }
+            writes.push(Key);
+            beforePut?.(Key, IfNoneMatch);
+            if (objects.has(Key)) {
+                assert.ok(IfMatch || IfNoneMatch === '*', 'Existing manifests require a conditional write');
+            } else {
+                assert.equal(IfNoneMatch, '*');
+            }
+        }
+    });
+
     function saveManifests(products) {
         save(json, JSON.stringify(products));
         save(js, 'var products = ' + JSON.stringify(legacy(products)) + '\n');
     }
     function currentJson() {
-        return JSON.parse(objects.get(json).body);
+        return JSON.parse(objects.get(json).bytes);
     }
     function publishedEntry(name, entry) {
         const key = 'zips/' + name.replaceAll(' ', '-') + '-latest.zip';
-        const { releaseid, sha512 } = objects.get(key).metadata;
+        const { releaseid, sha512 } = objects.get(key).Metadata;
         assert.equal(sha512, entry.zipSha512);
         assert.ok(releaseid, 'Latest ZIP must identify its publishing release');
         return { ...entry, zipReleaseId: releaseid };
     }
     function assertManifests(expected) {
         assert.deepEqual(currentJson(), expected);
-        const script = objects.get(js).body;
+        const script = objects.get(js).bytes.toString();
         assert.ok(script.startsWith('var products = '));
         assert.deepEqual(JSON.parse(script.slice('var products = '.length)), legacy(expected));
     }
 
     const origin = { [grid]: olderGrid, 'Existing product': originOnly };
-    let beforeHead, beforePut, readError;
-    const writes = [];
     t.beforeEach(async () => {
         await writeFile(`${directory}/${json}`, JSON.stringify(local));
         argv.product = 'Dashboards';
@@ -96,46 +113,6 @@ test('merges release metadata against current S3 objects', async t => {
         writes.length = 0;
         objects.clear();
         saveManifests(origin);
-    });
-
-    t.mock.method(S3.prototype, 'getObject', async ({ Key }) => {
-        if (readError) {
-            throw readError;
-        }
-        if (!objects.has(Key)) {
-            throw s3Error('NoSuchKey', 404);
-        }
-        const { body, etag } = objects.get(Key);
-        return { Body: { transformToString: async () => body }, ETag: etag };
-    });
-    t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
-        if (Key === js) {
-            beforeHead?.(Key);
-        }
-        if (!objects.has(Key)) {
-            throw s3Error('NotFound', 404);
-        }
-        const { etag, metadata } = objects.get(Key);
-        return { ETag: etag, Metadata: metadata };
-    });
-    const putObject = t.mock.method(S3.prototype, 'putObject', async ({ Key, Body, Metadata, IfMatch, IfNoneMatch }) => {
-        if (Key !== js && Key !== json) {
-            save(Key, Body, Metadata);
-            return { ETag: objects.get(Key).etag };
-        }
-        writes.push(Key);
-        beforePut?.(Key, IfNoneMatch);
-        const current = objects.get(Key);
-        if (current) {
-            assert.ok(IfMatch || IfNoneMatch === '*', 'Existing manifests require a conditional write');
-            if (IfMatch !== current.etag) {
-                throw s3Error('PreconditionFailed', 412);
-            }
-        } else {
-            assert.equal(IfNoneMatch, '*');
-        }
-        save(Key, Body.toString());
-        return { ETag: objects.get(Key).etag };
     });
 
     async function verifyConflictingRelease(key) {
@@ -246,7 +223,7 @@ test('merges release metadata against current S3 objects', async t => {
         const previous = objects.get(js);
         await assert.rejects(upload());
         assert.deepEqual(writes, []);
-        assert.equal(objects.get(json).body, '{broken');
+        assert.equal(objects.get(json).bytes.toString(), '{broken');
         assert.equal(objects.get(js), previous);
     });
 

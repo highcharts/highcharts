@@ -14,7 +14,7 @@ const {
     readObjectWriteCondition,
     updateCurrentObject
 } = require('./lib/publish-product-manifests');
-const { getZipFileName } = require('./utils');
+const { getBuildProperties, getZipFileName } = require('./utils');
 const log = require('../libs/log');
 const { isDirectory, isDotEntry } = require('../libs/fs');
 const {
@@ -322,16 +322,7 @@ async function publishRelease(packages, options, session, manifest, recordWrite)
  */
 async function distUploadCode() {
     const argv = require('yargs').argv;
-    const [family, properties] = (() => {
-        switch (argv.product) {
-            case 'Grid':
-                return ['Grid', require('./grid/build-properties.json')];
-            case 'Dashboards':
-                return ['Dashboards', require('./dashboards/build-properties.json')];
-            default:
-                return ['Highcharts', require('../../build-properties.json')];
-        }
-    })();
+    const { family, properties } = getBuildProperties(argv.product);
     const names = Object.keys(properties.products);
     const productNames = argv.products ? argv.products.split(',').map(value => {
         const selection = value.trim();
