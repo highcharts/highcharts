@@ -1,8 +1,8 @@
 ---
 description: >-
   Use React components or JSX as option children, bind nested content to
-  specific Highcharts options with data-hc-option, customize HTML rendering,
-  and account for static parsing and unsupported state updates.
+  specific Highcharts options with data-hc-option, and customize HTML
+  rendering.
 ---
 
 # Format options with components
@@ -107,7 +107,7 @@ import { renderToStaticMarkup } from "react-dom/server";
   <Series type="column" data={[1, 2, 3]} />
 
   <Tooltip>
-    // Custom HTML Rendering
+    {/* Custom HTML Rendering */}
     <TooltipFormat />
   </Tooltip>
 </Chart>;
@@ -115,9 +115,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 ## Caveats
 
-As the components within the chart are parsed statically into Highcharts options, state changes within custom components will not be reflected.
+The content of option components is rendered in a hidden element before the chart, so it is also present in the page's DOM.
 
-Not all option components supports child components. See [Appendix A](https://www.highcharts.com/docs/react/component-children) for an overview.
+Not all option components support child components. See [Appendix A](https://www.highcharts.com/docs/react/component-children) for an overview.
 
 ## See also
 
