@@ -1,4 +1,4 @@
-Grid.grid('container', {
+const grid = Grid.grid('container', {
     data: {
         columns: {
             country: [
@@ -39,5 +39,32 @@ Grid.grid('container', {
             operators: ['oneOf'],
             values: ['Delivered', 'Pending', 'Cancelled', 'Returned']
         }
+    }, {
+        id: 'orders',
+        filtering: {
+            // The value list next to the regular operators, switched with
+            // the By value and By condition buttons.
+            operators: [
+                'equals', 'doesNotEqual', 'greaterThan',
+                'greaterThanOrEqualTo', 'lessThan', 'lessThanOrEqualTo',
+                'empty', 'notEmpty', 'oneOf'
+            ]
+        }
     }]
 });
+
+// Prints the stored value list rules.
+function showRules() {
+    const rules = grid.viewport.columns
+        .filter(column => Array.isArray(column.options.filtering?.rule?.value))
+        .map(column => (
+            column.id + ': ' + JSON.stringify(column.options.filtering.rule)
+        ));
+
+    document.getElementById('rules').textContent =
+        rules.join('\n') || 'No value list filter applied.';
+}
+
+for (const type of ['change', 'click']) {
+    document.addEventListener(type, () => setTimeout(showRules));
+}

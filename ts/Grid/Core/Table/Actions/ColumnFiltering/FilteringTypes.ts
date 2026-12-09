@@ -113,11 +113,11 @@ export const booleanConditions = [
 ] as const;
 
 /**
- * Value list filtering condition. It matches the cells equal to one of the
- * selected values, and is only offered when listed in the
- * `filtering.operators` option, where it replaces the other operators.
+ * Value list filtering conditions. `oneOf` matches the cells equal to one of
+ * the selected values, `noneOf` the others. Listing `oneOf` in the
+ * `filtering.operators` option offers both.
  */
-export type ValueListCondition = 'oneOf';
+export type ValueListCondition = 'oneOf' | 'noneOf';
 
 /**
  * Legacy datetime operator aliases (`before` → `lessThan`, `after` → `greaterThan`).
