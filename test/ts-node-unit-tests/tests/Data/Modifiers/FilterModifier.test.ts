@@ -183,7 +183,7 @@ describe('FilterModifier', () => {
             );
         });
 
-        it('should not match null with the contains operator', async () => {
+        it('should not match null with the string operators', async () => {
             const data = ['Null', null, 'menu'];
             const table = new DataTable({ columns: { name: data } });
             const modifier = new FilterModifier({
@@ -200,6 +200,20 @@ describe('FilterModifier', () => {
                 table.getModified().getColumns(),
                 { name: ['Null', 'menu'] },
                 'contains "nu" skips the null cell.'
+            );
+
+            await new FilterModifier({
+                condition: {
+                    operator: 'startsWith',
+                    columnId: 'name',
+                    value: 'nu'
+                }
+            }).modify(table);
+
+            deepStrictEqual(
+                table.getModified().getColumns(),
+                { name: ['Null'] },
+                'startsWith "nu" skips the null cell.'
             );
         });
 

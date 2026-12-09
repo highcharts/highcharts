@@ -159,8 +159,10 @@ export function compose(GridClass: typeof Grid): void {
  *
  * @param group
  * Filtering group to map.
+ *
+ * @internal
  */
-function mapGroup(
+export function mapGroup(
     grid: Grid,
     table: DataTable,
     group: AdvancedFilteringOptions

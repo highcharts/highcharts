@@ -27,7 +27,11 @@ import type { ProcessUpdateDiffEvent } from '../../Core/Grid';
 import type {
     FilterCondition
 } from '../../../Data/Modifiers/FilterModifierOptions';
+import type {
+    AdvancedFilteringRule
+} from '../AdvancedFiltering/AdvancedFilteringComposition';
 
+import { mapGroup } from '../AdvancedFiltering/AdvancedFilteringComposition.js';
 import { defaultOptions } from '../../Core/Defaults.js';
 import Globals from '../../Core/Globals.js';
 import {
@@ -147,15 +151,17 @@ function onGetFilterConditions(
     this: Grid,
     e: { conditions: FilterCondition[] }
 ): void {
-    const { columnPolicy, dataProvider, options = {}, querying } = this;
+    const { columnPolicy, dataProvider, options = {} } = this;
     const { columnDefaults, data, header, search = {} } = options;
     const terms = search.value?.match(/\S+/g);
+    const table = (
+        hasDataTableProvider(dataProvider) &&
+        dataProvider.getDataTable()
+    );
 
-    if (!terms || !hasDataTableProvider(dataProvider)) {
+    if (!terms || !table) {
         return;
     }
-
-    const table = dataProvider.getDataTable();
 
     const columnIds = search.columns || columnPolicy.getColumnsForRender(
         this.getColumnIds(header || [], false),
@@ -168,30 +174,17 @@ function onGetFilterConditions(
     ) !== 'datetime');
 
     for (const value of terms) {
-        const conditions: FilterCondition[] = [];
+        const condition = mapGroup(this, table, {
+            logic: 'or',
+            rules: columnIds.map((columnId): AdvancedFilteringRule => ({
+                columnId,
+                operator: 'contains',
+                value
+            }))
+        });
 
-        for (const columnId of columnIds) {
-            const sourceColumnId = columnPolicy.getColumnSourceId(columnId);
-            // Hidden `groupBy` columns exist only in the source table.
-            const condition = (
-                sourceColumnId && (
-                    table?.hasColumns([sourceColumnId]) ||
-                    !columnPolicy.isColumnUnbound(columnId)
-                ) &&
-                querying.filtering.createColumnCondition(
-                    columnId,
-                    sourceColumnId,
-                    { rule: { operator: 'contains', value } }
-                )
-            );
-
-            if (condition) {
-                conditions.push(condition);
-            }
-        }
-
-        if (conditions.length) {
-            e.conditions.push({ operator: 'or', conditions });
+        if (condition) {
+            e.conditions.push(condition);
         }
     }
 }
