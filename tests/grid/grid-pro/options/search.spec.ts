@@ -152,6 +152,37 @@ test.describe('Search', () => {
         await expect(page.locator(names)).toHaveText(['John Berg']);
     });
 
+    test('skips the columns not displayed by default', async ({ page }) => {
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                data: { autogenerateColumns: false },
+                search: { value: '67000' },
+                columns: [{ id: 'name' }, { id: 'city' }]
+            }, true, true);
+        });
+
+        await expect(page.locator(names)).toHaveCount(0);
+
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                search: { columns: ['salary'] }
+            });
+        });
+
+        await expect(page.locator(names)).toHaveText(['John Berg']);
+    });
+
+    test('skips the datetime columns by default', async ({ page }) => {
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                search: { value: '67000' },
+                columns: [{ id: 'salary', dataType: 'datetime' }]
+            });
+        });
+
+        await expect(page.locator(names)).toHaveCount(0);
+    });
+
     test('maps the columns to their data columns', async ({ page }) => {
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({
@@ -161,7 +192,7 @@ test.describe('Search', () => {
                     { id: 'name' },
                     { id: 'town', dataId: 'city', enabled: false }
                 ]
-            });
+            }, true, true);
         });
 
         await expect(page.locator(names)).toHaveCount(0);
@@ -186,6 +217,24 @@ test.describe('Search', () => {
         await expect(
             page.locator(input + ' + .hcg-pagination')
         ).toHaveCount(1);
+        await expect(page.locator(input)).toHaveValue('john oslo');
+    });
+
+    test('skips the input for the remote data', async ({ page }) => {
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                data: {
+                    providerType: 'remote',
+                    fetchCallback: (): unknown => ({
+                        columns: { name: ['John Smith'] },
+                        totalRowCount: 1
+                    })
+                }
+            });
+        });
+
+        await expect(page.locator(names)).toHaveText(['John Smith']);
+        await expect(page.locator('.hcg-search')).toHaveCount(0);
     });
 
     test('filters without the input when disabled', async ({ page }) => {

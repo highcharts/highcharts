@@ -4,8 +4,21 @@
 .hcg-container .hcg-search {
     --ig-input-font-family: var(--hcg-input-font-family, var(--ig-font-family));
     --ig-input-font-size: var(--hcg-input-font-size, var(--ig-font-size));
+
+    align-self: flex-start;
+
+    /* Grows with the text, where supported */
+    /* stylelint-disable-next-line property-no-unknown */
+    field-sizing: content;
+    max-width: 100%;
+    min-width: 16em;
+    width: auto;
 }
 
 .hcg-themed .hcg-search {
-    margin-bottom: var(--ig-vertical-padding);
+    margin:
+        var(--ig-focus-ring-width)
+        var(--ig-horizontal-padding)
+        var(--ig-vertical-padding);
+    max-width: calc(100% - 2 * var(--ig-horizontal-padding));
 }
