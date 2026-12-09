@@ -1171,9 +1171,33 @@ export interface ColumnFilteringOptions {
      * @sample grid-lite/options/filtering-debounce
      *         Debounced filtering
      *
-     * @default 300 for remote data, otherwise `0`
+     * @default 300 for remote data, otherwise 0
      */
     debounce?: number;
+
+    /**
+     * Minimum number of characters in the filter input before the filter is
+     * applied. Shorter input clears the column filter, so no query is sent
+     * for values a remote API would reject. Combined with
+     * {@link ColumnFilteringOptions.debounce}, the delay only starts once the
+     * input is long enough.
+     *
+     * @example
+     * ```js
+     * columnDefaults: {
+     *   filtering: {
+     *     enabled: true,
+     *     minLength: 3
+     *   }
+     * }
+     * ```
+     *
+     * @sample grid-lite/options/filtering-min-length
+     *         Minimum filter input length
+     *
+     * @default 0
+     */
+    minLength?: number;
 
     /**
      * Whether the filter of the column can be combined with filters on other
