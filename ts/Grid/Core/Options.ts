@@ -1171,7 +1171,7 @@ export interface ColumnFilteringOptions {
      * @sample grid-lite/options/filtering-debounce
      *         Debounced filtering
      *
-     * @default 300 for remote data, otherwise `0`
+     * @default 300 for remote data, otherwise 0
      */
     debounce?: number;
 
