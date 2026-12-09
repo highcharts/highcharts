@@ -41,7 +41,7 @@ test('overlapping releases publish matching latest ZIPs, checksums and manifests
         await writeFile(dist + '/' + filename, bytes);
         await writeFile(dist + '/' + filename + '.sha512', digest(bytes) + '  ' + filename + '\n');
         await writeFile(dist + '/products.json', JSON.stringify({
-            [product]: { nr, zipURL: 'https://code.highcharts.com/zips/' + filename, zipSha512: digest(bytes) }
+            [product]: { date: '', nr, zipURL: 'https://code.highcharts.com/zips/' + filename, zipSha512: digest(bytes) }
         }));
         await upload();
     }
@@ -126,13 +126,14 @@ test('overlapping releases publish matching latest ZIPs, checksums and manifests
         assert.equal(typeof releaseId, 'string');
         const products = JSON.parse(objects.get('products.json').bytes);
         assert.deepEqual(products[product], {
+            date: '',
             nr,
             zipURL: `https://code.highcharts.com/zips/Highcharts-Dashboards-${nr}.zip`,
             zipSha512: digest(expected),
             zipReleaseId: releaseId
         });
         const legacy = objects.get('products.js').bytes.toString();
-        assert.deepEqual(JSON.parse(legacy.slice('var products = '.length))[product], { nr });
+        assert.deepEqual(JSON.parse(legacy.slice('var products = '.length))[product], { date: '', nr });
     }
     for (const [scenario, key, releases] of scenarios) {
         await t.test(scenario, () => checkOverlap(key, releases));

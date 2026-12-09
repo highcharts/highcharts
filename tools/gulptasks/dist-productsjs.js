@@ -36,6 +36,12 @@ const PRODUCT_NAMES = {
  *
  * */
 
+function validateProductVersion(name, entry) {
+    if (typeof entry?.date !== 'string' || typeof entry.nr !== 'string' || !entry.nr.trim()) {
+        throw new Error(`Invalid date or version for ${name} in products.json`);
+    }
+}
+
 function formatLegacyProducts(products) {
     const entries = Object.entries(products).map(([name, { date, nr }]) => [name, { date, nr }]);
     return JS_PREFIX + JSON.stringify(Object.fromEntries(entries), null, 4) + '\n';
@@ -137,6 +143,7 @@ gulp.task('dist-productsjs', distProductsJS);
 
 module.exports = {
     formatLegacyProducts,
+    validateProductVersion,
     writeProducts,
     distProductsJS
 };

@@ -136,6 +136,52 @@ test('publishes release ZIP checksums and records them in products.json', async 
     );
 });
 
+test('root dry runs merge the mirror and reject invalid manifest state before uploading', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'highcharts-release-mirror-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await disableFetch(root);
+
+    const dist = join(root, 'build', 'dist');
+    const release = join(root, 'tmp', 's3', 'release');
+    const { version: gridVersion } = require('../gulptasks/grid/build-properties.json');
+    const published = {};
+    for (const [family, product, directory, nr] of [
+        ['Dashboards', 'Highcharts Dashboards', 'dashboards', version],
+        ['Grid', 'Highcharts Grid Lite', 'grid-lite', gridVersion]
+    ]) {
+        const name = product.replaceAll(' ', '-') + '-' + nr + '.zip';
+        const content = Buffer.from(product);
+        const digest = createHash('sha512').update(content).digest('hex');
+        const entry = { nr, date: '2026-01-01', zipSha512: digest, zipURL: 'https://code.highcharts.com/zips/' + name };
+        published[product] = entry;
+        await mkdir(join(dist, directory, 'js-gzip'), { recursive: true });
+        await writeFile(join(dist, name), content);
+        await writeFile(join(dist, name + '.sha512'), `${digest}  ${name}\n`);
+        await writeFile(join(dist, 'products.json'), JSON.stringify({ [product]: entry }));
+        await runTask(root, family, 'dist-upload-code', '--products', product, '--dryrun', '--bucket', 'release');
+    }
+    assert.deepEqual(JSON.parse(await readFile(join(release, 'products.json'), 'utf8')), published);
+    const legacy = JSON.parse((await readFile(join(release, 'products.js'), 'utf8')).slice('var products = '.length));
+    for (const [name, { nr, date }] of Object.entries(published)) {
+        assert.deepEqual(legacy[name], { nr, date });
+    }
+
+    for (const [bucket, filename, content, error] of [
+        ['legacy-only', 'products.js', 'var products = {};', /no products\.json/u],
+        ['invalid', 'products.json', '[]', /Invalid products\.json/u]
+    ]) {
+        const mirror = join(root, 'tmp', 's3', bucket);
+        await mkdir(mirror, { recursive: true });
+        await writeFile(join(mirror, filename), content);
+        await assert.rejects(
+            runTask(root, 'Grid', 'dist-upload-code', '--products', 'grid-lite', '--dryrun', '--bucket', bucket),
+            error
+        );
+        assert.equal(await readFile(join(mirror, filename), 'utf8'), content);
+        await assert.rejects(access(join(mirror, 'zips')), { code: 'ENOENT' });
+    }
+});
+
 test('requires every ZIP checksum before replacing either product manifest', async t => {
     const root = await mkdtemp(join(tmpdir(), 'highcharts-missing-zip-checksum-'));
     t.after(() => rm(root, { recursive: true, force: true }));

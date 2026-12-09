@@ -2,21 +2,29 @@
  * Copyright (C) Highsoft AS
  */
 
-const { formatLegacyProducts } = require('../dist-productsjs');
-const { putS3Object } = require('./uploadS3');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { formatLegacyProducts, validateProductVersion } = require('../dist-productsjs');
+const { assertNoDryRunSymlinkAncestors, putS3Object } = require('./uploadS3');
 const { getZipFileName } = require('../utils');
+
+function parseProducts(content, bucket) {
+    const products = JSON.parse(content);
+    if (!products || typeof products !== 'object' || Array.isArray(products)) {
+        throw new Error('Invalid products.json in ' + bucket);
+    }
+    for (const [name, entry] of Object.entries(products)) {
+        validateProductVersion(name, entry);
+    }
+    return products;
+}
 
 async function readProducts(session) {
     const { Body, ETag } = await session.region.getObject({
         Bucket: session.bucket,
         Key: 'products.json'
     });
-    const products = JSON.parse(await Body.transformToString());
-    if (!products || typeof products !== 'object' || Array.isArray(products) ||
-        Object.values(products).some(entry => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
-        throw new Error('Invalid products.json in ' + session.bucket);
-    }
-    return { products, ETag };
+    return { products: parseProducts(await Body.transformToString(), session.bucket), ETag };
 }
 
 async function legacyWriteCondition(session) {
@@ -46,19 +54,45 @@ async function readProductsIfPresent(session) {
 }
 
 async function readManifestBase(session) {
-    const current = await readProductsIfPresent(session);
-    if (current || (await legacyWriteCondition(session)).IfNoneMatch === '*') {
-        return current;
+    if (session.dryrun) {
+        const root = path.resolve('tmp', 's3');
+        const bucket = path.resolve(root, session.bucket);
+        assertNoDryRunSymlinkAncestors(root, path.resolve('tmp'));
+        assertNoDryRunSymlinkAncestors(bucket, root);
+        const json = path.join(bucket, 'products.json');
+        const legacy = path.join(bucket, 'products.js');
+        assertNoDryRunSymlinkAncestors(json, bucket);
+        assertNoDryRunSymlinkAncestors(legacy, bucket);
+        try {
+            return { products: parseProducts(await fs.readFile(json, 'utf8'), session.bucket) };
+        } catch (error) {
+            if (error.code !== 'ENOENT') {
+                throw error;
+            }
+        }
+        try {
+            await fs.access(legacy);
+        } catch (error) {
+            if (error.code === 'ENOENT') {
+                return null;
+            }
+            throw error;
+        }
+    } else {
+        const current = await readProductsIfPresent(session);
+        if (current || (await legacyWriteCondition(session)).IfNoneMatch === '*') {
+            return current;
+        }
+        // A concurrent release may have created both objects since our first GET.
+        const initialized = await readProductsIfPresent(session);
+        if (initialized) {
+            return initialized;
+        }
     }
-    // A concurrent release may have created both objects since our first GET.
-    const initialized = await readProductsIfPresent(session);
-    if (!initialized) {
-        throw new Error(
-            `Bucket ${session.bucket} contains products.js but no products.json. ` +
-            'Restore products.json or migrate the legacy manifest with verified release metadata before retrying.'
-        );
-    }
-    return initialized;
+    throw new Error(
+        `Bucket ${session.bucket} contains products.js but no products.json. ` +
+        'Restore products.json or migrate the legacy manifest with verified release metadata before retrying.'
+    );
 }
 
 async function updateManifest(key, session, prepare, isCurrent) {

@@ -7,7 +7,7 @@ const gulp = require('gulp');
 const { createHash, hash, randomUUID } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
-const { formatLegacyProducts } = require('./dist-productsjs');
+const { formatLegacyProducts, validateProductVersion } = require('./dist-productsjs');
 const { publishProductManifests, readManifestBase } = require('./lib/publish-product-manifests');
 const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
@@ -98,7 +98,8 @@ function readReleaseZip(productName, version, manifest) {
     }
     if (manifest !== void 0) {
         const entry = manifest[productName];
-        if (entry?.zipSha512 !== digest || entry.zipURL !== `https://code.highcharts.com/zips/${zipName}`) {
+        validateProductVersion(productName, entry);
+        if (entry.zipSha512 !== digest || entry.zipURL !== `https://code.highcharts.com/zips/${zipName}`) {
             throw new Error(`products.json does not match ${zipName}. Run gulp dist-productsjs again.`);
         }
     }
@@ -168,20 +169,38 @@ async function publishLatestZip(zip, name, session, releaseId) {
 }
 
 /**
- * Uploads files for a specific highcharts product to S3.
+ * Uploads JS and graphics for one product and purges its updated mutable paths.
  *
  * @param {object} productProps containing name, prettyName, cdnPath and version
- * @param {object} zip verified archive and digest
  * @param {object} options that includes s3 options that will be passed to the sdk.
- * @param {object} session S3 session for the release bucket.
- * @return {Promise<*> | Promise | Promise} Promise to keep
+ * @return {Promise<void>} Resolves when the product's asset uploads and purges succeed.
  */
-async function uploadProductPackage(productProps, zip, options, session) {
+async function uploadProductAssets(productProps, options) {
     const { distpath: localPath, name: prettyName, version, cdnpath } = productProps;
     const promises = [];
     const skipRoot = options.skipRoot;
     const fromDir = `${DIST_DIR}${localPath}`;
     const mutableFiles = [];
+    const uploaded = new Set();
+    const errors = [];
+
+    function recordError(error) {
+        errors.push(error);
+    }
+
+    function uploadAssets(files, s3Params) {
+        promises.push(uploadFiles({
+            ...options,
+            files,
+            name: prettyName,
+            s3Params: { ...options.s3Params, ...s3Params },
+            callback(from, to) {
+                uploaded.add(to);
+                log.message(`Uploaded ${from} --> ${to}`);
+            },
+            onError: recordError
+        }).catch(recordError));
+    }
 
     const gfxFromDir = `${fromDir}/gfx`;
     const gfxFiles = glob.sync(`${gfxFromDir}/**/*.*`, { posix: true })
@@ -195,30 +214,18 @@ async function uploadProductPackage(productProps, zip, options, session) {
         if (!skipRoot) {
             const rootJSFiles = gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath));
             mutableFiles.push(...rootJSFiles);
-            promises.push(uploadFiles({
-                ...options,
-                files: rootJSFiles,
-                name: prettyName,
-                s3Params: {
-                    ...options.s3Params,
-                    CacheControl: `public, max-age=${HTTP_MAX_AGE.oneDay}`,
-                    Expires: HTTP_EXPIRES.oneDay,
-                    ContentEncoding: 'gzip'
-                }
-            }));
+            uploadAssets(rootJSFiles, {
+                CacheControl: `public, max-age=${HTTP_MAX_AGE.oneDay}`,
+                Expires: HTTP_EXPIRES.oneDay,
+                ContentEncoding: 'gzip'
+            });
 
             const rootGfxFiles = gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath));
             mutableFiles.push(...rootGfxFiles);
-            promises.push(uploadFiles({
-                ...options,
-                files: rootGfxFiles,
-                name: prettyName,
-                s3Params: {
-                    ...options.s3Params,
-                    CacheControl: `public, max-age=${HTTP_MAX_AGE.oneDay}`,
-                    Expires: HTTP_EXPIRES.oneDay
-                }
-            }));
+            uploadAssets(rootGfxFiles, {
+                CacheControl: `public, max-age=${HTTP_MAX_AGE.oneDay}`,
+                Expires: HTTP_EXPIRES.oneDay
+            });
         }
 
         const versionJSFiles = [];
@@ -232,53 +239,35 @@ async function uploadProductPackage(productProps, zip, options, session) {
                 mutableFiles.push(...js, ...gfx);
             }
         }
-        promises.push(uploadFiles({
-            ...options,
-            files: versionJSFiles,
-            name: prettyName,
-            s3Params: {
-                ...options.s3Params,
-                CacheControl: `public, max-age=${HTTP_MAX_AGE.fiveYears}`,
-                Expires: HTTP_EXPIRES.fiveYears,
-                ContentEncoding: 'gzip'
-            }
-        }));
+        uploadAssets(versionJSFiles, {
+            CacheControl: `public, max-age=${HTTP_MAX_AGE.fiveYears}`,
+            Expires: HTTP_EXPIRES.fiveYears,
+            ContentEncoding: 'gzip'
+        });
 
-        promises.push(uploadFiles({
-            ...options,
-            files: versionGfxFiles,
-            name: prettyName,
-            s3Params: {
-                ...options.s3Params,
-                CacheControl: `public, max-age=${HTTP_MAX_AGE.fiveYears}`,
-                Expires: HTTP_EXPIRES.fiveYears
-            }
-        }));
+        uploadAssets(versionGfxFiles, {
+            CacheControl: `public, max-age=${HTTP_MAX_AGE.fiveYears}`,
+            Expires: HTTP_EXPIRES.fiveYears
+        });
     } else {
         log.warn('No cdnpath specified, skipping upload of js and gfx files.');
     }
 
     await Promise.all(promises);
 
-    const mutableURLs = mutableFiles.map(file => `https://code.highcharts.com/${file.to}`);
-    const purgeErrors = [];
+    const mutableURLs = mutableFiles
+        .filter(file => uploaded.has(file.to))
+        .map(file => `https://code.highcharts.com/${file.to}`);
     for (let i = 0; i < mutableURLs.length; i += 30) {
         const files = mutableURLs.slice(i, i + 30);
         try {
             await cloudflarePurgeCode(files);
         } catch (cause) {
-            purgeErrors.push(new Error(`Could not purge ${files.join(', ')}`, { cause }));
+            errors.push(new Error(`Could not purge ${files.join(', ')}`, { cause }));
         }
     }
-    if (purgeErrors.length) {
-        throw new globalThis.AggregateError(purgeErrors, `Failed to purge JS/gfx files for ${prettyName}`);
-    }
-
-    if (!skipRoot) {
-        const name = getZipFileName(prettyName, 'latest');
-        await publishLatestZip(zip, name, session, options.releaseId);
-        const url = `https://code.highcharts.com/zips/${name}`;
-        await cloudflarePurgeCode([url, url + '.sha512']);
+    if (errors.length) {
+        throw new globalThis.AggregateError(errors, `Failed to publish JS/gfx files for ${prettyName}: ${errors[0].message}`);
     }
 }
 
@@ -339,7 +328,7 @@ async function distUploadCode() {
         }
     };
     const session = await startS3Session(bucket, argv.profile, getUploadRegion(bucket), argv.dryrun);
-    if (!argv.skipRoot && !argv.dryrun) {
+    if (!argv.skipRoot) {
         await readManifestBase(session);
     }
     // Establish every versioned archive before changing mutable release URLs.
@@ -350,14 +339,30 @@ async function distUploadCode() {
         const url = `https://code.highcharts.com/${key}`;
         await cloudflarePurgeCode([url, url + '.sha512']);
     }
-    await Promise.all(packages.map(({ props, zip }) => uploadProductPackage(props, zip, options, session)));
+    const results = await Promise.allSettled(packages.map(({ props }) => uploadProductAssets(props, options)));
+    const errors = results.filter(result => result.status === 'rejected').map(result => result.reason);
+    if (errors.length === 1) {
+        throw errors[0];
+    }
+    if (errors.length > 1) {
+        throw new globalThis.AggregateError(errors, errors.map(error => error.message).join('\n'));
+    }
 
     if (!argv.skipRoot) {
+        for (const { props, zip } of packages) {
+            const name = getZipFileName(props.name, 'latest');
+            await publishLatestZip(zip, name, session, options.releaseId);
+            const url = `https://code.highcharts.com/zips/${name}`;
+            await cloudflarePurgeCode([url, url + '.sha512']);
+        }
+
         const updates = Object.fromEntries(productNames.map(name => [name, manifest[name]]));
         if (argv.dryrun) {
+            const current = await readManifestBase(session);
+            const products = { ...current?.products, ...updates };
             const files = [
-                { to: 'products.js', content: Buffer.from(formatLegacyProducts(updates)) },
-                { to: 'products.json', content: Buffer.from(JSON.stringify(updates, null, 4) + '\n') }
+                { to: 'products.js', content: Buffer.from(formatLegacyProducts(products)) },
+                { to: 'products.json', content: Buffer.from(JSON.stringify(products, null, 4) + '\n') }
             ].map(file => ({ ...file, from: `${DIST_DIR}/${file.to}` }));
             await uploadFiles({ ...options, files, name: 'product manifests' });
         } else {

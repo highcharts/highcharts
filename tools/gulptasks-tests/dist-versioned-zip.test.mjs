@@ -37,7 +37,7 @@ test('versioned ZIPs are immutable across uploads', async t => {
     }
     function manifest(bytes) {
         return JSON.stringify({
-            'Highcharts Dashboards': { nr: version, zipURL: 'https://code.highcharts.com/' + key, zipSha512: checksum(bytes) }
+            'Highcharts Dashboards': { date: '', nr: version, zipURL: 'https://code.highcharts.com/' + key, zipSha512: checksum(bytes) }
         });
     }
     async function preparePackage(directory, filename) {
@@ -182,7 +182,7 @@ test('versioned ZIPs are immutable across uploads', async t => {
             const filename = `${product.replaceAll(' ', '-')}-${grid.version}.zip`;
             await preparePackage(distpath.slice(1), filename);
             gridManifest[product] = {
-                nr: grid.version, zipURL: 'https://code.highcharts.com/zips/' + filename, zipSha512: checksum(local)
+                date: '', nr: grid.version, zipURL: 'https://code.highcharts.com/zips/' + filename, zipSha512: checksum(local)
             };
         }
         await writeFile(dist + '/products.json', JSON.stringify(gridManifest));

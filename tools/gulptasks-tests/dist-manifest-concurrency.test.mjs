@@ -250,6 +250,21 @@ test('merges release metadata against current S3 objects', async t => {
         assert.equal(objects.get(js), previous);
     });
 
+    await t.test('rejects missing local version before any upload', async () => {
+        const incomplete = { ...release, nr: '' };
+        await writeFile(`${directory}/${json}`, JSON.stringify({ [dashboards]: incomplete }));
+        const writesBefore = putObject.mock.callCount();
+        await assert.rejects(upload(), /Invalid date or version for Highcharts Dashboards/u);
+        assert.equal(putObject.mock.callCount(), writesBefore);
+    });
+
+    await t.test('rejects an origin entry missing its date before any upload', async () => {
+        save(json, JSON.stringify({ ...origin, [grid]: { nr: olderGrid.nr } }));
+        const writesBefore = putObject.mock.callCount();
+        await assert.rejects(upload(), /Invalid date or version for Highcharts Grid Pro/u);
+        assert.equal(putObject.mock.callCount(), writesBefore);
+    });
+
     await t.test('creates a missing legacy projection conditionally', async () => {
         objects.delete(js);
         await upload();

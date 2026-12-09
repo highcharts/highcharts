@@ -45,7 +45,7 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     await writeFile(`${dist}/${file}.sha512`, `${digest}  ${file}\n`);
     await writeFile(`${dist}/products.js`, 'var products = {};');
     await writeFile(`${dist}/products.json`, JSON.stringify({
-        'Highcharts Dashboards': { zipURL: base + 'zips/' + file, zipSha512: digest }
+        'Highcharts Dashboards': { date: '', nr: version, zipURL: base + 'zips/' + file, zipSha512: digest }
     }));
     await writeFile('git-ignore-me.properties', [
         'amazon.s3.bucketname=test', 'cloudflare.zone=zone', 'cloudflare.token=test'
@@ -82,8 +82,11 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         };
     });
     const putObject = t.mock.method(S3.prototype, 'putObject', async params => {
-        if (failure === 'script upload' && params.Key.endsWith(scripts[0])) {
+        if (failure === 'script upload' && params.Key === 'dashboards/' + scripts[0]) {
             throw new Error('script upload failed');
+        }
+        if (failure === 'Grid asset upload' && params.Key === 'grid-lite/script.js') {
+            throw new Error('Grid Lite asset upload failed');
         }
         if (failure === 'ZIP upload' && params.Key === latest) {
             throw new Error('ZIP upload failed');
@@ -195,9 +198,22 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         assert.ok(saved.has('products.json'));
     });
 
-    await t.test('rejects a failed asset upload before publishing products.json', async () => {
+    await t.test('purges successful mutable writes before reporting a partial asset upload', async () => {
         failure = 'script upload';
         await assert.rejects(upload(), /script upload failed/u);
+        const failed = base + 'dashboards/' + scripts[0];
+        const assetPurges = purges.filter(({ files }) => files.some(url => mutableUrls.includes(url)));
+        assert.deepEqual(
+            assetPurges.flatMap(({ files }) => files).sort(),
+            mutableUrls.filter(url => url !== failed).sort()
+        );
+        for (const { files, uploaded } of assetPurges) {
+            for (const url of files) {
+                assert.ok(uploaded.has(url.slice(base.length)), 'Purge must follow completed upload');
+            }
+        }
+        assert.equal(saved.has(latest), false);
+        assert.equal(saved.has('products.js'), false);
         assert.equal(saved.has('products.json'), false);
     });
 
@@ -242,7 +258,7 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
             await writeFile(`${dist}/${zip}`, 'archive');
             await writeFile(`${dist}/${zip}.sha512`, `${digest}  ${zip}\n`);
             const products = {
-                [name]: { zipURL: base + 'zips/' + zip, zipSha512: digest }
+                [name]: { date: '', nr: release, zipURL: base + 'zips/' + zip, zipSha512: digest }
             };
             await writeFile(`${dist}/products.json`, JSON.stringify(products));
 
@@ -271,4 +287,31 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     const writesBefore = putObject.mock.callCount();
     await assert.rejects(upload(), /Missing folder build\/dist\/grid-pro\/js-gzip/u);
     assert.equal(putObject.mock.callCount(), writesBefore);
+
+    await t.test('waits for all Grid asset purges and withholds both latest ZIPs when Lite fails', async () => {
+        delete argv.skipRoot;
+        failure = 'Grid asset upload';
+        const products = {};
+        for (const [product, { distpath }] of Object.entries(grid.products)) {
+            const directory = dist + distpath + '/js-gzip';
+            await mkdir(directory, { recursive: true });
+            await writeFile(directory + '/script.js', 'script');
+            const zip = product.replaceAll(' ', '-') + '-' + grid.version + '.zip';
+            products[product] = { date: '', nr: grid.version, zipURL: base + 'zips/' + zip, zipSha512: digest };
+        }
+        await writeFile(dist + '/products.json', JSON.stringify(products));
+
+        const firstCall = putObject.mock.callCount();
+        await assert.rejects(upload(), /Grid Lite asset upload failed/u);
+
+        const [gridMajor, gridMinor] = grid.version.split('.');
+        const proAliases = ['', gridMajor + '/', `${gridMajor}.${gridMinor}/`];
+        for (const prefix of proAliases) {
+            const key = 'grid-pro/' + prefix + 'script.js';
+            assert.ok(purges.some(({ files, uploaded }) => uploaded.has(key) && files.includes(base + key)),
+                'Grid Pro upload and purge must complete before the task rejects: ' + key);
+        }
+        const writes = putObject.mock.calls.slice(firstCall).map(call => call.arguments[0].Key);
+        assert.deepEqual(writes.filter(key => key.includes('-latest.zip') || key.startsWith('products.')), []);
+    });
 });
