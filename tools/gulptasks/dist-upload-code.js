@@ -181,32 +181,20 @@ async function uploadProductPackage(productProps, zip, options, session) {
     const promises = [];
     const skipRoot = options.skipRoot;
     const fromDir = `${DIST_DIR}${localPath}`;
-    const cdnFiles = [];
+    const mutableFiles = [];
 
     const gfxFromDir = `${fromDir}/gfx`;
-    const gfxFiles = glob.sync(`${gfxFromDir}/**/*.*`, { posix: true });
-    const gfxFilesToRootDir = gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath));
+    const gfxFiles = glob.sync(`${gfxFromDir}/**/*.*`, { posix: true })
+        .filter(file => !isDirectory(file) && !isDotEntry(file));
 
     const gzippedFileDir = `${fromDir}/js-gzip`;
-
-    const gzippedFiles = glob.sync(`${gzippedFileDir}/**/*`, { posix: true });
-    const gzippedFilesToRootDir = gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath));
-
-    const versionPaths = getVersionPaths(version);
-    let gzippedFilesToVersionDir = [];
-    let gfxFilesToVersionedDir = [];
-
-    versionPaths.forEach(versionPath => {
-        gzippedFilesToVersionDir = [...gzippedFilesToVersionDir, ...gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath))];
-        gfxFilesToVersionedDir = [...gfxFilesToVersionedDir, ...gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath))];
-    });
+    const gzippedFiles = glob.sync(`${gzippedFileDir}/**/*`, { posix: true })
+        .filter(file => !isDirectory(file) && !isDotEntry(file));
 
     if (cdnpath || cdnpath === '') {
         if (!skipRoot) {
-            const rootJSFiles = gzippedFilesToRootDir.filter(
-                path => !isDirectory(path.from) && !isDotEntry(path.from)
-            );
-            cdnFiles.push.apply(cdnFiles, rootJSFiles);
+            const rootJSFiles = gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath));
+            mutableFiles.push(...rootJSFiles);
             promises.push(uploadFiles({
                 ...options,
                 files: rootJSFiles,
@@ -219,10 +207,8 @@ async function uploadProductPackage(productProps, zip, options, session) {
                 }
             }));
 
-            const rootGfxFiles = gfxFilesToRootDir.filter(
-                path => !isDirectory(path.from) && !isDotEntry(path.from)
-            );
-            cdnFiles.push.apply(cdnFiles, rootGfxFiles);
+            const rootGfxFiles = gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath));
+            mutableFiles.push(...rootGfxFiles);
             promises.push(uploadFiles({
                 ...options,
                 files: rootGfxFiles,
@@ -235,10 +221,17 @@ async function uploadProductPackage(productProps, zip, options, session) {
             }));
         }
 
-        const versionJSFiles = gzippedFilesToVersionDir.filter(
-            path => !isDirectory(path.from) && !isDotEntry(path.from)
-        );
-        cdnFiles.push.apply(cdnFiles, versionJSFiles);
+        const versionJSFiles = [];
+        const versionGfxFiles = [];
+        for (const versionPath of getVersionPaths(version)) {
+            const js = gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath));
+            const gfx = gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath));
+            versionJSFiles.push(...js);
+            versionGfxFiles.push(...gfx);
+            if (versionPath !== version) {
+                mutableFiles.push(...js, ...gfx);
+            }
+        }
         promises.push(uploadFiles({
             ...options,
             files: versionJSFiles,
@@ -251,10 +244,6 @@ async function uploadProductPackage(productProps, zip, options, session) {
             }
         }));
 
-        const versionGfxFiles = gfxFilesToVersionedDir.filter(
-            path => !isDirectory(path.from) && !isDotEntry(path.from)
-        );
-        cdnFiles.push.apply(cdnFiles, versionGfxFiles);
         promises.push(uploadFiles({
             ...options,
             files: versionGfxFiles,
@@ -271,9 +260,7 @@ async function uploadProductPackage(productProps, zip, options, session) {
 
     await Promise.all(promises);
 
-    const mutableURLs = cdnFiles
-        .filter(file => !/\/[0-9]+\.[0-9]+\.[0-9]+\//u.test(file.to))
-        .map(file => `https://code.highcharts.com/${file.to}`);
+    const mutableURLs = mutableFiles.map(file => `https://code.highcharts.com/${file.to}`);
     const purgeErrors = [];
     for (let i = 0; i < mutableURLs.length; i += 30) {
         const files = mutableURLs.slice(i, i + 30);

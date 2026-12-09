@@ -180,7 +180,7 @@ For releases that include a SHA-512 checksum, append `.sha512` to the ZIP URL to
 
 - **Linux:** `sha512sum -c Highcharts-latest.zip.sha512`
 - **macOS:** `shasum -a 512 -c Highcharts-latest.zip.sha512`
-- **Windows PowerShell:** `(Get-FileHash .\Highcharts-latest.zip -Algorithm SHA512).Hash -eq ((Get-Content .\Highcharts-latest.zip.sha512 -Raw) -split ' ')[0]`
+- **Windows PowerShell:** `(Get-FileHash .\Highcharts-latest.zip -Algorithm SHA512 -ErrorAction Stop).Hash -eq ((Get-Content .\Highcharts-latest.zip.sha512 -Raw -ErrorAction Stop) -split ' ')[0]`
 
 A match prints `OK` on Linux and macOS or `True` in PowerShell. This checks that the downloaded bytes match the checksum supplied by the CDN.
 

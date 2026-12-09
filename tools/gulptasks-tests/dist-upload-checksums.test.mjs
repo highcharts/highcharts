@@ -201,6 +201,64 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         assert.equal(saved.has('products.json'), false);
     });
 
+    for (const { name, directory, cdn, release, aliases, skipRoot } of [
+        {
+            name: 'Highcharts',
+            directory: 'highcharts',
+            cdn: '',
+            release: '13.1.1',
+            aliases: ['', '13/', '13.1/'],
+            skipRoot: false
+        },
+        {
+            name: 'Highcharts Stock',
+            directory: 'highstock',
+            cdn: 'stock/',
+            release: '13.1.1-rc.2',
+            aliases: ['13-rc.2/', '13.1-rc.2/'],
+            skipRoot: true
+        }
+    ]) {
+        await t.test(`purges only mutable asset paths for ${name} ${release}`, async subtest => {
+            const properties = require('../../build-properties.json');
+            const previousVersion = properties.version;
+            subtest.after(() => {
+                properties.version = previousVersion;
+                delete argv.products;
+                delete argv.skipRoot;
+                argv.product = 'Dashboards';
+            });
+            properties.version = release;
+            argv.product = 'Highcharts';
+            argv.products = name;
+            argv.skipRoot = skipRoot;
+
+            const directoryPath = `${dist}/${directory}`;
+            await mkdir(`${directoryPath}/js-gzip`, { recursive: true });
+            await mkdir(`${directoryPath}/gfx`, { recursive: true });
+            await writeFile(`${directoryPath}/js-gzip/script.js`, 'script');
+            await writeFile(`${directoryPath}/gfx/marker.png`, 'marker');
+            const zip = `${name.replaceAll(' ', '-')}-${release}.zip`;
+            await writeFile(`${dist}/${zip}`, 'archive');
+            await writeFile(`${dist}/${zip}.sha512`, `${digest}  ${zip}\n`);
+            const products = {
+                [name]: { zipURL: base + 'zips/' + zip, zipSha512: digest }
+            };
+            await writeFile(`${dist}/products.json`, JSON.stringify(products));
+
+            await upload();
+
+            const assetNames = ['script.js', 'gfx/marker.png'];
+            for (const asset of assetNames) {
+                assert.ok(saved.has(`${cdn}${release}/${asset}`), 'Exact-version asset was uploaded');
+            }
+            const purgedAssets = purges.flatMap(({ files }) => files)
+                .filter(url => assetNames.some(asset => url.endsWith('/' + asset)));
+            const expected = aliases.flatMap(alias => assetNames.map(asset => base + cdn + alias + asset));
+            assert.deepEqual(purgedAssets.sort(), expected.sort());
+        });
+    }
+
     argv.product = 'Grid';
     argv.skipRoot = true;
     const grid = require('../gulptasks/grid/build-properties.json');

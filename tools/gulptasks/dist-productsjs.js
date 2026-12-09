@@ -104,9 +104,20 @@ async function distProductsJS(options) {
         const zipName = getZipFileName(name, version);
         const zipURL = `https://code.highcharts.com/zips/${zipName}`;
         const product = { date, nr, zipURL };
-        const sidecar = Path.join(Path.dirname(TARGET_FILE), zipName + '.sha512');
-        if (!argv.skipDistCompress && fs.existsSync(sidecar)) {
-            const checksum = fs.readFileSync(sidecar, 'utf8');
+        if (!argv.skipDistCompress) {
+            const sidecar = Path.join(Path.dirname(TARGET_FILE), zipName + '.sha512');
+            let checksum;
+            try {
+                checksum = fs.readFileSync(sidecar, 'utf8');
+            } catch (error) {
+                if (error.code === 'ENOENT') {
+                    throw new Error(
+                        `Missing ZIP checksum ${sidecar}. Run gulp dist-compress --product ${distProduct} first.`,
+                        { cause: error }
+                    );
+                }
+                throw error;
+            }
             const match = /^([a-f0-9]{128}) {2}(.+)\n$/u.exec(checksum);
             if (!match || match[2] !== zipName) {
                 throw new Error(`Invalid ZIP checksum in ${sidecar}`);

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { JSDOM } from 'jsdom';
 import { generateHTML } from '../../changelog/generate-html.js';
+
+const require = createRequire(import.meta.url);
+const { JSDOM } = require('jsdom');
 
 test('changelog release headings link to the published ZIPs', async t => {
     const generator = fileURLToPath(new URL('../../changelog/generate-html.js', import.meta.url));

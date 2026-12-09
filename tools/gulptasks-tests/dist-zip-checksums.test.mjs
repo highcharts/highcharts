@@ -94,9 +94,9 @@ test('publishes release ZIP checksums and records them in products.json', async 
         products
     );
 
-    const uploadHotfix = () => runDashboardsTask(
-        'dist-upload-code', '--dryrun', '--bucket', 'hotfix', '--skip-root'
-    );
+    function uploadHotfix() {
+        return runDashboardsTask('dist-upload-code', '--dryrun', '--bucket', 'hotfix', '--skip-root');
+    }
     await uploadHotfix();
     await uploadHotfix();
     await verifyPublishedZip('hotfix', versioned);
@@ -134,6 +134,34 @@ test('publishes release ZIP checksums and records them in products.json', async 
         runDashboardsTask('dist-upload-code', '--dryrun', '--skip-root'),
         /\.zip\.sha512/u
     );
+});
+
+test('requires every ZIP checksum before replacing either product manifest', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'highcharts-missing-zip-checksum-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await disableFetch(root);
+    const dist = join(root, 'build', 'dist');
+    await mkdir(dist, { recursive: true });
+    const { version: gridVersion } = require('../gulptasks/grid/build-properties.json');
+    const lite = `Highcharts-Grid-Lite-${gridVersion}.zip`;
+    await writeFile(join(dist, lite + '.sha512'), `${'0'.repeat(128)}  ${lite}\n`);
+    const json = join(dist, 'products.json');
+    const js = join(dist, 'products.js');
+    await writeFile(json, '{}');
+    await writeFile(js, 'var products = {};');
+
+    await assert.rejects(
+        runTask(root, 'Grid', 'dist-productsjs'),
+        /Missing ZIP checksum .*Highcharts-Grid-Pro-.*\.zip\.sha512.*gulp dist-compress --product Grid/u
+    );
+    assert.equal(await readFile(json, 'utf8'), '{}');
+    assert.equal(await readFile(js, 'utf8'), 'var products = {};');
+
+    await runTask(root, 'Grid', 'dist-productsjs', '--skip-dist-compress');
+    const products = JSON.parse(await readFile(json, 'utf8'));
+    for (const name of ['Highcharts Grid Lite', 'Highcharts Grid Pro']) {
+        assert.equal(Object.hasOwn(products[name], 'zipSha512'), false);
+    }
 });
 
 test('validates all product ZIPs before publishing any objects', async t => {
