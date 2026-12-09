@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,10 +38,11 @@ test('publishes release ZIP checksums and records them in products.json', async 
 
     const dist = join(root, 'build', 'dist');
     const code = join(dist, 'dashboards', 'code');
+    const script = join(code, 'dashboards.js');
     const dashboards = 'Highcharts Dashboards';
     await disableFetch(root);
     await mkdir(code, { recursive: true });
-    await writeFile(join(code, 'dashboards.js'), 'console.log("Dashboards");\n');
+    await writeFile(script, 'console.log("Dashboards");\n');
 
     const productsPath = join(dist, 'products.json');
     await writeFile(productsPath, JSON.stringify({ Highcharts: { nr: 'stale' } }));
@@ -88,7 +89,7 @@ test('publishes release ZIP checksums and records them in products.json', async 
     await verifyPublishedZip('release', versioned);
     await verifyPublishedZip('release', latest);
     const versionedScript = join(root, 'tmp', 's3', 'release', 'dashboards', version, 'dashboards.js');
-    assert.deepEqual(gunzipSync(await readFile(versionedScript)), await readFile(join(code, 'dashboards.js')));
+    assert.deepEqual(gunzipSync(await readFile(versionedScript)), await readFile(script));
     assert.deepEqual(
         JSON.parse(await readFile(join(root, 'tmp', 's3', 'release', 'products.json'), 'utf8')),
         products
@@ -98,6 +99,18 @@ test('publishes release ZIP checksums and records them in products.json', async 
         return runDashboardsTask('dist-upload-code', '--dryrun', '--bucket', 'hotfix', '--skip-root');
     }
     await uploadHotfix();
+
+    // Rebuilding the same release after its source timestamps change allows
+    // the existing versioned ZIP to be reused.
+    const touched = new Date('2001-02-03T04:05:06Z');
+    await utimes(script, touched, touched);
+    await utimes(code, touched, touched);
+    await runDashboardsTask('dist-compress');
+    assert.ok((await readFile(join(dist, versioned))).equals(zip), 'Rebuilding preserves the ZIP bytes');
+    assert.equal(
+        await readFile(join(dist, `${versioned}.sha512`), 'utf8'),
+        `${digest}  ${versioned}\n`
+    );
     await uploadHotfix();
     await verifyPublishedZip('hotfix', versioned);
     const latestPath = join(root, 'tmp', 's3', 'hotfix', 'zips', latest);

@@ -65,6 +65,20 @@ When running Node natively on ARM64 MacOS, some Node packages like [node-canvas]
 
 - [Homebrew](https://brew.sh/) and run `brew install pkg-config cairo pango libpng jpeg giflib librsvg pixman`
 
+## Retry a release upload
+
+Keep the original `build/dist/` directory for each release, including the ZIPs,
+their `.sha512` files, the product metadata and the JS and graphics directories.
+If an S3 upload is interrupted, restore that directory and rerun
+`npx gulp dist-upload-code` with the same release flags while that release is
+still the intended target. An identical versioned ZIP can be reused to restore a
+missing checksum. A new build can produce different bytes, for example when
+generated JavaScript embeds a different build date. Publishing different bytes
+requires a new version.
+
+If the upload completed and only CDN purges failed, retry the reported URLs in
+Cloudflare. The origin already contains the published files.
+
 ## Generate API docs
 Run in this `highcharts` repository the doc generator with
 `npx gulp jsdoc-watch`, which also starts a new server with the generated API

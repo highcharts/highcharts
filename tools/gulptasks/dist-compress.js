@@ -40,6 +40,8 @@ function getProperties() {
  */
 function distZip() {
     const { products, version } = getProperties();
+    // ZIP DOS timestamps store local calendar fields.
+    const modifiedTime = new Date(1980, 0, 1);
 
     const zipTasks = Object.keys(products).map(key => {
         const product = products[key];
@@ -58,7 +60,7 @@ function distZip() {
 
         return pipeline(
             gulp.src([dirToZip + '/**', excludedDir], { encoding: false }),
-            zip(zipFileName),
+            zip(zipFileName, { modifiedTime }),
             gulp.dest(DIST_DIR),
             async files => {
                 for await (const file of files) {

@@ -809,7 +809,8 @@ async function writeImmutableDryRunFile(targetPath, content) {
             }
             const existing = await FS.promises.readFile(targetPath);
             if (!existing.equals(content)) {
-                throw new Error(`Dry-run object ${targetPath} already exists with different bytes. Use a new release version.`);
+                throw new Error(`Dry-run object ${targetPath} already exists with different bytes. ` +
+                    'Retry with the original build artifacts or publish a new release version.');
             }
         }
     } finally {

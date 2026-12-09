@@ -27,10 +27,11 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     const dist = 'build/dist';
     const base = 'https://code.highcharts.com/';
     const file = `Highcharts-Dashboards-${version}.zip`;
+    const versioned = 'zips/' + file;
     const latest = 'zips/Highcharts-Dashboards-latest.zip';
     const digest = createHash('sha512').update('archive').digest('hex');
     await mkdir(`${dist}/dashboards/js-gzip`, { recursive: true });
-    const scripts = Array.from({ length: 10 }, (_, i) => `script-${i}.js`);
+    const scripts = Array.from({ length: 20 }, (_, i) => `script-${i}.js`);
     for (const script of scripts) {
         await writeFile(`${dist}/dashboards/js-gzip/${script}`, 'script');
     }
@@ -41,6 +42,11 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     const mutableUrls = ['', major + '/', `${major}.${minor}/`].flatMap(
         prefix => assets.map(asset => `${base}dashboards/${prefix}${asset}`)
     );
+    const versionedUrls = [versioned, versioned + '.sha512'].map(key => base + key);
+    const releaseUrls = [
+        ...versionedUrls, ...mutableUrls,
+        ...[latest, latest + '.sha512', 'products.json', 'products.js'].map(key => base + key)
+    ];
     await writeFile(`${dist}/${file}`, 'archive');
     await writeFile(`${dist}/${file}.sha512`, `${digest}  ${file}\n`);
     await writeFile(`${dist}/products.js`, 'var products = {};');
@@ -53,9 +59,14 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
 
     const saved = new Map();
     const purges = [];
-    let failure;
-    let failedBatch;
+    const failedBatches = new Map();
+    let failPurgeBatches;
+    let failedWrite;
+    let invalidLatestMetadata;
     t.mock.method(S3.prototype, 'getObject', async ({ Key }) => {
+        if (Key === versioned) {
+            return { Body: [saved.get(Key).Body] };
+        }
         assert.equal(Key, 'products.json');
         const body = saved.get(Key)?.Body.toString() ?? '{}';
         return {
@@ -71,9 +82,9 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         }
         const object = saved.get(Key);
         let metadata = object.Metadata;
-        if (Key === latest && failure === 'missing digest') {
+        if (Key === latest && invalidLatestMetadata === 'missing digest') {
             metadata = {};
-        } else if (Key === latest && failure === 'invalid digest') {
+        } else if (Key === latest && invalidLatestMetadata === 'invalid digest') {
             metadata = { sha512: 'invalid' };
         }
         return {
@@ -82,14 +93,13 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         };
     });
     const putObject = t.mock.method(S3.prototype, 'putObject', async params => {
-        if (failure === 'script upload' && params.Key === 'dashboards/' + scripts[0]) {
-            throw new Error('script upload failed');
+        if (params.Key === failedWrite) {
+            throw new Error('S3 upload failed for ' + failedWrite);
         }
-        if (failure === 'Grid asset upload' && params.Key === 'grid-lite/script.js') {
-            throw new Error('Grid Lite asset upload failed');
-        }
-        if (failure === 'ZIP upload' && params.Key === latest) {
-            throw new Error('ZIP upload failed');
+        if (params.IfNoneMatch === '*' && saved.has(params.Key)) {
+            throw Object.assign(new Error('Already exists: ' + params.Key), {
+                $metadata: { httpStatusCode: 412 }
+            });
         }
         if (params.Key.endsWith('.sha512')) {
             assert.ok(saved.has(params.Key.slice(0, -7)), 'ZIP upload must complete first');
@@ -100,16 +110,9 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     t.mock.method(Cloudflare.prototype, 'fetchWithTimeout', async (url, request) => {
         assert.equal(new URL(url).pathname, '/client/v4/zones/zone/purge_cache');
         const { files } = JSON.parse(request.body);
-        const firstLatestPurge = !purges.some(purge => purge.files.includes(base + latest));
-        purges.push({ files, uploaded: new Set(saved.keys()) });
-        if (failure === 'asset purge' && !failedBatch && files.some(f => mutableUrls.includes(f))) {
-            failedBatch = files[0];
-        }
-        if (
-            (failedBatch && files.includes(failedBatch)) ||
-            (files.includes(base + latest) && (failure === 'ZIP purge' || firstLatestPurge)) ||
-            (failure === 'manifest purge' && files.includes(base + 'products.json'))
-        ) {
+        purges.push({ files, uploaded: new Set(saved.keys()), writes: putObject.mock.callCount() });
+        if (failedBatches.size < failPurgeBatches || failedBatches.has(files[0])) {
+            failedBatches.set(files[0], files);
             return Response.json({ errors: [{ message: 'rate limited' }] }, {
                 status: 429, headers: { 'retry-after-ms': '1' }
             });
@@ -118,32 +121,27 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     });
 
     t.beforeEach(() => {
-        failure = void 0;
-        failedBatch = void 0;
+        failPurgeBatches = 0;
+        failedBatches.clear();
+        failedWrite = void 0;
+        invalidLatestMetadata = void 0;
         saved.clear();
         purges.length = 0;
     });
 
-    function assertAssetPurges() {
-        const attempted = new Set(purges.flatMap(purge => purge.files));
-        for (const target of mutableUrls) {
-            assert.ok(attempted.has(target), `Missing purge for ${target}`);
-        }
-        for (const { files, uploaded } of purges) {
-            assert.ok(files.length <= 30, 'A purge request may contain at most 30 URLs');
-            for (const target of files) {
-                assert.ok(uploaded.has(target.slice(base.length)), `Premature purge for ${target}`);
-            }
+    function assertPurges(expected, { retries = false } = {}) {
+        const requested = purges.flatMap(purge => purge.files);
+        assert.deepEqual((retries ? Array.from(new Set(requested)) : requested).sort(), expected.slice().sort());
+        for (const { files, uploaded, writes } of purges) {
+            assert.ok(files.length > 0 && files.length <= 30, 'A purge request must contain 1 to 30 URLs');
+            assert.deepEqual(uploaded, new Set(saved.keys()), 'All uploads must settle before any purge');
+            assert.equal(writes, putObject.mock.callCount(), 'No S3 writes should start after the first purge');
         }
     }
 
-    await t.test('purges uploaded assets and checksum pairs before the manifests', async () => {
+    await t.test('purges all release URLs after publishing archives, assets and manifests', async () => {
         await upload();
-        assertAssetPurges();
-        assert.deepEqual(purges.at(-1).files, [base + 'products.js', base + 'products.json']);
-        assert.equal(purges.filter(purge => purge.files.includes(base + latest)).length, 2);
-        assert.ok(purges.some(({ files }) => files.includes(base + latest + '.sha512')));
-        assert.ok(purges.some(({ files }) => files.includes(base + 'zips/' + file + '.sha512')));
+        assertPurges(releaseUrls);
         assert.equal(saved.get(latest).Metadata.sha512, digest);
         assert.equal(saved.get(latest + '.sha512').Body.toString(), `${digest}  Highcharts-Dashboards-latest.zip\n`);
         assert.match(saved.get(latest).ContentType, /^application\/zip/u);
@@ -152,8 +150,16 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         assert.equal(saved.get(latest + '.sha512').CacheControl, 'no-cache');
     });
 
+    await t.test('purges a verified existing versioned ZIP on retry', async () => {
+        const existing = { Body: Buffer.from('archive') };
+        saved.set(versioned, existing);
+        await upload();
+        assert.equal(saved.get(versioned), existing);
+        assertPurges(releaseUrls);
+    });
+
     async function assertInvalidLatestMetadata(reason) {
-        failure = reason;
+        invalidLatestMetadata = reason;
         await assert.rejects(upload(), /invalid SHA-512 metadata/u);
         assert.ok(saved.has(latest));
         assert.equal(saved.has('products.json'), false);
@@ -164,54 +170,71 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     }
 
     await t.test('purges assets even when a ZIP upload fails', async () => {
-        failure = 'ZIP upload';
-        await assert.rejects(upload(), /ZIP upload failed/u);
-        assertAssetPurges();
+        failedWrite = latest;
+        await assert.rejects(upload(), /S3 upload failed/u);
+        assertPurges([...versionedUrls, ...mutableUrls]);
+        assert.equal(saved.has(latest), false);
         assert.equal(saved.has(latest + '.sha512'), false);
         assert.equal(saved.has('products.json'), false);
     });
 
-    await t.test('attempts remaining asset batches after a persistent 429 and rejects publication', async () => {
-        failure = 'asset purge';
+    await t.test('drains the purge queue and reports every URL in failed batches after publication', async () => {
+        failPurgeBatches = 2;
         await assert.rejects(upload(), error => {
             assert.equal(error.name, 'AggregateError');
-            assert.equal(error.errors[0].cause.status, 429);
-            assert.ok(error.errors[0].message.includes(failedBatch));
+            assert.equal(error.errors.length, failPurgeBatches);
+            for (const files of failedBatches.values()) {
+                assert.ok(purges.filter(purge => purge.files[0] === files[0]).length > 1);
+            }
+            assert.deepEqual(
+                new Set(error.message.match(/https:\/\/code\.highcharts\.com\/[^\s,]+/gu)),
+                new Set(Array.from(failedBatches.values()).flat())
+            );
+            assert.ok(error.errors.every(failure => failure.cause.status === 429));
             return true;
         });
-        assert.ok(failedBatch);
-        assert.ok(purges.filter(({ files }) => files.includes(failedBatch)).length > 1);
-        assertAssetPurges();
-        assert.equal(saved.has('products.json'), false);
-    });
-
-    await t.test('rejects an exhausted ZIP purge after purging assets', async () => {
-        failure = 'ZIP purge';
-        await assert.rejects(upload(), { status: 429 });
-        assertAssetPurges();
-        assert.equal(saved.has('products.json'), false);
-    });
-
-    await t.test('reports a failed manifest purge', async () => {
-        failure = 'manifest purge';
-        await assert.rejects(upload(), { status: 429 });
+        assert.equal(failedBatches.size, failPurgeBatches);
+        assertPurges(releaseUrls, { retries: true });
+        assert.ok(purges.some(({ files }) => !failedBatches.has(files[0])));
         assert.ok(saved.has('products.json'));
+        assert.ok(saved.has('products.js'));
+    });
+
+    async function assertPartialWrite(key, expected) {
+        failedWrite = key;
+        await assert.rejects(upload(), { message: 'S3 upload failed for ' + key });
+        assertPurges(expected);
+        assert.equal(saved.has(key), false);
+        assert.equal(saved.has('products.json'), key === 'products.js');
+    }
+
+    for (const [key, expected] of [
+        [versioned + '.sha512', [base + versioned]],
+        [latest + '.sha512', [...versionedUrls, ...mutableUrls, base + latest]],
+        ['products.js', releaseUrls.filter(url => url !== base + 'products.js')]
+    ]) {
+        await t.test('purges successful writes after an S3 failure for ' + key, () =>
+            assertPartialWrite(key, expected));
+    }
+
+    await t.test('reports both S3 and purge failures after a partial release', async () => {
+        failedWrite = versioned + '.sha512';
+        failPurgeBatches = 1;
+        await assert.rejects(upload(), error => {
+            assert.equal(error.name, 'AggregateError');
+            assert.equal(error.errors.length, 2);
+            assert.ok(error.message.includes('S3 upload failed for ' + failedWrite));
+            assert.ok(error.message.includes(base + versioned));
+            return true;
+        });
+        assertPurges([base + versioned], { retries: true });
+        assert.deepEqual([...saved.keys()], [versioned], 'Dependent uploads must not start');
     });
 
     await t.test('purges successful mutable writes before reporting a partial asset upload', async () => {
-        failure = 'script upload';
-        await assert.rejects(upload(), /script upload failed/u);
-        const failed = base + 'dashboards/' + scripts[0];
-        const assetPurges = purges.filter(({ files }) => files.some(url => mutableUrls.includes(url)));
-        assert.deepEqual(
-            assetPurges.flatMap(({ files }) => files).sort(),
-            mutableUrls.filter(url => url !== failed).sort()
-        );
-        for (const { files, uploaded } of assetPurges) {
-            for (const url of files) {
-                assert.ok(uploaded.has(url.slice(base.length)), 'Purge must follow completed upload');
-            }
-        }
+        failedWrite = 'dashboards/' + scripts[0];
+        await assert.rejects(upload(), /S3 upload failed/u);
+        assertPurges([...versionedUrls, ...mutableUrls.filter(url => url !== base + failedWrite)]);
         assert.equal(saved.has(latest), false);
         assert.equal(saved.has('products.js'), false);
         assert.equal(saved.has('products.json'), false);
@@ -288,9 +311,9 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     await assert.rejects(upload(), /Missing folder build\/dist\/grid-pro\/js-gzip/u);
     assert.equal(putObject.mock.callCount(), writesBefore);
 
-    await t.test('waits for all Grid asset purges and withholds both latest ZIPs when Lite fails', async () => {
+    await t.test('purges successful Grid asset writes and withholds both latest ZIPs when Lite fails', async () => {
         delete argv.skipRoot;
-        failure = 'Grid asset upload';
+        failedWrite = 'grid-lite/script.js';
         const products = {};
         for (const [product, { distpath }] of Object.entries(grid.products)) {
             const directory = dist + distpath + '/js-gzip';
@@ -302,7 +325,7 @@ test('publishes ZIPs, checksums and CDN purges in release order', async t => {
         await writeFile(dist + '/products.json', JSON.stringify(products));
 
         const firstCall = putObject.mock.callCount();
-        await assert.rejects(upload(), /Grid Lite asset upload failed/u);
+        await assert.rejects(upload(), /S3 upload failed for grid-lite/u);
 
         const [gridMajor, gridMinor] = grid.version.split('.');
         const proAliases = ['', gridMajor + '/', `${gridMajor}.${gridMinor}/`];

@@ -95,7 +95,7 @@ async function readManifestBase(session) {
     );
 }
 
-async function updateManifest(key, session, prepare, isCurrent) {
+async function updateManifest(key, session, prepare, recordWrite, isCurrent) {
     for (let attempt = 1; attempt <= 5; ++attempt) {
         const update = await prepare();
         if (!update) {
@@ -114,6 +114,7 @@ async function updateManifest(key, session, prepare, isCurrent) {
             }
             continue;
         }
+        recordWrite?.(key);
         if (!isCurrent || await isCurrent(content)) {
             return true;
         }
@@ -121,7 +122,7 @@ async function updateManifest(key, session, prepare, isCurrent) {
     throw new Error(`Could not publish a current ${key} after 5 attempts`);
 }
 
-async function publishProductManifests(session, updates, releaseId) {
+async function publishProductManifests(session, updates, releaseId, recordWrite) {
     const published = await updateManifest('products.json', session, async () => {
         // Read the destination ETag before checking which aliases we still own.
         const current = await readManifestBase(session);
@@ -146,7 +147,7 @@ async function publishProductManifests(session, updates, releaseId) {
             content: JSON.stringify(products, null, 4) + '\n',
             condition: current ? { IfMatch: current.ETag } : { IfNoneMatch: '*' }
         };
-    });
+    }, recordWrite);
     if (!published) {
         return;
     }
@@ -161,7 +162,7 @@ async function publishProductManifests(session, updates, releaseId) {
         // then either be included in our read or cause our write to conflict.
         const condition = await legacyWriteCondition(session);
         return { content: await readLegacyContent(), condition };
-    }, async content => content === await readLegacyContent());
+    }, recordWrite, async content => content === await readLegacyContent());
 }
 
 module.exports = { publishProductManifests, readManifestBase };
