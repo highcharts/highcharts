@@ -286,6 +286,13 @@ class Validator {
             let err: ValidationNotification|undefined;
 
             if (typeof rule === 'string') {
+                if (!Object.hasOwnProperty.call(
+                    Validator.rulesRegistry,
+                    rule
+                )) {
+                    continue;
+                }
+
                 ruleDef = Validator.rulesRegistry[rule];
                 err = validationNotifications?.[rule];
             } else {
@@ -296,16 +303,18 @@ class Validator {
                 continue;
             }
 
-            let validateFn: ValidateFunction;
+            let validateFn: RuleKey|ValidateFunction|undefined;
 
             if (typeof ruleDef.validate === 'string') {
-                const predefinedRules = (
-                    Validator.rulesRegistry[ruleDef.validate]
-                ) as RuleDefinition;
-                validateFn =
-                    predefinedRules?.validate as ValidateFunction;
+                const predefinedRules = Object.hasOwnProperty.call(
+                    Validator.rulesRegistry,
+                    ruleDef.validate
+                ) ?
+                    Validator.rulesRegistry[ruleDef.validate] :
+                    void 0;
+                validateFn = predefinedRules?.validate;
             } else {
-                validateFn = ruleDef.validate as ValidateFunction;
+                validateFn = ruleDef.validate;
             }
 
             const { editModeContent } = cell.column.viewport.cellEditing || {};
