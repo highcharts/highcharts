@@ -55,6 +55,16 @@ export interface SearchOptions {
     columns?: string[];
 
     /**
+     * The delay in milliseconds between the last keystroke in the search input
+     * and applying the search. Each keystroke restarts the delay, so the search
+     * is applied once the user stops typing. Set to `0` to search on every
+     * keystroke.
+     *
+     * @default 0
+     */
+    debounce?: number;
+
+    /**
      * Enable or disable the search input above the table. The `value` filters
      * the rows also without the input.
      *
@@ -267,7 +277,7 @@ function renderInput(this: Grid): void {
             if (input.isConnected) {
                 void applyInputValue(this, input.value);
             }
-        }, 300);
+        }, this.options?.search?.debounce ?? dataProvider.filterDebounce);
     });
 
     // A caption left from a previous render is detached, without siblings.

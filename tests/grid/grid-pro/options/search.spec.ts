@@ -75,6 +75,27 @@ test.describe('Search', () => {
         ).toEqual(['BERGEN', true, true]);
     });
 
+    test('applies the typed value once typing stops', async ({ page }) => {
+        await page.clock.install();
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({ search: { debounce: 1000 } });
+        });
+        await page.locator(input).fill('bergen');
+        await page.clock.runFor(999);
+
+        expect(
+            await page.evaluate((): unknown =>
+                (window as any).grid.options.search.value
+            ),
+            'The value should not be applied before the delay.'
+        ).toBe('john oslo');
+
+        await page.clock.runFor(1);
+        await expect(page.locator(names)).toHaveText([
+            'Ola Nordmann', 'John Berg'
+        ]);
+    });
+
     test('announces the number of found rows', async ({ page }) => {
         const announcer = page.locator('#container [aria-live="polite"]');
 
