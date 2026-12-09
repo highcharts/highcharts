@@ -1,0 +1,22 @@
+#container {
+    height: 500px;
+    min-width: 300px;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+/* Show data labels on series or legend hover */
+.highcharts-data-labels {
+    opacity: 0;
+    transition: opacity 200ms;
+}
+
+.highcharts-data-labels.highcharts-series-hover {
+    opacity: 1;
+}
+
+/* Styled mode only, keeps other labels hidden on legend hover:
+.highcharts-legend-series-active .highcharts-data-labels:not(.highcharts-series-hover) {
+    opacity: 0;
+}
+*/
