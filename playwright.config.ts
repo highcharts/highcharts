@@ -37,18 +37,21 @@ export default defineConfig({
         {
             name: 'highcharts',
             testDir: './tests/highcharts',
+            testIgnore: 'gpu-series/**',
             use: { ...devices['Desktop Chrome'] },
             dependencies: ['setup-highcharts'],
         },
         {
             name: 'highcharts-firefox',
             testDir: './tests/highcharts',
+            testIgnore: 'gpu-series/**',
             use: { ...devices['Desktop Firefox'] },
             dependencies: ['setup-highcharts'],
         },
         {
             name: 'highcharts-webkit',
             testDir: './tests/highcharts',
+            testIgnore: 'gpu-series/**',
             use: { ...devices['Desktop Safari'] },
             dependencies: ['setup-highcharts'],
         },
@@ -194,6 +197,25 @@ export default defineConfig({
             testMatch: '**/*.spec.ts',
             use: { ...devices['Desktop Chrome'] },
             dependencies: ['setup-grid-lite', 'setup-grid-pro'],
+        },
+        {
+            // WebGPU needs a launch flag and a secure origin, the
+            // latter arranged in tests/highcharts/gpu-series/utils.ts.
+            // SwiftShader is what puts the rendered canvas into a
+            // headless screenshot; without it the tests that read pixels
+            // capture an empty frame.
+            name: 'gpu-series',
+            testDir: './tests/highcharts/gpu-series',
+            use: {
+                ...devices['Desktop Chrome'],
+                launchOptions: {
+                    args: [
+                        '--enable-unsafe-webgpu',
+                        '--use-angle=swiftshader'
+                    ]
+                }
+            },
+            dependencies: ['setup-highcharts'],
         },
         {
             // tests for mocking and utils and other playwright behaviour
