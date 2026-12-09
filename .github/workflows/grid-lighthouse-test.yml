@@ -12,7 +12,7 @@ on:
       - 'samples/grid-lite/**'
       - 'samples/grid-pro/**'
       - 'tests/lighthouse/**'
-      - 'tests/sample-files.ts'
+      - 'tests/fixtures.ts'
       - 'ts/Data/**'
       - 'ts/Grid/**'
 
@@ -37,12 +37,12 @@ jobs:
       # The first parent of the merge commit is the target branch
       - name: Resolve revisions
         id: revisions
-        run: echo "reference_sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+        run: echo "base=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
 
       - name: Checkout reference
         uses: actions/checkout@v6
         with:
-          ref: ${{ steps.revisions.outputs.reference_sha }}
+          ref: ${{ steps.revisions.outputs.base }}
 
       - name: Use Node.js lts/*
         uses: actions/setup-node@v6
@@ -75,7 +75,7 @@ jobs:
       - name: Audit reference
         env:
           LIGHTHOUSE_RUN: base
-          REFERENCE_SHA: ${{ steps.revisions.outputs.reference_sha }}
+          REFERENCE_SHA: ${{ steps.revisions.outputs.base }}
         run: |
           tar -xzf "$RUNNER_TEMP/reference-code.tar.gz"
           git restore --source "$REFERENCE_SHA" -- samples/grid-lite

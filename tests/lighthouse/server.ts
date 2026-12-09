@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
-import { buildSamplePage, contentTypes, resolveCodeFile } from '../sample-files';
+import { buildSamplePage, contentTypes, resolveCodeFile } from '../fixtures';
 
 const codeOrigin = 'https://code.highcharts.com/';
 
