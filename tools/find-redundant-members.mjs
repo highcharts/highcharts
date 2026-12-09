@@ -42,10 +42,14 @@ const HELP = [
     'Reports interface members that redeclare an inherited member with the',
     'same type and optionality, and whose doclet adds nothing to the parent',
     'doclet (no own description, every tag repeated with the same value).',
+    'A member is kept if removing it would make it inherit @internal or',
+    '@deprecated, unless its interface or namespace is @internal already.',
     '',
     'PATHS:',
     '  File(s) or directory(ies) under ts/. Directories are searched',
-    '  recursively for *.ts files.',
+    '  recursively for *.ts files. The whole ts/tsconfig.json project is',
+    '  loaded, so module augmentations from other files are seen, but only',
+    '  the given paths are reported.',
     '',
     'OPTIONS:',
     '  --doclets             Report only members that have a doclet, skip',
@@ -191,10 +195,33 @@ function getBaseDoclet(symbol, checker) {
 
 
 /**
+ * Whether a type is the checker's error type, which it uses for types that
+ * fail to resolve. It has the `Any` flag like `any`, and only the internal
+ * `intrinsicName` tells them apart.
+ *
+ * @param {TS.Type} type
+ * Type to check.
+ *
+ * @return {boolean}
+ * True if the type is the error type.
+ */
+function isErrorType(type) {
+    return !!(
+        type.flags & TS.TypeFlags.Any &&
+        type.intrinsicName === 'error'
+    );
+}
+
+
+/**
  * Strict identity: the checker interns primitives, literals and unions, so
  * `Parent['prop']` resolves to the very same type object as the parent's
  * type. Mutual assignability would be too loose, as any two all-optional
  * option interfaces are assignable to each other.
+ *
+ * Types that fail to resolve all become the checker's single error type, so
+ * two different unresolved types would be identical. An error type is never
+ * the same as anything.
  *
  * @param {TS.Type} a
  * Type of the own member.
@@ -206,7 +233,7 @@ function getBaseDoclet(symbol, checker) {
  * True if both are the same type.
  */
 function isSameType(a, b) {
-    return a === b;
+    return a === b && !isErrorType(a);
 }
 
 
@@ -223,6 +250,47 @@ function isReadonly(declaration) {
     return !!(
         TS.getCombinedModifierFlags(declaration) & TS.ModifierFlags.Readonly
     );
+}
+
+
+/**
+ * Whether normalized doclet tags contain a tag, with or without text.
+ *
+ * @param {Array<string>} tags
+ * Tags as created by `tagKey`.
+ *
+ * @param {string} name
+ * Tag name without `@`.
+ *
+ * @return {boolean}
+ * True if the tag is there.
+ */
+function hasTag(tags, name) {
+    return tags.some(tag => tag.startsWith(`@${name} `));
+}
+
+
+/**
+ * Whether a node or one of its parents (interface, namespace, `declare
+ * module`) is `@internal`, so `stripInternal` removes it from the `.d.ts`.
+ *
+ * @param {TS.Node} node
+ * Node to start from.
+ *
+ * @return {boolean}
+ * True if the node is in an internal scope.
+ */
+function isInInternalScope(node) {
+    for (let current = node; current; current = current.parent) {
+        if (
+            TS.getJSDocTags(current)
+                .some(tag => tag.tagName.text === 'internal')
+        ) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 
@@ -301,13 +369,32 @@ function checkInterface(node, checker, args, report) {
             (!own.description || own.description === base.description) &&
             repeatedTags.length === own.tags.length
         );
+        // Without the member, it would inherit `@internal` (and vanish from
+        // the `.d.ts` through `stripInternal`) or `@deprecated`.
+        const sameVisibility = (
+            (
+                !hasTag(base.tags, 'internal') ||
+                hasTag(own.tags, 'internal') ||
+                isInInternalScope(node)
+            ) &&
+            (
+                !hasTag(base.tags, 'deprecated') ||
+                hasTag(own.tags, 'deprecated')
+            )
+        );
         const where = `${checker.typeToString(baseType)}.${name}`;
 
         if (args.doclets && !own.hasDoclet) {
             continue;
         }
 
-        if (sameOptional && sameReadonly && sameType && docletAddsNothing) {
+        if (
+            sameOptional &&
+            sameReadonly &&
+            sameType &&
+            sameVisibility &&
+            docletAddsNothing
+        ) {
             report(member, `${node.name.text}.${name} is redundant, ` + (
                 own.hasDoclet ?
                     `doclet repeats ${where}: ` + ([
@@ -367,11 +454,16 @@ function main() {
         {},
         { ...TS.sys, onUnRecoverableConfigFileDiagnostic: () => void 0 }
     );
-    const program = TS.createProgram(files, {
-        ...config.options,
-        composite: false,
-        noEmit: true
-    });
+    // Load the whole project, so that module augmentations in files that
+    // the given paths don't import still extend the parent interfaces.
+    const program = TS.createProgram(
+        [...new Set([...config.fileNames, ...files])],
+        {
+            ...config.options,
+            composite: false,
+            noEmit: true
+        }
+    );
     const checker = program.getTypeChecker();
     const cwd = process.cwd();
     const findings = [];
