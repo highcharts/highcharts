@@ -80,6 +80,7 @@ test.describe('Search', () => {
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({ search: { debounce: 1000 } });
         });
+        await page.clock.pauseAt(Date.now() + 1000);
         await page.locator(input).fill('bergen');
         await page.clock.runFor(999);
 
@@ -91,6 +92,7 @@ test.describe('Search', () => {
         ).toBe('john oslo');
 
         await page.clock.runFor(1);
+        await page.clock.resume();
         await expect(page.locator(names)).toHaveText([
             'Ola Nordmann', 'John Berg'
         ]);
@@ -182,7 +184,10 @@ test.describe('Search', () => {
             }, true, true);
         });
 
-        await expect(page.locator(names)).toHaveCount(0);
+        await expect(
+            page.locator(names),
+            'The salary column is not displayed, so it is not searched.'
+        ).toHaveCount(0);
 
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({
@@ -201,7 +206,10 @@ test.describe('Search', () => {
             });
         });
 
-        await expect(page.locator(names)).toHaveCount(0);
+        await expect(
+            page.locator(names),
+            'A datetime column is not searched by default.'
+        ).toHaveCount(0);
     });
 
     test('searches the values of the row groups', async ({ page }) => {
@@ -212,7 +220,21 @@ test.describe('Search', () => {
             });
         });
 
-        await expect(page.locator('tbody .hcg-row')).toHaveCount(1);
+        await expect(
+            page.locator('tbody .hcg-row'),
+            'Only the Bergen group should be left.'
+        ).toHaveCount(1);
+
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                search: { columns: ['city'] }
+            });
+        });
+
+        await expect(
+            page.locator('tbody .hcg-row'),
+            'The hidden groupBy column can be searched explicitly.'
+        ).toHaveCount(1);
     });
 
     test('maps the columns to their data columns', async ({ page }) => {
@@ -227,7 +249,10 @@ test.describe('Search', () => {
             }, true, true);
         });
 
-        await expect(page.locator(names)).toHaveCount(0);
+        await expect(
+            page.locator(names),
+            'The disabled town column is not searched.'
+        ).toHaveCount(0);
 
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({

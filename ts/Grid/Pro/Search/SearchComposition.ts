@@ -30,11 +30,13 @@ import type {
 
 import { defaultOptions } from '../../Core/Defaults.js';
 import Globals from '../../Core/Globals.js';
-import GridUtils from '../../Core/GridUtils.js';
+import {
+    formatText,
+    joinClassNames,
+    makeHTMLElement
+} from '../../Core/GridUtils.js';
 import { hasDataTableProvider } from '../../Core/Data/DataProvider.js';
 import { addEvent, merge, pushUnique } from '../../../Shared/Utilities.js';
-
-const { formatText, joinClassNames, makeHTMLElement } = GridUtils;
 
 
 /* *
@@ -66,7 +68,7 @@ export interface SearchOptions {
 
     /**
      * Enable or disable the search input above the table. The `value` filters
-     * the rows also without the input.
+     * the rows also when the input is disabled.
      *
      * @default false
      */
@@ -146,12 +148,14 @@ function onGetFilterConditions(
     e: { conditions: FilterCondition[] }
 ): void {
     const { columnPolicy, dataProvider, options = {}, querying } = this;
-    const { data, header, search = {} } = options;
+    const { columnDefaults, data, header, search = {} } = options;
     const terms = search.value?.match(/\S+/g);
 
     if (!terms || !hasDataTableProvider(dataProvider)) {
         return;
     }
+
+    const table = dataProvider.getDataTable();
 
     const columnIds = search.columns || columnPolicy.getColumnsForRender(
         this.getColumnIds(header || [], false),
@@ -159,17 +163,21 @@ function onGetFilterConditions(
         columnPolicy.getAvailableSourceColumnIds() || [],
         options.columns?.map((column): string => column.id)
     ).filter((id): boolean => (
-        columnPolicy.getIndividualColumnOptions(id)?.dataType !== 'datetime'
-    ));
+        columnPolicy.getIndividualColumnOptions(id)?.dataType ??
+            columnDefaults?.dataType
+    ) !== 'datetime');
 
     for (const value of terms) {
         const conditions: FilterCondition[] = [];
 
         for (const columnId of columnIds) {
             const sourceColumnId = columnPolicy.getColumnSourceId(columnId);
+            // Hidden `groupBy` columns exist only in the source table.
             const condition = (
-                sourceColumnId &&
-                !columnPolicy.isColumnUnbound(columnId) &&
+                sourceColumnId && (
+                    table?.hasColumns([sourceColumnId]) ||
+                    !columnPolicy.isColumnUnbound(columnId)
+                ) &&
                 querying.filtering.createColumnCondition(
                     columnId,
                     sourceColumnId,
@@ -202,7 +210,8 @@ async function applyInputValue(grid: Grid, value: string): Promise<void> {
     await grid.update({ search: { value } });
 
     const { accessibility, dataProvider, options } = grid;
-    const lang = options?.lang?.accessibility?.search?.announcements;
+    const announcementsLang =
+        options?.lang?.accessibility?.search?.announcements;
 
     if (
         accessibility &&
@@ -210,7 +219,11 @@ async function applyInputValue(grid: Grid, value: string): Promise<void> {
         options?.accessibility?.announcements?.filtering
     ) {
         accessibility.announce(formatText(
-            (value.trim() ? lang?.searchApplied : lang?.searchCleared) || '',
+            (
+                value.trim() ?
+                    announcementsLang?.searchApplied :
+                    announcementsLang?.searchCleared
+            ) || '',
             {
                 value,
                 rowsCount: await dataProvider.getPrePaginationRowCount()
@@ -244,8 +257,7 @@ function onProcessUpdateDiff(this: Grid, e: ProcessUpdateDiffEvent): void {
  */
 function renderInput(this: Grid): void {
     const { captionElement, contentWrapper, dataProvider, options } = this;
-    const label = options?.lang?.search;
-    let timeout: number | undefined;
+    const label = options?.lang?.search || '';
 
     delete this.searchInput;
 
@@ -266,11 +278,12 @@ function renderInput(this: Grid): void {
             )
         }
     );
+    let timeout: number | undefined;
 
     input.type = 'search';
     input.value = options.search.value || '';
-    input.placeholder = label || '';
-    input.setAttribute('aria-label', label || '');
+    input.placeholder = label;
+    input.setAttribute('aria-label', label);
     input.addEventListener('input', (): void => {
         clearTimeout(timeout);
         timeout = setTimeout((): void => {
@@ -348,7 +361,7 @@ declare module '../../Core/Options' {
          * The search options for the grid, filtering the rows by text across
          * columns.
          *
-         * @sample grid-pro/options/search
+         * @sample grid-pro/options/search Search
          */
         search?: SearchOptions;
     }

@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: LicenseRef-Highcharts */
 
 /* Grid Pro search */
-.hcg-container .hcg-search {
+.hcg-container :where(.hcg-search) {
     --ig-input-font-family: var(--hcg-input-font-family, var(--ig-font-family));
     --ig-input-font-size: var(--hcg-input-font-size, var(--ig-font-size));
+}
 
+.hcg-container .hcg-search {
     align-self: flex-start;
 
     /* Grows with the text, where supported */
