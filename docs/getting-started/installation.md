@@ -2,7 +2,7 @@
 description: >-
   Choose an installation method for Highcharts Core, Stock, Maps, or Gantt.
   Load product bundles and optional modules in the right order using npm,
-  browser imports, script tags, or self-hosted files.
+  browser imports, script tags, or self-hosted files, and verify a downloaded ZIP.
 ---
 
 Installation
@@ -176,11 +176,11 @@ The same loading rules apply: start with the base product or bundle, then add an
 
 ### Verify a downloaded ZIP
 
-For releases that include a SHA-512 checksum, append `.sha512` to the ZIP URL to download the checksum file. Save both files in the same folder with their original names. Run the command for your platform from that folder, substituting your ZIP filename for `Highcharts-latest.zip`.
+For releases that include a SHA-512 checksum, choose a versioned ZIP and append `.sha512` to its URL to download the matching checksum file. A `-latest.zip` URL can change between the two downloads. Save both files in the same folder with their original names. Run the command for your platform from that folder, replacing `Highcharts-VERSION.zip` with the filename you downloaded.
 
-- **Linux:** `sha512sum -c Highcharts-latest.zip.sha512`
-- **macOS:** `shasum -a 512 -c Highcharts-latest.zip.sha512`
-- **Windows PowerShell:** `(Get-FileHash .\Highcharts-latest.zip -Algorithm SHA512 -ErrorAction Stop).Hash -eq ((Get-Content .\Highcharts-latest.zip.sha512 -Raw -ErrorAction Stop) -split ' ')[0]`
+- **Linux:** `sha512sum -c Highcharts-VERSION.zip.sha512`
+- **macOS:** `shasum -a 512 -c Highcharts-VERSION.zip.sha512`
+- **Windows PowerShell:** `(Get-FileHash .\Highcharts-VERSION.zip -Algorithm SHA512 -ErrorAction Stop).Hash -eq ((Get-Content .\Highcharts-VERSION.zip.sha512 -Raw -ErrorAction Stop) -split ' ')[0]`
 
 A match prints `OK` on Linux and macOS or `True` in PowerShell. This checks that the downloaded bytes match the checksum supplied by the CDN.
 

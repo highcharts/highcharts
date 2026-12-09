@@ -258,6 +258,15 @@ test('merges release metadata against current S3 objects', async t => {
         assert.equal(putObject.mock.callCount(), writesBefore);
     });
 
+    await t.test('rejects a stale local version even when the ZIP URL and checksum match', async () => {
+        const stale = { ...release, nr: '1.0.0' };
+        await writeFile(`${directory}/${json}`, JSON.stringify({ [dashboards]: stale }));
+        const writesBefore = putObject.mock.callCount();
+        await assert.rejects(upload(), /products\.json does not match Highcharts-Dashboards-/u);
+        assert.equal(putObject.mock.callCount(), writesBefore);
+        assertManifests(origin);
+    });
+
     await t.test('rejects an origin entry missing its date before any upload', async () => {
         save(json, JSON.stringify({ ...origin, [grid]: { nr: olderGrid.nr } }));
         const writesBefore = putObject.mock.callCount();

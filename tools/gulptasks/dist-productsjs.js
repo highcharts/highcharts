@@ -36,6 +36,10 @@ const PRODUCT_NAMES = {
  *
  * */
 
+function getManifestVersion(family, version) {
+    return family === 'Highcharts' ? version.split('-')[0] : version;
+}
+
 function validateProductVersion(name, entry) {
     if (typeof entry?.date !== 'string' || typeof entry.nr !== 'string' || !entry.nr.trim()) {
         throw new Error(`Invalid date or version for ${name} in products.json`);
@@ -105,7 +109,7 @@ async function distProductsJS(options) {
         version = release;
     }
 
-    const nr = distProduct === 'Highcharts' ? version.split('-')[0] : version;
+    const nr = getManifestVersion(distProduct, version);
     for (const name of PRODUCT_NAMES[distProduct]) {
         const zipName = getZipFileName(name, version);
         const zipURL = `https://code.highcharts.com/zips/${zipName}`;
@@ -143,6 +147,7 @@ gulp.task('dist-productsjs', distProductsJS);
 
 module.exports = {
     formatLegacyProducts,
+    getManifestVersion,
     validateProductVersion,
     writeProducts,
     distProductsJS

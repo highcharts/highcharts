@@ -7,8 +7,13 @@ const gulp = require('gulp');
 const { createHash, hash, randomUUID } = require('node:crypto');
 const glob = require('glob');
 const fs = require('fs');
-const { formatLegacyProducts, validateProductVersion } = require('./dist-productsjs');
-const { publishProductManifests, readManifestBase } = require('./lib/publish-product-manifests');
+const { formatLegacyProducts, getManifestVersion, validateProductVersion } = require('./dist-productsjs');
+const {
+    publishProductManifests,
+    readManifestBase,
+    readObjectWriteCondition,
+    updateCurrentObject
+} = require('./lib/publish-product-manifests');
 const { getZipFileName } = require('./utils');
 const log = require('../libs/log');
 const { isDirectory, isDotEntry } = require('../libs/fs');
@@ -80,7 +85,7 @@ function toS3FilePath(filePath, localPath, cdnPath, version = false) {
     };
 }
 
-function readReleaseZip(productName, version, manifest) {
+function readReleaseZip(productName, version, manifest, expectedManifestVersion) {
     const zipName = getZipFileName(productName, version);
     const zipPath = `${DIST_DIR}/${zipName}`;
 
@@ -94,7 +99,11 @@ function readReleaseZip(productName, version, manifest) {
     if (manifest !== void 0) {
         const entry = manifest[productName];
         validateProductVersion(productName, entry);
-        if (entry.zipSha512 !== digest || entry.zipURL !== `https://code.highcharts.com/zips/${zipName}`) {
+        if (
+            entry.nr !== expectedManifestVersion ||
+            entry.zipSha512 !== digest ||
+            entry.zipURL !== `https://code.highcharts.com/zips/${zipName}`
+        ) {
             throw new Error(`products.json does not match ${zipName}. Run gulp dist-productsjs again.`);
         }
     }
@@ -139,33 +148,33 @@ async function ensureVersionedZip(zip, key, session) {
 
 async function publishLatestZip(zip, name, session, releaseId, recordWrite) {
     const key = `zips/${name}`;
+    const sidecar = key + '.sha512';
     const cache = { CacheControl: 'no-cache' };
     const metadata = { sha512: zip.digest, releaseid: releaseId };
     await uploadFile(zip.path, key, session, void 0, { ...cache, Metadata: metadata }, zip.content);
     recordWrite(key);
 
-    let digest = zip.digest;
-    for (;;) {
-        await uploadFile(
-            zip.path + '.sha512', key + '.sha512', session, void 0, cache,
-            `${digest}  ${name}\n`
-        );
-        recordWrite(key + '.sha512');
-        if (session.dryrun) {
-            return;
-        }
-        // Check after the sidecar PUT so a delayed writer repairs its own
-        // stale checksum, even when another release republishes identical bytes.
+    async function readLatestChecksum() {
         const { Metadata } = await session.region.headObject({ Bucket: session.bucket, Key: key });
-        const current = Metadata?.sha512;
-        if (current === digest) {
-            return;
-        }
-        if (typeof current !== 'string' || !/^[a-f0-9]{128}$/u.test(current)) {
+        const digest = Metadata?.sha512;
+        if (typeof digest !== 'string' || !/^[a-f0-9]{128}$/u.test(digest)) {
             throw new Error(`Missing or invalid SHA-512 metadata on ${key}`);
         }
-        digest = current;
+        return `${digest}  ${name}\n`;
     }
+
+    if (session.dryrun) {
+        await uploadFile(zip.path + '.sha512', sidecar, session, void 0, cache, `${zip.digest}  ${name}\n`);
+        recordWrite(sidecar);
+        return;
+    }
+
+    // Keep verifying after the PUT because identical checksum bytes can restore an older ETag.
+    await updateCurrentObject(sidecar, session, async () => {
+        // Read the checksum ETag before the ZIP to fence out delayed writes.
+        const condition = await readObjectWriteCondition(session, sidecar);
+        return { content: await readLatestChecksum(), options: { ...cache, ...condition } };
+    }, recordWrite, async content => content === await readLatestChecksum());
 }
 
 /**
@@ -313,14 +322,14 @@ async function publishRelease(packages, options, session, manifest, recordWrite)
  */
 async function distUploadCode() {
     const argv = require('yargs').argv;
-    const properties = (() => {
+    const [family, properties] = (() => {
         switch (argv.product) {
             case 'Grid':
-                return require('./grid/build-properties.json');
+                return ['Grid', require('./grid/build-properties.json')];
             case 'Dashboards':
-                return require('./dashboards/build-properties.json');
+                return ['Dashboards', require('./dashboards/build-properties.json')];
             default:
-                return require('../../build-properties.json');
+                return ['Highcharts', require('../../build-properties.json')];
         }
     })();
     const names = Object.keys(properties.products);
@@ -344,13 +353,14 @@ async function distUploadCode() {
     }
 
     const manifest = argv.skipRoot ? void 0 : JSON.parse(fs.readFileSync(`${DIST_DIR}/products.json`, 'utf8'));
+    const expectedManifestVersion = getManifestVersion(family, properties.version);
     const packages = productNames.map(productName => {
         const props = { name: productName, ...properties.products[productName], version: properties.version };
         const gzippedFileDir = `${DIST_DIR}${props.distpath}/js-gzip`;
         if (!isDirectory(gzippedFileDir)) {
             throw new Error(`Missing folder ${gzippedFileDir}`);
         }
-        return { props, zip: readReleaseZip(productName, props.version, manifest) };
+        return { props, zip: readReleaseZip(productName, props.version, manifest, expectedManifestVersion) };
     });
     const options = {
         bucket,

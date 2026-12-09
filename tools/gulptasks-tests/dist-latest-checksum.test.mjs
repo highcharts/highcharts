@@ -55,7 +55,13 @@ test('overlapping releases publish matching latest ZIPs, checksums and manifests
         objects.set(Key, { bytes: Buffer.from(Body), ETag, Metadata });
         return { ETag };
     }
+    let failAliasRead;
     t.mock.method(S3.prototype, 'headObject', async ({ Key }) => {
+        if (Key === alias && failAliasRead) {
+            const error = failAliasRead;
+            failAliasRead = void 0;
+            throw error;
+        }
         const object = objects.get(Key);
         if (!object) {
             throw s3Error('NotFound', 404);
@@ -138,4 +144,23 @@ test('overlapping releases publish matching latest ZIPs, checksums and manifests
     for (const [scenario, key, releases] of scenarios) {
         await t.test(scenario, () => checkOverlap(key, releases));
     }
+
+    await t.test('a delayed checksum write preserves a completed release when the next alias read fails', async () => {
+        objects.clear();
+        await publish(...initial);
+        const readError = s3Error('ServiceUnavailable', 503);
+        beforePut = {
+            key: sidecar,
+            async publishWinner() {
+                await publish(...second);
+                failAliasRead = readError;
+            }
+        };
+
+        await assert.rejects(publish(...delayed), readError);
+
+        assert.deepEqual(objects.get(alias).bytes, Buffer.from(second[1]));
+        assert.equal(objects.get(sidecar).bytes.toString(), digest(second[1]) + '  ' + latest + '\n');
+        assert.equal(JSON.parse(objects.get('products.json').bytes)[product].nr, second[0]);
+    });
 });

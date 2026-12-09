@@ -27,11 +27,11 @@ async function readProducts(session) {
     return { products: parseProducts(await Body.transformToString(), session.bucket), ETag };
 }
 
-async function legacyWriteCondition(session) {
+async function readObjectWriteCondition(session, key) {
     try {
         const { ETag } = await session.region.headObject({
             Bucket: session.bucket,
-            Key: 'products.js'
+            Key: key
         });
         return { IfMatch: ETag };
     } catch (error) {
@@ -80,7 +80,7 @@ async function readManifestBase(session) {
         }
     } else {
         const current = await readProductsIfPresent(session);
-        if (current || (await legacyWriteCondition(session)).IfNoneMatch === '*') {
+        if (current || (await readObjectWriteCondition(session, 'products.js')).IfNoneMatch === '*') {
             return current;
         }
         // A concurrent release may have created both objects since our first GET.
@@ -95,18 +95,18 @@ async function readManifestBase(session) {
     );
 }
 
-async function updateManifest(key, session, prepare, recordWrite, isCurrent) {
+async function updateCurrentObject(key, session, prepare, recordWrite, isCurrent) {
     for (let attempt = 1; attempt <= 5; ++attempt) {
         const update = await prepare();
         if (!update) {
             return false;
         }
-        const { content, condition } = update;
-        if (!condition.IfMatch && condition.IfNoneMatch !== '*') {
+        const { content, options } = update;
+        if (!options.IfMatch && options.IfNoneMatch !== '*') {
             throw new Error('Missing S3 ETag for ' + key);
         }
         try {
-            await putS3Object(key, content, condition, session);
+            await putS3Object(key, content, options, session);
         } catch (error) {
             const status = error.$metadata?.httpStatusCode;
             if (attempt >= 5 || (status !== 412 && status !== 409)) {
@@ -123,7 +123,7 @@ async function updateManifest(key, session, prepare, recordWrite, isCurrent) {
 }
 
 async function publishProductManifests(session, updates, releaseId, recordWrite) {
-    const published = await updateManifest('products.json', session, async () => {
+    const published = await updateCurrentObject('products.json', session, async () => {
         // Read the destination ETag before checking which aliases we still own.
         const current = await readManifestBase(session);
         const products = { ...current?.products };
@@ -145,7 +145,7 @@ async function publishProductManifests(session, updates, releaseId, recordWrite)
         }
         return {
             content: JSON.stringify(products, null, 4) + '\n',
-            condition: current ? { IfMatch: current.ETag } : { IfNoneMatch: '*' }
+            options: current ? { IfMatch: current.ETag } : { IfNoneMatch: '*' }
         };
     }, recordWrite);
     if (!published) {
@@ -157,12 +157,12 @@ async function publishProductManifests(session, updates, releaseId, recordWrite)
     }
     // Repeated legacy content can regain its old ETag. Verify the projection
     // after the PUT as well, so a delayed writer repairs any stale overwrite.
-    await updateManifest('products.js', session, async () => {
+    await updateCurrentObject('products.js', session, async () => {
         // Observe the destination before reading JSON. A newer projection will
         // then either be included in our read or cause our write to conflict.
-        const condition = await legacyWriteCondition(session);
-        return { content: await readLegacyContent(), condition };
+        const options = await readObjectWriteCondition(session, 'products.js');
+        return { content: await readLegacyContent(), options };
     }, recordWrite, async content => content === await readLegacyContent());
 }
 
-module.exports = { publishProductManifests, readManifestBase };
+module.exports = { publishProductManifests, readManifestBase, readObjectWriteCondition, updateCurrentObject };
