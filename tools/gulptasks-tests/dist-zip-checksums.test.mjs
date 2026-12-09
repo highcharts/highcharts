@@ -14,11 +14,12 @@ const { version } = require('../gulptasks/dashboards/build-properties.json');
 const runFile = promisify(execFile);
 
 function runTask(cwd, product, task, ...args) {
+    const productArgs = product === void 0 ? [] : ['--product', product];
     return runFile(process.execPath, [
         '--require', join(cwd, 'offline.cjs'),
         require.resolve('gulp-cli/bin/gulp.js'),
         '--gulpfile', require.resolve('../../gulpfile.ts'),
-        '--cwd', cwd, task, '--product', product, ...args
+        '--cwd', cwd, task, ...productArgs, ...args
     ]);
 }
 
@@ -30,6 +31,24 @@ function disableFetch(root) {
         };
     `);
 }
+
+test('standalone distribution tasks reject an unknown product family', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'highcharts-unknown-product-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await disableFetch(root);
+
+    for (const [task, ...args] of [
+        ['dist-compress'],
+        ['dist-productsjs'],
+        ['dist-upload-code', '--dryrun']
+    ]) {
+        await assert.rejects(
+            runTask(root, 'grid', task, ...args),
+            /The specified product 'grid' is not valid\./u,
+            task
+        );
+    }
+});
 
 test('publishes release ZIP checksums and records them in products.json', async t => {
     const root = await mkdtemp(join(tmpdir(), 'highcharts-zip-checksums-'));
@@ -263,10 +282,10 @@ test('validates all product ZIPs before publishing any objects', async t => {
     await assert.rejects(access(bucket), { code: 'ENOENT' });
 });
 
-test('publishes suffixed ZIPs and checksums for every configured Highcharts product', async t => {
+test('defaults to every configured Highcharts product and publishes suffixed ZIPs with checksums', async t => {
     const root = await mkdtemp(join(tmpdir(), 'highcharts-family-zip-checksums-'));
     t.after(() => rm(root, { recursive: true, force: true }));
-    const runHighchartsTask = runTask.bind(null, root, 'Highcharts');
+    const runHighchartsTask = runTask.bind(null, root, void 0);
     const dist = join(root, 'build', 'dist');
     const additionalProduct = 'Highcharts Test Product';
     const products = {

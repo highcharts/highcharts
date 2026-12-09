@@ -61,15 +61,11 @@ async function writeProducts(products) {
 async function distProductsJS(options) {
     const LogLib = require('../libs/log');
     const argv = require('yargs').argv;
-    const distProduct = argv.product || (
-        options.dashboards ? 'Dashboards' : 'Highcharts'
+    const { family, properties } = getBuildProperties(
+        argv.product ?? (options?.dashboards ? 'Dashboards' : void 0)
     );
-    const { family, properties } = getBuildProperties(distProduct);
-    if (family !== distProduct) {
-        throw new Error(`The specified product '${distProduct}' is not valid.`);
-    }
 
-    LogLib.message(`Creating ${TARGET_FILE} for ${distProduct} ...`);
+    LogLib.message(`Creating ${TARGET_FILE} for ${family} ...`);
     const products = {};
 
     const date = family === 'Highcharts' ?
@@ -92,7 +88,7 @@ async function distProductsJS(options) {
             } catch (error) {
                 if (error.code === 'ENOENT') {
                     throw new Error(
-                        `Missing ZIP checksum ${sidecar}. Run gulp dist-compress --product ${distProduct} first.`,
+                        `Missing ZIP checksum ${sidecar}. Run gulp dist-compress --product ${family} first.`,
                         { cause: error }
                     );
                 }

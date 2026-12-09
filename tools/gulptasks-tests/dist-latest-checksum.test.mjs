@@ -60,6 +60,7 @@ test('overlapping releases publish matching latest ZIPs, checksums and manifests
                 beforePut = void 0;
                 return publishWinner();
             }
+            return void 0;
         }
     });
 
