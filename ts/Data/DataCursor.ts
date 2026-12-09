@@ -23,7 +23,6 @@
 
 
 import type DataTable from './DataTable';
-import type { NullProto } from '../Shared/Types';
 
 import { objectEach } from '../Shared/Utilities.js';
 
@@ -96,13 +95,13 @@ class DataCursor {
     /**
      * Contains listeners of states on tables.
      */
-    public readonly listenerMap: NullProtoMap<Listener>;
+    public readonly listenerMap: ListenerMap;
 
 
     /**
      * Contains lasting states that are kept over multiple changes.
      */
-    public readonly stateMap: NullProtoMap<Type>;
+    public readonly stateMap: StateMap;
 
 
     /* *
@@ -398,13 +397,6 @@ export interface Event {
 export type Listener = (this: DataCursor, e: Event) => void;
 
 export type ListenerMap = Record<TableId, Record<State, Array<Listener>>>;
-
-/**
- * Prototype-less map of items by table ID and state.
- */
-type NullProtoMap<T> = (
-    NullProto & Record<TableId, NullProto & Record<State, Array<T>>>
-);
 
 export type State = string;
 
