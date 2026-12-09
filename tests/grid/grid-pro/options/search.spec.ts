@@ -98,6 +98,31 @@ test.describe('Search', () => {
         ]);
     });
 
+    test('skips the values shorter than minLength', async ({ page }) => {
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                search: { debounce: 10000, minLength: 3 }
+            });
+        });
+        await page.locator(input).fill('be');
+
+        await expect(
+            page.locator(names),
+            'A too short value clears the search without the delay.'
+        ).toHaveCount(6);
+        await expect(
+            page.locator('#container [aria-live="polite"]')
+        ).toHaveText('Search cleared. 6 results found.');
+
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({ search: { value: 'berg' } });
+        });
+
+        await expect(page.locator(names)).toHaveText([
+            'Ola Nordmann', 'John Berg'
+        ]);
+    });
+
     test('announces the number of found rows', async ({ page }) => {
         const announcer = page.locator('#container [aria-live="polite"]');
 

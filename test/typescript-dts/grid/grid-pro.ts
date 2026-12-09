@@ -103,7 +103,8 @@ function test_grid() {
             enabled: true,
             value: 'a b',
             columns: ['x'],
-            debounce: 500
+            debounce: 500,
+            minLength: 3
         },
         lang: {
             search: 'Find',

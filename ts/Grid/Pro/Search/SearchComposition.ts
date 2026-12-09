@@ -79,6 +79,16 @@ export interface SearchOptions {
     enabled?: boolean;
 
     /**
+     * The minimum number of characters in the search value, without the
+     * surrounding whitespace, before the search is applied. A shorter value
+     * doesn't filter the rows. Combined with `debounce`, the delay only starts
+     * once the input is long enough.
+     *
+     * @default 0
+     */
+    minLength?: number;
+
+    /**
      * The text to search for in the raw cell values, case-insensitive. A row
      * matches when each whitespace-separated term is found in at least one of
      * the searched columns. Formatted values, e.g. dates, are not matched. The
@@ -153,7 +163,7 @@ function onGetFilterConditions(
 ): void {
     const { columnPolicy, dataProvider, options = {} } = this;
     const { columnDefaults, data, header, search = {} } = options;
-    const terms = search.value?.match(/\S+/g);
+    const terms = getSearchText(search).match(/\S+/g);
     const table = (
         hasDataTableProvider(dataProvider) &&
         dataProvider.getDataTable()
@@ -190,6 +200,19 @@ function onGetFilterConditions(
 }
 
 /**
+ * Returns the trimmed search value, or an empty string when it is shorter
+ * than `search.minLength`.
+ *
+ * @param search
+ * Search options.
+ */
+function getSearchText(search: SearchOptions = {}): string {
+    const text = (search.value || '').trim();
+
+    return text.length < (search.minLength || 0) ? '' : text;
+}
+
+/**
  * Applies the value typed in the search input and announces the number of
  * the found rows.
  *
@@ -213,7 +236,7 @@ async function applyInputValue(grid: Grid, value: string): Promise<void> {
     ) {
         accessibility.announce(formatText(
             (
-                value.trim() ?
+                getSearchText(options.search) ?
                     announcementsLang?.searchApplied :
                     announcementsLang?.searchCleared
             ) || '',
@@ -278,12 +301,19 @@ function renderInput(this: Grid): void {
     input.placeholder = label;
     input.setAttribute('aria-label', label);
     input.addEventListener('input', (): void => {
+        const {
+            debounce = dataProvider.filterDebounce,
+            minLength = 0
+        } = this.options?.search || {};
+
         clearTimeout(timeout);
+
+        // Input shorter than `minLength` clears the search right away.
         timeout = setTimeout((): void => {
             if (input.isConnected) {
                 void applyInputValue(this, input.value);
             }
-        }, this.options?.search?.debounce ?? dataProvider.filterDebounce);
+        }, input.value.length < minLength ? 0 : debounce);
     });
 
     // A caption left from a previous render is detached, without siblings.
