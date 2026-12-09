@@ -35,6 +35,11 @@ type and the API reference rather than guarded at runtime.
 - `dataGrouping`
 - `linecap` - caps and joins are butt and miter.
 - `zoneAxis` - zones are read off the y axis.
+- Every way of supplying data other than `dataTable`: `data`, `keys`,
+  `turboThreshold`, `pointStart`, `pointInterval`, `pointIntervalUnit`
+  and `relativeXValue`. The series reads typed-array columns; the array
+  forms reach them only through a per-point walk in the core, measured
+  at 27 ms of a 102 ms first render at a million points.
 
 ## Narrower than the line series
 

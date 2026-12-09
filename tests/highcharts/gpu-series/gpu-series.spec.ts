@@ -8,6 +8,21 @@ const data = Array.from(
     (_, i): number => Math.sin(i / 300) * 100
 );
 
+/**
+ * The series carries no `data` option: it reads typed-array columns, so
+ * that is what the tests give it.
+ */
+function columns(
+    values: Array<number> = data
+): { columns: Record<string, Array<number>> } {
+    return {
+        columns: {
+            x: values.map((_, i): number => i),
+            y: values
+        }
+    };
+}
+
 test.describe('GPU series module', () => {
 
     test.beforeEach(async ({ page }) => {
@@ -18,7 +33,7 @@ test.describe('GPU series module', () => {
         page
     }) => {
         const chart = await createGPUChart(page, {
-            series: [{ type: 'gpuline', data } as any]
+            series: [{ type: 'gpuline', dataTable: columns() } as any]
         });
 
         const result = await chart.evaluate((c): Record<string, unknown> => {
@@ -49,7 +64,7 @@ test.describe('GPU series module', () => {
         const read = async (type: string): Promise<unknown> => {
             await createGPUChart(page, {
                 legend: { enabled: true },
-                series: [{ type, data: data.slice(0, 50) }]
+                series: [{ type, dataTable: columns(data.slice(0, 50)) }]
             });
 
             return page.evaluate(() => {
@@ -72,7 +87,7 @@ test.describe('GPU series module', () => {
 
     test('draws without point objects or an SVG graph', async ({ page }) => {
         const chart = await createGPUChart(page, {
-            series: [{ type: 'gpuline', data } as any]
+            series: [{ type: 'gpuline', dataTable: columns() } as any]
         });
 
         const result = await chart.evaluate((c): Record<string, unknown> => {
@@ -119,7 +134,7 @@ test.describe('GPU series module', () => {
             const chart = await createGPUChart(page, {
                 series: [{
                     type: 'gpuline',
-                    data: data.slice(0, 40),
+                    dataTable: columns(data.slice(0, 40)),
                     dataLabels: { enabled: true }
                 } as any]
             });
@@ -146,7 +161,7 @@ test.describe('GPU series module', () => {
             tooltip: { shared: true },
             series: [0, 40, 80].map((offset) => ({
                 type: 'gpuline',
-                data: data.map((v): number => v + offset)
+                dataTable: columns(data.map((v): number => v + offset))
             }))
         });
 
@@ -213,7 +228,7 @@ test.describe('GPU series options outside the documented contract', () => {
                 // this series rather than of the core's own guard.
                 series: [{
                     type: 'gpuline',
-                    data: data.map((v): number => v + 200)
+                    dataTable: columns(data.map((v): number => v + 200))
                 } as any]
             });
 
@@ -255,7 +270,7 @@ test.describe('GPU series option updates', () => {
     for (const [name, patch] of updates) {
         test(`survives an update of ${name}`, async ({ page }) => {
             const chart = await createGPUChart(page, {
-                series: [{ type: 'gpuline', data } as any]
+                series: [{ type: 'gpuline', dataTable: columns() } as any]
             });
 
             await chart.evaluate((c, p): void => {

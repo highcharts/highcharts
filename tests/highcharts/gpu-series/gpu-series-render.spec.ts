@@ -48,7 +48,14 @@ function options(
             marker: markers ?
                 { enabled: true, radius: 6, symbol: 'square' } :
                 { enabled: false },
-            data
+            // The GPU series reads typed-array columns; the SVG one
+            // takes them too, so one shape serves both.
+            dataTable: {
+                columns: {
+                    x: data.map((_, i): number => i),
+                    y: data
+                }
+            }
         } as any]
     };
 }

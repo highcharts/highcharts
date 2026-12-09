@@ -31,7 +31,8 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  * There is no SVG fallback: where WebGPU is unavailable the series
  * draws nothing and reports why in the console.
  *
- * It requires linear axes and no data grouping, and where the x axis is
+ * Data is supplied through `dataTable`, as typed-array columns. It
+ * requires linear axes and no data grouping, and where the x axis is
  * ordinal, it has to be the only series on that axis. Styled mode is
  * not supported.
  *
@@ -44,8 +45,10 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  * @since        next
  * @product      highcharts
  * @requires     modules/gpu-series
- * @exclude      boostThreshold, clip, cumulative, dataGrouping, linecap,
- *               stacking, zoneAxis
+ * @exclude      boostThreshold, clip, cumulative, data, dataGrouping,
+ *               keys, linecap, pointInterval, pointIntervalUnit,
+ *               pointStart, relativeXValue, stacking, turboThreshold,
+ *               zoneAxis
  * @optionparent plotOptions.gpuline
  */
 const GPULineSeriesDefaults: GPULineSeriesOptions = {
@@ -92,21 +95,10 @@ const GPULineSeriesDefaults: GPULineSeriesOptions = {
  * @since     next
  * @product   highcharts
  * @requires  modules/gpu-series
- * @exclude   boostThreshold, clip, cumulative, dataGrouping, linecap,
- *            stacking, zoneAxis
+ * @exclude   boostThreshold, clip, cumulative, data, dataGrouping, keys,
+ *            linecap, pointInterval, pointIntervalUnit, pointStart,
+ *            relativeXValue, stacking, turboThreshold, zoneAxis
  * @apioption series.gpuline
- */
-
-/**
- * An array of data points for the series. Supplying the columns as typed
- * arrays through `dataTable` is the fastest form.
- *
- * @basic
- * @type      {Array<number|Array<(number|string),(number|null)>|null|*>}
- * @extends   series.line.data
- * @since     next
- * @product   highcharts
- * @apioption series.gpuline.data
  */
 
 ''; // Keeps the doclets above in the transpiled file

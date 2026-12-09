@@ -62,8 +62,7 @@ export interface GPULineSeriesZonesOptions extends SeriesZonesOptions {
 }
 
 /**
- * Options of the GPU line series. The series has no SVG renderer behind
- * it, so an option it cannot draw is excluded rather than guarded.
+ * Options of the GPU line series.
  *
  * @internal
  */
@@ -84,9 +83,16 @@ export interface GPULineSeriesOptions extends SeriesOptions {
     boostThreshold?: undefined;
     clip?: undefined;
     cumulative?: undefined;
+    data?: undefined;
     dataGrouping?: undefined;
+    keys?: undefined;
     linecap?: undefined;
+    pointInterval?: undefined;
+    pointIntervalUnit?: undefined;
+    pointStart?: undefined;
+    relativeXValue?: undefined;
     stacking?: undefined;
+    turboThreshold?: undefined;
     zoneAxis?: undefined;
 }
 
