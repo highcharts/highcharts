@@ -139,6 +139,14 @@ export default defineConfig({
             dependencies: ['setup-highcharts', 'setup-dashboards'],
         },
         {
+            // Lighthouse audits of demos. One at a time, as parallel audits
+            // skew each other's timings.
+            name: 'lighthouse',
+            testDir: './tests/lighthouse',
+            workers: 1,
+            dependencies: ['setup-highcharts', 'setup-dashboards'],
+        },
+        {
             name: 'setup-grid-lite',
             testMatch: 'setup-grid-lite.mts',
         },

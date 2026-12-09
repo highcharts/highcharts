@@ -39,7 +39,7 @@ A problem in how Dashboards drives a chart or a grid is fixed in the component o
 - One file: `npx playwright test tests/dashboards/<file>.spec.ts --project=dashboards`. The setup project rebuilds Dashboards and Grid, not Highcharts: run `npx gulp scripts` first.
 - All: `npm run dtest`. Serialize helpers have node tests in `test/ts-node-unit-tests/tests/Dashboards/`, run by `npm run test-node`.
 - Screenshot tests of the demos: `tests/dashboards/visual/`, project `dashboards-visual`. See "Dashboards Visual Tests" in `tests/README.md`.
-- `test/cypress/dashboards/` is legacy; CI runs only its Lighthouse tests. Add tests to Playwright.
+- Lighthouse audits of the minimal demo: `tests/lighthouse/`, project `lighthouse`. See "Lighthouse Audits" in `tests/README.md`.
 
 ### Samples and docs
 

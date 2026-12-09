@@ -16,8 +16,8 @@ if (!reportsDir || typeof reportsDir !== 'string') {
 const compareMetrics = [
     'categories.performance',
     'first-contentful-paint',
-    'first-meaningful-paint',
-    'dom-size',
+    'largest-contentful-paint',
+    'dom-size-insight',
 ];
 
 const valueTypes = ['score', 'numericValue', 'numericUnit'];
