@@ -183,6 +183,17 @@ test.describe('Search', () => {
         await expect(page.locator(names)).toHaveCount(0);
     });
 
+    test('searches the values of the row groups', async ({ page }) => {
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                rowGrouping: { enabled: true, groupBy: ['city'] },
+                search: { value: 'bergen' }
+            });
+        });
+
+        await expect(page.locator('tbody .hcg-row')).toHaveCount(1);
+    });
+
     test('maps the columns to their data columns', async ({ page }) => {
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({
