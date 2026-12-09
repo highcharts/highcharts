@@ -584,13 +584,15 @@ test.describe('Grid value list filtering (oneOf)', () => {
         await verifyRowCount(page, 4);
     });
 
-    test('Replaces the other operators with the value list', async ({
+    test('Shows the value list first next to the other operators', async ({
         page
     }) => {
         await expect(page.locator(`${countryCell} input`)).toHaveCount(0);
 
         await page.locator(`${countryCell} .hcg-value-list-toggle`).click();
-        await expect(page.locator('.hcg-popup .hcg-value-list-item'))
+        await expect(page.locator(
+            '.hcg-popup .hcg-value-list-items .hcg-value-list-item'
+        ))
             .toHaveText([
                 '(Select All)', '(Blanks)', 'Germany', 'Norway', 'Poland'
             ]);

@@ -115,7 +115,11 @@ export const defaultLangOptions: DeepPartial<LangOptions> = {
         all: 'All',
         blanks: '(Blanks)',
         selectAll: '(Select All)',
-        selected: '{count} selected'
+        selected: '{count} selected',
+        include: 'Include selected',
+        exclude: 'Exclude selected',
+        byValue: 'By value',
+        byCondition: 'By condition'
     }
 };
 

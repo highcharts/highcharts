@@ -181,6 +181,11 @@ class ColumnFiltering {
      */
     private valueList?: ValueListFilter;
 
+    /**
+     * The buttons switching between filtering by value and by condition.
+     */
+    private modeButtons: HTMLButtonElement[] = [];
+
 
     /* *
     *
@@ -302,11 +307,18 @@ class ColumnFiltering {
             className: Globals.getClassName('columnFilterWrapper')
         }, container);
 
+        delete this.filterSelect;
+        const byValue = this.getActiveCondition() === 'oneOf';
+        this.renderModeSwitch(container, inputWrapper, byValue);
+
         if (
             !column.viewport.grid.columnPolicy
                 .isFilterOperatorSelectHidden(column.id)
         ) {
-            this.renderConditionSelect(inputWrapper);
+            // Filtering by value replaces the select.
+            if (!byValue) {
+                this.renderConditionSelect(inputWrapper);
+            }
         } else if (
             column.viewport.grid.columnPolicy
                 .shouldRenderOperatorSpacer(
@@ -316,7 +328,7 @@ class ColumnFiltering {
         ) {
             this.renderOperatorSelectSpacer(inputWrapper);
         }
-        if (this.getActiveCondition() === 'oneOf') {
+        if (byValue) {
             this.valueList ??= new ValueListFilter(this);
             this.valueList.render(inputWrapper);
             delete this.filterInput;
@@ -325,6 +337,68 @@ class ColumnFiltering {
         }
 
         this.renderClearButton(inputWrapper);
+    }
+
+    /**
+     * Renders the buttons switching between filtering by value, with the
+     * value list, and by condition, with the other operators, when the column
+     * offers both.
+     *
+     * @param container
+     * The element the filtering content is rendered in.
+     *
+     * @param inputWrapper
+     * The element holding the filter controls.
+     *
+     * @param byValue
+     * Whether the column is filtered by value.
+     */
+    private renderModeSwitch(
+        container: HTMLElement,
+        inputWrapper: HTMLElement,
+        byValue: boolean
+    ): void {
+        // The value list comes first in the allowed conditions.
+        const [first, second] = this.getAllowedConditions();
+        const lang = this.column.viewport.grid.options?.lang?.valueListFilter;
+
+        this.modeButtons = [];
+        if (first !== 'oneOf' || !second) {
+            return;
+        }
+
+        const group = makeHTMLElement('div', {
+            className: Globals.classNamePrefix + 'column-filter-modes'
+        }, inputWrapper);
+        group.setAttribute('role', 'tablist');
+
+        for (const operator of [first, second]) {
+            const pressed = (operator === 'oneOf') === byValue;
+            const button = makeHTMLElement<HTMLButtonElement>('button', {
+                innerText: (
+                    operator === 'oneOf' ? lang?.byValue : lang?.byCondition
+                ) || ''
+            }, group);
+            button.setAttribute('tabindex', '-1');
+            button.setAttribute('role', 'tab');
+            button.setAttribute('aria-selected', '' + pressed);
+            button.classList.toggle(
+                Globals.getClassName('buttonSelected'),
+                pressed
+            );
+
+            // Switching clears the filter and renders the content again.
+            if (!pressed) {
+                button.addEventListener('click', (): void => {
+                    void this.set(void 0, operator);
+                    this.renderFilteringContent(container);
+                    inputWrapper.remove();
+                    void this.focusFirstControl();
+                });
+            }
+
+            this.modeButtons.push(button);
+        }
     }
 
     /**
@@ -344,7 +418,7 @@ class ColumnFiltering {
         if (e.key === 'Enter') {
             if (e.target === this.clearButton) {
                 e.preventDefault();
-                void this.set();
+                void this.set(void 0, this.getActiveCondition());
                 contentOrder[0]?.focus();
                 return;
             }
@@ -405,6 +479,10 @@ class ColumnFiltering {
         }
 
         if (this.hasSameFilterCondition(columnId, condition)) {
+            // Keep the operator, which the filter UI is rendered from.
+            this.column.setOptions({
+                filtering: { rule: { operator: condition.condition } }
+            });
             return;
         }
 
@@ -589,8 +667,12 @@ class ColumnFiltering {
         const conditions = this.getAllowedConditions();
         const lang = column.viewport.grid.options?.lang;
 
-        // Render the options.
+        // Render the options. The value list has its own button.
         for (const condition of conditions) {
+            if (condition === 'oneOf') {
+                continue;
+            }
+
             const optionElement = document.createElement('option');
             optionElement.value = condition;
             optionElement.textContent = ColumnFiltering.getOperatorLabel(
@@ -628,7 +710,7 @@ class ColumnFiltering {
         this.clearButton.setAttribute('tabindex', '-1');
         this.clearButton.disabled = !this.isFilteringApplied();
         this.clearButton.addEventListener('click', (): void => {
-            void this.set();
+            void this.set(void 0, this.getActiveCondition());
         });
     }
 
@@ -646,7 +728,7 @@ class ColumnFiltering {
         if (condition === 'oneOf') {
             // The value list keeps the selected values in the options.
             const value = this.column.options.filtering?.rule?.value;
-            return defined(value);
+            return isArray(value);
         }
 
         if (dataType === 'boolean') {
@@ -724,10 +806,15 @@ class ColumnFiltering {
         }
 
         const conditions = this.getAllowedConditions();
-        const filteringOperator = ColumnFiltering.mapOperatorAliases(
+        let filteringOperator = ColumnFiltering.mapOperatorAliases(
             this.column.options.filtering?.rule?.operator ??
             this.column.options.filtering?.condition
         );
+
+        // `noneOf` shares the value list with `oneOf`.
+        if (filteringOperator === 'noneOf') {
+            filteringOperator = 'oneOf';
+        }
 
         if (filteringOperator && conditions.includes(filteringOperator)) {
             return filteringOperator;
@@ -752,7 +839,7 @@ class ColumnFiltering {
      * navigate them.
      */
     private getFocusableControls(): HTMLElement[] {
-        const controls: HTMLElement[] = [];
+        const controls: HTMLElement[] = [...this.modeButtons];
         const input = this.filterInput;
 
         if (this.filterSelect && !this.filterSelect.disabled) {
@@ -801,14 +888,14 @@ class ColumnFiltering {
             )
         );
 
-        // The value list replaces the other operators.
-        if (allowedSet.has('oneOf')) {
-            return ['oneOf'];
-        }
-
         const allowed = defaultTypeConditions.filter((c): boolean =>
             allowedSet.has(c)
         );
+
+        // The value list is opt-in, and comes first.
+        if (allowedSet.has('oneOf')) {
+            allowed.unshift('oneOf');
+        }
 
         return allowed.length ? allowed : defaultTypeConditions;
     }

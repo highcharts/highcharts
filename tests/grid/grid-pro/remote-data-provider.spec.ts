@@ -726,8 +726,9 @@ test.describe('RemoteDataProvider unique values', () => {
         await page.locator('.hcg-header-cell-filter-icon button')
             .evaluate((button: HTMLButtonElement): void => button.click());
 
-        await expect(page.locator('.hcg-popup .hcg-value-list-item'))
-            .toHaveCount(31);
+        await expect(page.locator(
+            '.hcg-popup .hcg-value-list-items .hcg-value-list-item'
+        )).toHaveCount(31);
         await expect(page.locator('.hcg-popup input').first()).toBeFocused();
         expect(
             await page.locator('.hcg-popup').evaluate(

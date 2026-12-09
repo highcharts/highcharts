@@ -1049,6 +1049,38 @@ export interface ValueListFilterLangOptions {
      * @default '{count} selected'
      */
     selected?: string;
+
+    /**
+     * Label of the radio button filtering out the rows without a checked
+     * value, the `oneOf` operator.
+     *
+     * @default 'Include selected'
+     */
+    include?: string;
+
+    /**
+     * Label of the radio button filtering out the rows with a checked value,
+     * the `noneOf` operator.
+     *
+     * @default 'Exclude selected'
+     */
+    exclude?: string;
+
+    /**
+     * Label of the button switching to the value list, when the column
+     * offers other operators too.
+     *
+     * @default 'By value'
+     */
+    byValue?: string;
+
+    /**
+     * Label of the button switching to the operator select, when the column
+     * offers the value list too.
+     *
+     * @default 'By condition'
+     */
+    byCondition?: string;
 }
 
 

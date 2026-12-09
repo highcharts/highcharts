@@ -23,6 +23,7 @@
 
 import type Button from '../../../UI/Button';
 import type ColumnFiltering from './ColumnFiltering';
+import type { ValueListCondition } from './FilteringTypes';
 import type {
     FilteringRuleItem,
     ValueListFilterLangOptions
@@ -50,6 +51,11 @@ const classNames = {
     item: Globals.classNamePrefix + 'value-list-item',
     toggle: Globals.classNamePrefix + 'value-list-toggle'
 };
+
+/**
+ * The operators of the radio buttons, in their order.
+ */
+const modes: ValueListCondition[] = ['oneOf', 'noneOf'];
 
 
 /* *
@@ -115,6 +121,11 @@ class ValueListFilter implements Button {
      * The checkbox toggling every value.
      */
     private selectAllInput?: HTMLInputElement;
+
+    /**
+     * The radio buttons including or excluding the checked values.
+     */
+    private modeInputs: HTMLInputElement[] = [];
 
 
     /* *
@@ -183,6 +194,32 @@ class ValueListFilter implements Button {
      * The element to render the list in.
      */
     public renderList(container: HTMLElement): void {
+        const lang = this.getLang();
+        const column = this.filtering.column;
+
+        // The radio buttons pick the operator. Switching keeps the checked
+        // values of an applied filter, otherwise the list starts over.
+        this.modeInputs = modes.map((mode): HTMLInputElement => {
+            const input = this.renderItem(
+                container,
+                (mode === 'oneOf' ? lang.include : lang.exclude) || '',
+                (): void => {
+                    const value = column.options.filtering?.rule?.value;
+                    void this.filtering.set(
+                        isArray(value) ? value : void 0,
+                        mode
+                    );
+                    this.refresh();
+                }
+            );
+            input.type = 'radio';
+            input.removeAttribute('class');
+            input.name = 'value-list-mode-' + column.viewport.grid.id +
+                '-' + column.id;
+
+            return input;
+        });
+
         const items = this.itemsElement = makeHTMLElement('div', {
             className: classNames.items
         }, container);
@@ -300,24 +337,35 @@ class ValueListFilter implements Button {
 
         this.refreshChecked();
 
+        const mode = this.getMode();
         const selected = this.values.filter(
             (value): boolean => this.selected.has(value)
         );
 
-        // Selecting every value clears the filter, so that the column is not
-        // marked as filtered.
-        void this.filtering.set(
-            selected.length === this.values.length ? void 0 : selected,
-            'oneOf'
-        );
+        // Selecting every value for `oneOf`, or none for `noneOf`, clears the
+        // filter, so that the column is not marked as filtered.
+        const noFilter = mode === 'noneOf' ?
+            !selected.length :
+            selected.length === this.values.length;
+
+        void this.filtering.set(noFilter ? void 0 : selected, mode);
     }
 
     /**
-     * Returns the checkboxes in the order the arrow keys navigate them.
+     * Returns the operator of the applied rule, `oneOf` by default.
+     */
+    private getMode(): ValueListCondition {
+        return this.filtering.column.options.filtering?.rule?.operator ===
+            'noneOf' ? 'noneOf' : 'oneOf';
+    }
+
+    /**
+     * Returns the radio buttons and checkboxes in the order the arrow keys
+     * navigate them.
      */
     private getListControls(): HTMLElement[] {
         return this.selectAllInput ?
-            [this.selectAllInput, ...this.itemInputs] :
+            [...this.modeInputs, this.selectAllInput, ...this.itemInputs] :
             [];
     }
 
@@ -364,6 +412,10 @@ class ValueListFilter implements Button {
         const values = this.values;
         let selectedCount = 0;
 
+        for (let i = 0, iEnd = this.modeInputs.length; i < iEnd; ++i) {
+            this.modeInputs[i].checked = modes[i] === this.getMode();
+        }
+
         for (let i = 0, iEnd = this.itemInputs.length; i < iEnd; ++i) {
             const checked = this.selected.has(values[i]);
 
@@ -383,12 +435,15 @@ class ValueListFilter implements Button {
 
     /**
      * Reads the applied selection from the column options. Without an applied
-     * rule, every value is selected.
+     * rule, every value is selected for `oneOf` and none for `noneOf`.
      */
     private loadSelection(): void {
         const value = this.filtering.column.options.filtering?.rule?.value;
 
-        this.selected = new Set(isArray(value) ? value : this.values);
+        this.selected = new Set(
+            isArray(value) ? value :
+                this.getMode() === 'noneOf' ? [] : this.values
+        );
     }
 
     /**
