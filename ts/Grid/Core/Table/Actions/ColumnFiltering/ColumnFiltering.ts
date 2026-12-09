@@ -419,8 +419,14 @@ class ColumnFiltering {
             target: this.column
         });
 
-        const filteringApplied = this.updateClearButton();
+        this.updateClearButton();
 
+        // Not the input state, as `filtering.minLength` can clear the filter
+        // while the input still holds text.
+        const filteringApplied = !!FilteringController.mapOptionsToFilter(
+            columnId,
+            condition
+        );
 
         if (defined(value) && value !== '' && typeof value !== 'number') {
             switch (this.column.dataType) {

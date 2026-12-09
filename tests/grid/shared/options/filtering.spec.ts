@@ -987,6 +987,9 @@ test.describe('Grid filtering minLength', () => {
         await expect.poll(() => page.evaluate(() =>
             (window as any).grid.dataProvider.getRowCount()
         )).toBe(totalRows);
+        await expect.poll(() => page.evaluate(() =>
+            (window as any).grid.accessibility.announcerElement.textContent
+        )).toContain('Filter cleared');
 
         // Short input cancels a pending debounced filter.
         await input.press('p');
