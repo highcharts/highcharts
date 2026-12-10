@@ -18,7 +18,7 @@
  *
  * */
 
-import type { AnyRecord, DeepPartial } from '../../Shared/Types';
+import type { DeepPartial } from '../../Shared/Types';
 import type { SeriesTypeRegistry } from './SeriesType';
 import type Series from './Series.js';
 
@@ -99,9 +99,9 @@ namespace SeriesRegistry {
         // told apart from them later (#20716). Registering again retakes the
         // snapshot, which makes the difference derived from the old one stale.
         if (defaultPlotOptions[seriesType]) {
-            (builtinPlotOptions as AnyRecord)[seriesType] =
+            builtinPlotOptions[seriesType] =
                 merge(true, {}, defaultPlotOptions[seriesType]);
-            delete (globalUserPlotOptions as AnyRecord)[seriesType];
+            delete globalUserPlotOptions[seriesType];
         }
 
         seriesTypes[seriesType] = SeriesClass;

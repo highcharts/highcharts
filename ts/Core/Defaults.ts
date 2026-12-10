@@ -18,7 +18,7 @@
  *
  * */
 
-import type { AnyRecord, DeepPartial } from '../Shared/Types';
+import type { DeepPartial } from '../Shared/Types';
 import type { DefaultOptions, Options } from './Options';
 import type Time from './Time';
 
@@ -2018,7 +2018,7 @@ export function setOptions(
     // Set the user's global plot options fresh each time, to difference them
     // from the built in defaults (#20716)
     Object.keys(globalUserPlotOptions).forEach((key): void => {
-        delete (globalUserPlotOptions as AnyRecord)[key];
+        delete globalUserPlotOptions[key];
     });
     merge(
         true,
