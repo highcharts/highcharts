@@ -71,8 +71,7 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      # The tests of the pull request take the screenshots of the reference
-      # build and samples
+      # The tests of the pull request use the reference build and samples
       - name: Use reference build and samples
         run: |
           mv "$RUNNER_TEMP/reference-code" code

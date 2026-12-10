@@ -10,10 +10,7 @@ import lighthouse, { desktopConfig } from 'lighthouse';
 
 import { startSampleServer, type SampleServer } from './server';
 
-/**
- * The audited samples. The tag selects the samples of a product, e.g.
- * `--grep @grid`. The page must show the `rendered` element before the audit.
- */
+// `tag` is for `--grep`, `rendered` must show before the audit
 const demos = [{
     path: 'dashboards/demo/minimal',
     tag: '@dashboards',
@@ -26,15 +23,11 @@ const demos = [{
 
 const reportsDir = join(__dirname, '../../tmp/lighthouseReports');
 
-// `base` for the reference build, `actual` for the build under test
 const run = process.env.LIGHTHOUSE_RUN === 'base' ? 'base' : 'actual';
 
-// How much lower the performance score of `actual` may be than of `base`
+// Allowed drop of the performance score from `base`
 const wiggleRoom = 0.03;
 
-/**
- * Returns a free port for the DevTools protocol, which Lighthouse connects to.
- */
 async function getFreePort(): Promise<number> {
     const server = createServer();
 
@@ -55,10 +48,7 @@ async function getFreePort(): Promise<number> {
     return address.port;
 }
 
-/**
- * Returns the performance score of the `base` report to compare with, or 0 when
- * there is none.
- */
+/** Score of the `base` report, or 0 when there is nothing to compare with. */
 async function getBaseScore(fileName: string): Promise<number> {
     if (run === 'base') {
         return 0;
@@ -85,7 +75,8 @@ test.describe('Lighthouse', () => {
     test.beforeAll(async () => {
         server = await startSampleServer();
         port = await getFreePort();
-        // The full Chromium in the new headless mode, as Lighthouse expects
+        // Full Chromium in the new headless mode, as Lighthouse expects.
+        // Lighthouse connects to it over the DevTools port.
         browser = await chromium.launch({
             channel: 'chromium',
             args: [`--remote-debugging-port=${port}`]

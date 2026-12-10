@@ -68,7 +68,7 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      # The tests of the pull request audit the reference build and samples
+      # The tests of the pull request use the reference build and samples
       - name: Use reference build and samples
         run: |
           mv "$RUNNER_TEMP/reference-code" code
@@ -91,7 +91,6 @@ jobs:
           npx gulp scripts
           npx gulp scripts --product Grid
 
-      # Fails when the performance score decreased by more than 0.03
       - name: Audit pull request
         run: npx playwright test --project=lighthouse --no-deps --grep @grid
 

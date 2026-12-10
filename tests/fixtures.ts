@@ -19,7 +19,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { test as base } from '@playwright/test';
 import { getKarmaScripts, setTestingOptions } from './utils';
 
-// Also used by the Lighthouse server, tests/lighthouse/server.ts
+// Exported for tests/lighthouse/server.ts. Not in a separate file, as
+// visual-compare-playwright.yml copies a fixed list of test files.
 export const contentTypes: Record<string, string> = {
     '.js': 'application/javascript',
     '.json': 'application/json',
@@ -28,10 +29,7 @@ export const contentTypes: Record<string, string> = {
     '.svg': 'image/svg+xml'
 };
 
-/**
- * Returns the local file for a `code.highcharts.com` URL, relative to the
- * repository root, e.g. `code/grid/grid-lite.src.js`.
- */
+/** Local file for a `code.highcharts.com` URL, relative to the repo root. */
 export function resolveCodeFile(url: string): string {
     let relativePath = url.split('/code.highcharts.com/')[1]
         .replace(/^(stock|maps|gantt)\//u, '')
@@ -191,13 +189,7 @@ export function resolveCodeFile(url: string): string {
     return join(resolvedRootPath, resolvedRelativePath);
 }
 
-/**
- * Builds the page of a sample in `samples/`, like the sample view of
- * highcharts-utils. Returns `undefined` when the sample has no `demo.html`.
- *
- * @param pathname
- * The sample path, e.g. `/dashboards/demo/minimal`.
- */
+/** Page of a sample like `/dashboards/demo/minimal`, if it has `demo.html`. */
 export async function buildSamplePage(
     pathname: string
 ): Promise<string | undefined> {

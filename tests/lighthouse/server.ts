@@ -1,7 +1,6 @@
 /**
- * A local HTTP server for the Lighthouse audits. Lighthouse opens its own
- * page and measures real network requests, so the route handlers of the other
- * Playwright tests can't serve its pages.
+ * Lighthouse opens its own page and measures real requests, so the route
+ * handlers of fixtures.ts don't apply.
  */
 
 import { createServer } from 'node:http';
@@ -12,27 +11,15 @@ import { buildSamplePage, contentTypes, resolveCodeFile } from '../fixtures';
 
 const codeOrigin = 'https://code.highcharts.com/';
 
-/**
- * Points the `code.highcharts.com` URLs of a page or stylesheet to the server.
- */
 function toLocalCode(text: string): string {
     return text.replaceAll(codeOrigin, '/code/');
 }
 
 export interface SampleServer {
-    /** The origin of the server, e.g. `http://127.0.0.1:50000`. */
     origin: string;
     close(): Promise<void>;
 }
 
-/**
- * Starts a server on a free port. It serves:
- *
- * - `/code/…`: the local build for `https://code.highcharts.com/…`
- * - `/<sample path>`: the page of a sample, e.g. `/dashboards/demo/minimal`
- *
- * Anything else, including a sample without `demo.html`, is a 404.
- */
 export async function startSampleServer(): Promise<SampleServer> {
     const server = createServer((request, response) => {
         const { pathname } = new URL(request.url ?? '/', 'http://localhost');

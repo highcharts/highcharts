@@ -139,8 +139,7 @@ export default defineConfig({
             dependencies: ['setup-highcharts', 'setup-dashboards'],
         },
         {
-            // Lighthouse audits of demos. One at a time, as parallel audits
-            // skew each other's timings.
+            // Parallel audits skew each other's timings
             name: 'lighthouse',
             testDir: './tests/lighthouse',
             workers: 1,
