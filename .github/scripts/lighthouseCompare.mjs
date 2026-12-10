@@ -1,11 +1,11 @@
 // @ts-check
 import process from 'node:process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import yargs from 'yargs';
 
-const { argv, cwd } = process;
+const { argv } = process;
 
 const { reportsDir } = await yargs(argv).argv;
 
@@ -27,7 +27,7 @@ const valueTypes = ['score', 'numericValue', 'numericUnit'];
  */
 function loadJSON(path) {
     try {
-        const fullPath = join(cwd(), path);
+        const fullPath = resolve(path);
         const content = readFileSync(fullPath, 'utf-8');
         return JSON.parse(content);
     } catch (error) {

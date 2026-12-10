@@ -72,7 +72,7 @@ test.describe('Lighthouse', () => {
     let port: number;
     let server: SampleServer;
 
-    test.beforeAll(async () => {
+    test.beforeEach(async () => {
         server = await startSampleServer();
         port = await getFreePort();
         // Full Chromium in the new headless mode, as Lighthouse expects.
@@ -83,7 +83,7 @@ test.describe('Lighthouse', () => {
         });
     });
 
-    test.afterAll(async () => {
+    test.afterEach(async () => {
         await browser?.close();
         await server?.close();
     });
@@ -104,12 +104,17 @@ test.describe('Lighthouse', () => {
                     failedRequests.push(`${response.status()} ${response.url()}`);
                 }
             });
+            page.on('requestfailed', request => {
+                failedRequests.push(
+                    `${request.failure()?.errorText} ${request.url()}`
+                );
+            });
 
             await page.goto(url);
+            await expect(page.locator(demo.rendered).first()).toBeVisible();
 
             expect(failedRequests, 'Failed requests').toEqual([]);
             expect(pageErrors, 'Errors on the page').toEqual([]);
-            await expect(page.locator(demo.rendered).first()).toBeVisible();
 
             await context.close();
 
