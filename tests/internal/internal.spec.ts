@@ -349,8 +349,7 @@ test('QUnit samples run as independent classic scripts', async ({
     expect(formatted).toContain('value: 42n');
     expect(formatted).toContain('[Circular *1]');
 
-    const chartOnly = await runSample('chart-only destruction', `
-        QUnit.config.failOnZeroTests = false;
+    const chartWithThrowingDestroy = `
         Highcharts.chart('container', {
             chart: {
                 events: {
@@ -360,11 +359,27 @@ test('QUnit samples run as independent classic scripts', async ({
                 }
             }
         });
+    `;
+    const chartOnly = await runSample('chart-only destruction', `
+        QUnit.config.failOnZeroTests = false;
+        ${chartWithThrowingDestroy}
     `);
     expect(chartOnly.qunitResults).toMatchObject({
         status: 'failed', total: 1, passed: 0, failed: 1
     });
     expect(chartOnly.failedAssertions).toMatchObject([{
+        name: 'Uncaught error after QUnit runEnd',
+        message: 'chart destruction failed'
+    }]);
+
+    const skippedOnly = await runSample('skipped-only destruction', `
+        ${chartWithThrowingDestroy}
+        QUnit.skip('skipped case', assert => assert.ok(false));
+    `);
+    expect(skippedOnly.qunitResults).toMatchObject({
+        status: 'failed', total: 2, passed: 0, failed: 1, skipped: 1
+    });
+    expect(skippedOnly.failedAssertions).toMatchObject([{
         name: 'Uncaught error after QUnit runEnd',
         message: 'chart destruction failed'
     }]);

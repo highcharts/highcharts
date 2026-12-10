@@ -71,8 +71,8 @@ export async function setupEnhancedQUnitCallbacks(page: Page): Promise<void> {
 
         qunit.on('runEnd', ({ status, testCounts, runtime }) => {
             window.__qunitResults__ = { ...testCounts, status, runtime };
-            // A chart-only sample does not run the Highcharts afterEach hook.
-            if (testCounts.total === 0) {
+            // With no runnable cases, the Highcharts afterEach hook never runs.
+            if (testCounts.total === testCounts.skipped) {
                 try {
                     const { charts } = window.Highcharts as {
                         charts: ({
