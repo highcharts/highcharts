@@ -18,6 +18,7 @@
  *
  * */
 
+import type { BorderRadiusOptionsObject } from '../../Extensions/BorderRadius';
 import type {
     ColumnSeriesOptions,
     ColumnSeriesTooltipOptions
@@ -73,11 +74,14 @@ import type { XRangePointPartialFillOptions } from './XRangePointOptions';
  */
 export interface XRangeSeriesOptions extends ColumnSeriesOptions {
 
-    borderRadius?: number;
+    /** @default 3 */
+    borderRadius?: (number|string|Partial<BorderRadiusOptionsObject>);
 
     /**
      * In an X-range series, this option makes all points of the same Y-axis
      * category the same color.
+     *
+     * @default true
      */
     colorByPoint?: boolean;
 
@@ -134,7 +138,11 @@ export interface XRangeSeriesOptions extends ColumnSeriesOptions {
      */
     partialFill?: (number|XRangePointPartialFillOptions);
 
-    /** @internal */
+    /**
+     * @default 0
+     *
+     * @internal
+     */
     pointRange?: number;
 
     states?: SeriesStatesOptions<XRangeSeriesOptions>;
@@ -150,7 +158,7 @@ export interface XRangeSeriesTooltipOptions extends ColumnSeriesTooltipOptions {
     clusterFormat?: ColumnSeriesTooltipOptions['clusterFormat'];
 
     /**
-     * @default '<span style="font-size: 0.8em">{ucfirst point.x} - {point.x2}</span><br/>'
+     * @default '<span style="font-size: 0.8em">{ucfirst point.key} - {point.keyEnd}</span><br/>'
      */
     headerFormat?: ColumnSeriesTooltipOptions['headerFormat'];
 

@@ -123,6 +123,7 @@ function copyCSS(config) {
 function replaceProductVersionInFiles(folder, buildPropertiesPath) {
     const fs = require('fs');
     const path = require('path');
+    const { updateFile } = require('../libs/fs');
 
     const { version } = JSON.parse(
         fs.readFileSync(
@@ -130,20 +131,42 @@ function replaceProductVersionInFiles(folder, buildPropertiesPath) {
             'utf8'
         )
     );
-    const files = fs.readdirSync(folder);
+    const files = fs.readdirSync(folder, { withFileTypes: true });
 
     files.forEach(file => {
-        const filePath = path.join(folder, file);
-
-        if (fs.statSync(filePath).isDirectory()) {
+        if (file.isDirectory()) {
             return;
         }
 
-        const content = fs.readFileSync(filePath, 'utf8');
-        const updatedContent = content.replace(/@product\.version@/gu, version);
-
-        fs.writeFileSync(filePath, updatedContent);
+        const filePath = path.join(folder, file.name);
+        try {
+            updateFile(filePath, content =>
+                content.replace(/@product\.version@/gu, version));
+        } catch (error) {
+            // Directory symlinks are not marked as directories by readdir.
+            if (
+                !['EISDIR', 'EPERM'].includes(error.code) ||
+                !fs.statSync(filePath).isDirectory()
+            ) {
+                throw error;
+            }
+        }
     });
+}
+
+/**
+ * Removes `.src.css` files left by `scripts-compile`, as the fresh `.css` files
+ * are the source now.
+ * @param  {string} folder
+ * Folder with the CSS files.
+ */
+function removeSourceCSS(folder) {
+    const fs = require('fs');
+    const { getFilePaths } = require('../libs/fs');
+
+    getFilePaths(folder, true)
+        .filter(file => file.endsWith('.src.css'))
+        .forEach(file => fs.unlinkSync(file));
 }
 
 /* *
@@ -161,35 +184,36 @@ function replaceProductVersionInFiles(folder, buildPropertiesPath) {
  * @return {Promise<void>}
  *         Promise to keep
  */
-function scriptCSS(argv) {
+async function scriptCSS(argv) {
     const log = require('../libs/log');
+    const path = require('path');
 
-    return new Promise(resolve => {
-        if (argv.product === 'Dashboards') {
-            log.message('Generating css for Dashboards...');
-            copyCSS(dashboardsConfig);
-            replaceProductVersionInFiles(
-                require('path').join(dashboardsConfig.target, 'css'),
-                './dashboards/build-properties.json'
-            );
-            log.success('Copied dashboards CSS');
-        } else if (argv.product === 'Grid') {
-            log.message('Generating css for Grid...');
-            copyCSS(gridConfig);
-            bundleGridCSS();
-            replaceProductVersionInFiles(
-                require('path').join(TARGET_DIRECTORY, 'grid', 'css'),
-                './grid/build-properties.json'
-            );
-            log.success('Copied grid CSS');
-        } else {
-            log.message('Generating css for Highcharts...');
-            copyCSS(highchartsConfig);
-            log.success('Copied highcharts CSS');
-        }
+    if (argv.product === 'Dashboards') {
+        const folder = path.join(dashboardsConfig.target, 'css');
 
-        resolve();
-    });
+        log.message('Generating css for Dashboards...');
+        copyCSS(dashboardsConfig);
+        replaceProductVersionInFiles(
+            folder,
+            './dashboards/build-properties.json'
+        );
+        removeSourceCSS(folder);
+        log.success('Copied dashboards CSS');
+    } else if (argv.product === 'Grid') {
+        const folder = path.join(TARGET_DIRECTORY, 'grid', 'css');
+
+        log.message('Generating css for Grid...');
+        copyCSS(gridConfig);
+        await bundleGridCSS();
+        replaceProductVersionInFiles(folder, './grid/build-properties.json');
+        removeSourceCSS(folder);
+        log.success('Copied grid CSS');
+    } else {
+        log.message('Generating css for Highcharts...');
+        copyCSS(highchartsConfig);
+        removeSourceCSS(path.join(TARGET_DIRECTORY, 'css'));
+        log.success('Copied highcharts CSS');
+    }
 }
 
 scriptCSS.description = 'Creates CSS files for given product';

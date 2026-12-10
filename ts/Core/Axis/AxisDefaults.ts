@@ -125,6 +125,7 @@ namespace AxisDefaults {
          * @type      {Array<*>}
          * @since     4.1.0
          * @product   highcharts highstock gantt
+         * @requires  modules/broken-axis
          * @apioption xAxis.breaks
          */
 
@@ -2130,7 +2131,12 @@ namespace AxisDefaults {
 
             /**
              * The pixel distance between the axis labels or line and the title.
-             * Defaults to 0 for horizontal axes, 10 for vertical
+             * Defaults to 5 for horizontal axes, 10 for vertical.
+             *
+             * The distance is measured to the baseline of the title text. With
+             * a non-default [rotation](#xAxis.title.rotation), the letters face
+             * the labels and can overlap them unless the margin grows by about
+             * the font size.
              *
              * @sample {highcharts} highcharts/xaxis/title-margin/
              *         Y axis title margin of 60
@@ -3089,11 +3095,16 @@ namespace AxisDefaults {
              * The pixel distance between the axis labels and the title.
              * Positive values are outside the axis line, negative are inside.
              *
+             * The distance is measured to the baseline of the title text. With
+             * a non-default [rotation](#yAxis.title.rotation), the letters face
+             * the labels and can overlap them unless the margin grows by about
+             * the font size.
+             *
              * @sample {highcharts} highcharts/xaxis/title-margin/
              *         Y axis title margin of 60
              *
              * @type      {number}
-             * @default   40
+             * @default   10
              * @apioption yAxis.title.margin
              */
 

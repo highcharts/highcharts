@@ -203,9 +203,9 @@ QUnit.test(
                 shared: true
             },
             series: [{
-                data: [1, 2, 3]
+                data: Array.from({ length: 20 }, (_, i) => i + 1)
             }, {
-                data: [4, 5, 6]
+                data: Array.from({ length: 20 }, (_, i) => i + 4)
             }]
         });
 
@@ -227,6 +227,12 @@ QUnit.test(
             'Two points hovered'
         );
 
+        assert.deepEqual(
+            chart.hoverPoints.map(point => point.index),
+            [1, 1],
+            'Boosted hover points should have their data index (#25641)'
+        );
+
         // Simulate zoom
         controller.pan([x, y], [x + 100, y + 100]);
 
@@ -240,5 +246,25 @@ QUnit.test(
             chart.tooltip.isHidden,
             true,
             'Tooltip is hidden after zoom'
+        );
+
+        chart.zoomOut();
+        chart.xAxis[0].setExtremes(10, 18);
+
+        chart.pointer.runPointActions({
+            type: 'mousemove',
+            chartX: chart.xAxis[0].toPixels(14),
+            chartY: y
+        });
+
+        assert.ok(
+            chart.series[0].cropStart > 0,
+            'The series should be cropped'
+        );
+
+        assert.deepEqual(
+            chart.hoverPoints.map(point => point.index),
+            [14, 14],
+            'The index should count from the start of the data when cropped'
         );
     });

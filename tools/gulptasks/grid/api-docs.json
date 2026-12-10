@@ -37,11 +37,15 @@
         "../../../ts/Grid/Core/Table/CellContent/CellContent.ts",
         "../../../ts/Grid/Core/Table/CellContent/TextContent.ts",
 
+        "../../../ts/Grid/Pro/AdvancedFiltering/AdvancedFilteringComposition.ts",
         "../../../ts/Grid/Pro/CellEditing/CellEditing.ts",
         "../../../ts/Grid/Pro/CellEditing/CellEditMode.ts",
         "../../../ts/Grid/Pro/CellEditing/CellEditingComposition.ts",
         "../../../ts/Grid/Pro/Credits/CreditsPro.ts",
         "../../../ts/Grid/Pro/GridEvents.ts",
+
+        "../../../ts/Grid/Pro/RowSelection/RowSelectionOptions.ts",
+        "../../../ts/Grid/Pro/RowSelection/RowSelectionController.ts",
 
         "../../../ts/Grid/Pro/ColumnTypes/Validator.ts",
         "../../../ts/Grid/Pro/ColumnTypes/ColumnDataType.d.ts",
