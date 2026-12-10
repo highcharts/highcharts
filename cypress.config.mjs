@@ -1,6 +1,6 @@
 import { defineConfig } from 'cypress';
 
-// Base config for the Dashboards visual and the Lighthouse configs
+// Base config for the Lighthouse configs
 export default defineConfig({
     fixturesFolder: 'test/cypress/fixtures',
     e2e: {
