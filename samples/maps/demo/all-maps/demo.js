@@ -6,16 +6,6 @@
  *
  */
 
-// Background of the dark mode. The other palette colors are blended from it,
-// and the demo CSS uses them through the CSS variables.
-Highcharts.setOptions({
-    palette: {
-        dark: {
-            backgroundColor: '#1e1e1e'
-        }
-    }
-});
-
 // Get all HTML elements
 const demoContainer = document.getElementById('demo-container'),
     mapSearch = document.getElementById('map-search'),
@@ -319,7 +309,7 @@ function getVisibleBottom(element) {
     return bottom;
 }
 
-// "View demo as" menu button
+// "View map source as" menu button
 const menuItems = [...viewAsMenu.querySelectorAll('[role="menuitem"]')];
 
 function openMenu(focusLast) {
@@ -738,9 +728,7 @@ function moveActiveOption(step) {
                 borderColor: 'var(--map-border-color)',
                 dataLabels: {
                     enabled: dataLabelsCheckbox.checked,
-                    // A light box in light mode and a dark box in dark mode,
-                    // the same on every area color
-                    backgroundColor: 'var(--map-label-background)',
+                    backgroundColor: 'contrast',
                     borderRadius: 3,
                     padding: [1, 4],
                     style: {

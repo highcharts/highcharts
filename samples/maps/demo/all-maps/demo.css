@@ -6,14 +6,10 @@
     --map-min-color: #d4ebfb;
     --map-mid-color: #3f95ec;
     --map-max-color: #0a3a8c;
-    --map-border-color: light-dark(var(--highcharts-background-color), #272727);
-
-    /* Box behind the data labels */
-    --map-label-background:
-        color-mix(
-            in srgb,
-            var(--highcharts-background-color) 80%,
-            transparent
+    --map-border-color:
+        light-dark(
+            var(--highcharts-background-color),
+            var(--highcharts-neutral-color-5)
         );
 
     /* Thumbnail colors from the design, dimmed in dark mode */
@@ -348,7 +344,7 @@ g:has(> .highcharts-map-navigation) {
     outline-offset: 2px;
 }
 
-/* Settings: "View demo as" menu and "Show labels" switch */
+/* Settings: "View map source as" menu and "Show labels" switch */
 #settings {
     margin-top: auto;
     border: 1px solid var(--demo-border-color);
