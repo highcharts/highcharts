@@ -9,6 +9,8 @@ on:
       - '.github/workflows/dashboards-lighthouse-test.yml'
       - 'css/dashboards/**'
       - 'css/grid/**'
+      - 'package-lock.json'
+      - 'package.json'
       - 'playwright.config.ts'
       - 'samples/dashboards/**'
       - 'tests/lighthouse/**'

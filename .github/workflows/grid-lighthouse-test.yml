@@ -8,6 +8,8 @@ on:
       - '.github/scripts/lighthouseCompare.mjs'
       - '.github/workflows/grid-lighthouse-test.yml'
       - 'css/grid/**'
+      - 'package-lock.json'
+      - 'package.json'
       - 'playwright.config.ts'
       - 'samples/grid-lite/**'
       - 'samples/grid-pro/**'
