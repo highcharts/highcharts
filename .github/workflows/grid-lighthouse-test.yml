@@ -94,6 +94,8 @@ jobs:
           npx gulp scripts --product Grid
 
       - name: Audit pull request
+        env:
+          LIGHTHOUSE_RUN: actual
         run: npx playwright test --project=lighthouse --no-deps --grep @grid
 
       - name: Store artifacts

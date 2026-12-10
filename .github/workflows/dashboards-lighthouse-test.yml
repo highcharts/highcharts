@@ -96,6 +96,8 @@ jobs:
           npx gulp scripts --product Dashboards
 
       - name: Audit pull request
+        env:
+          LIGHTHOUSE_RUN: actual
         run: npx playwright test --project=lighthouse --no-deps --grep @dashboards
 
       - name: Store artifacts

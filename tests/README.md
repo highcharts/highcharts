@@ -111,7 +111,7 @@ npx playwright test --project=qunit
 npx playwright test --project=internal
 npx playwright test --project=visual [--update-snapshots]
 npx playwright test --project=dashboards-visual [--update-snapshots=all]
-npx playwright test --project=lighthouse
+LIGHTHOUSE_RUN=actual npx playwright test --project=lighthouse
 ```
 
 Available projects include browser variants:
@@ -753,7 +753,7 @@ npx playwright show-trace test-results/<test-folder>/trace.zip
 | `VISUAL_TEST_MANIFEST` | Select the exact visual sample IDs listed in a JSON manifest; mutually exclusive with `VISUAL_TEST_PATH` |
 | `VISUAL_TEST_BATCHES` | Set to `2` for two concurrent batches with separate reused pages (default: `1`) |
 | `VISUAL_TEST_REFERENCE` | Set to `1` to write reference SVGs instead of comparing |
-| `LIGHTHOUSE_RUN` | Set to `base` to write reference Lighthouse reports (default: `actual`) |
+| `LIGHTHOUSE_RUN` | `base` or `actual` to run the Lighthouse audits and write their reports; without it they are skipped |
 
 Examples:
 
@@ -970,18 +970,20 @@ the check. Pull requests from forks get no comment.
 The `lighthouse` project (`tests/lighthouse/`) runs
 [Lighthouse](https://developer.chrome.com/docs/lighthouse/overview) performance
 audits of Dashboards and Grid demos, one at a time. Lighthouse loads the pages
-itself, so route rewrites don't apply: the tests serve the samples and the local
-build from their own HTTP server.
+itself, so route rewrites don't apply: the tests serve the samples, the local
+build and copies of used assets from their own HTTP server.
 
-A test fails if the demo doesn't render, or if its performance score is more
-than 0.03 below the `base` report in `tmp/lighthouseReports/`. To check a change:
+The audits run only with `LIGHTHOUSE_RUN`, so run the project alone: other
+projects running alongside skew the timings. A test fails if the demo doesn't
+render, or if its performance score is more than 0.03 below the `base` report in
+`tmp/lighthouseReports/`. To check a change:
 
 ```sh
 # On the reference revision
 LIGHTHOUSE_RUN=base npx playwright test --project=lighthouse
 
 # On the change
-npx playwright test --project=lighthouse
+LIGHTHOUSE_RUN=actual npx playwright test --project=lighthouse
 node .github/scripts/lighthouseCompare.mjs --reportsDir tmp/lighthouseReports
 ```
 
