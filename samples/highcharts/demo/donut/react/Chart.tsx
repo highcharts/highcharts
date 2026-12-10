@@ -3,8 +3,6 @@ import { PieSeries } from '@highcharts/react/series/Pie';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 
-import 'highcharts/es-modules/masters/themes/adaptive.src.js';
-
 export default function DonutChart() {
     return (
         <Chart>
