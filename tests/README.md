@@ -724,9 +724,11 @@ the module in a script tag in `demo.html` or in `demo.details` resources.
 Other samples can create and destroy charts without opening an audio context.
 
 The runner and sample viewer use QUnit’s default timeout of 3 seconds per
-case. Use `assert.timeout()` for a case that needs a different limit.
-Playwright also gives the complete sample 30 seconds, with up to five more
-seconds to recover a result. Its timeout diagnostics name the active case.
+case. Use `assert.timeout()` to change it. After QUnit starts, the runner waits
+30 seconds for results and can wait up to 5 more seconds during recovery.
+Playwright allows 50 seconds for the whole sample, including script loading
+and diagnostics. The first sample to use a worker’s shared page gets extra
+time to initialize it. Timeout diagnostics name the active case.
 
 Samples that declare QUnit in `demo.details` must register at least one case.
 Skipped cases count as registered cases. Chart-only demos can finish with

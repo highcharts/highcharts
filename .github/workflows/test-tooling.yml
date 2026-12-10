@@ -10,16 +10,21 @@ on:
       - '.npmrc'
       - 'package.json'
       - 'package-lock.json'
+      - 'playwright.config.ts'
       - 'tsconfig.json'
+      - 'test/karma-files.json'
+      - 'test/karma-setup.js'
       - 'test/ts-node-unit-tests/**'
       - 'test/visual-test-samples.js'
+      - 'tests/fixtures.ts'
+      - 'tests/internal/**'
+      - 'tests/qunit/**'
       - 'tests/visual/**'
       - 'tests/utils.ts'
       - 'tools/**/*'
       - '.github/workflows/visual-compare-playwright.yml'
       - '.github/workflows/test-tooling.yml'
       - '.github/workflows/nightly.yml'
-      - 'tests/internal/*'
   workflow_dispatch:
 
 permissions:
@@ -53,3 +58,25 @@ jobs:
 
       - name: Run Node tooling tests
         run: npm run test-node:tooling
+
+  internal_playwright:
+    name: Internal Playwright tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Use Node.js LTS
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Run internal Playwright tests
+        run: npm run test:pw:internal

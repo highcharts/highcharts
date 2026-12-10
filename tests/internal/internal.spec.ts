@@ -825,9 +825,8 @@ test.describe('createChart', () => {
 
         await page.locator('.highcharts-submenu-item-arrow').first()
             .click();
-        await page.getByTitle('Label', { exact: true }).locator('button')
-            .click();
-        await page.getByRole('listitem', { name: 'Simple shapes' }).getByRole('button').first().click();
+        await page.getByRole('button', { name: 'Label', exact: true }).click();
+        await page.getByRole('button', { name: 'Simple shapes', exact: true }).click();
 
 
         const [width, height] = await chart.evaluate(c => [
