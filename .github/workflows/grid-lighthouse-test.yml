@@ -35,14 +35,8 @@ jobs:
           fetch-depth: 2
 
       # The first parent of the merge commit is the target branch
-      - name: Resolve revisions
-        id: revisions
-        run: echo "base=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
-
       - name: Checkout reference
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.revisions.outputs.base }}
+        run: git checkout --detach HEAD^1
 
       - name: Use Node.js lts/*
         uses: actions/setup-node@v6
@@ -57,7 +51,10 @@ jobs:
         run: |
           npx gulp scripts
           npx gulp scripts --product Grid
-          tar -czf "$RUNNER_TEMP/reference-code.tar.gz" code
+
+      # The next checkout deletes untracked files
+      - name: Keep reference build
+        run: mv code "$RUNNER_TEMP/reference-code"
 
       # Without ref, the same merge commit as the first checkout
       - name: Checkout pull request again
@@ -71,19 +68,23 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      # The audits of the pull request measure the reference build and samples
+      # The tests of the pull request audit the reference build and samples
+      - name: Use reference build and samples
+        run: |
+          mv "$RUNNER_TEMP/reference-code" code
+          git restore --source HEAD^1 --staged --worktree -- samples/grid-lite
+
+      # On failure, the report has no reference values
       - name: Audit reference
+        continue-on-error: true
         env:
           LIGHTHOUSE_RUN: base
-          REFERENCE_SHA: ${{ steps.revisions.outputs.base }}
+        run: npx playwright test --project=lighthouse --no-deps --grep @grid
+
+      - name: Remove reference build and samples
         run: |
-          tar -xzf "$RUNNER_TEMP/reference-code.tar.gz"
-          git restore --source "$REFERENCE_SHA" -- samples/grid-lite
-          npx playwright test --project=lighthouse --no-deps --grep @grid ||
-            echo "::warning::The reference audit failed, so the report has no reference values"
-          git restore -- samples/grid-lite
-          git clean -fdq -- samples/grid-lite
           rm -rf code
+          git restore --source HEAD --staged --worktree -- samples/grid-lite
 
       - name: Build
         run: |
@@ -104,17 +105,13 @@ jobs:
             tmp/lighthouseReports
             test-results
 
-      - name: Write markdown to file
+      - name: Compare reports
         if: always()
-        run: |
-          mkdir -p tmp
-          node .github/scripts/lighthouseCompare.mjs --reportsDir tmp/lighthouseReports > tmp/lighthousetable.md
+        run: node .github/scripts/lighthouseCompare.mjs --reportsDir tmp/lighthouseReports > "$RUNNER_TEMP/lighthouse.md"
 
       - name: Add to summary
         if: always()
-        run: |
-          echo "## Lighthouse metrics" >> $GITHUB_STEP_SUMMARY
-          cat tmp/lighthousetable.md >> $GITHUB_STEP_SUMMARY
+        run: cat "$RUNNER_TEMP/lighthouse.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment on PR
         # Pull requests from forks have no access to the token
@@ -126,6 +123,6 @@ jobs:
             const { createOrUpdateComment } = require('./.github/scripts/commentOnPR');
             const { readFileSync } = require('node:fs');
 
-            const markdown = readFileSync('tmp/lighthousetable.md', 'utf8');
+            const markdown = readFileSync(`${process.env.RUNNER_TEMP}/lighthouse.md`, 'utf8');
 
             await createOrUpdateComment(github, context, 'Grid Lighthouse report', markdown || 'No table to show');

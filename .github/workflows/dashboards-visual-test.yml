@@ -37,14 +37,8 @@ jobs:
           fetch-depth: 2
 
       # The first parent of the merge commit is the target branch
-      - name: Resolve revisions
-        id: revisions
-        run: echo "base=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
-
       - name: Checkout reference
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.revisions.outputs.base }}
+        run: git checkout --detach HEAD^1
 
       - name: Use Node.js lts/*
         uses: actions/setup-node@v6
@@ -60,7 +54,10 @@ jobs:
           npx gulp scripts
           npx gulp scripts --product Grid
           npx gulp scripts --product Dashboards
-          tar -czf "$RUNNER_TEMP/reference-code.tar.gz" code
+
+      # The next checkout deletes untracked files
+      - name: Keep reference build
+        run: mv code "$RUNNER_TEMP/reference-code"
 
       # Without ref, the same merge commit as the first checkout
       - name: Checkout pull request again
@@ -76,16 +73,19 @@ jobs:
 
       # The tests of the pull request take the screenshots of the reference
       # build and samples
-      - name: Take reference screenshots
-        env:
-          REFERENCE_SHA: ${{ steps.revisions.outputs.base }}
+      - name: Use reference build and samples
         run: |
-          tar -xzf "$RUNNER_TEMP/reference-code.tar.gz"
-          git restore --source "$REFERENCE_SHA" -- samples/dashboards samples/data
-          npx playwright test --project=dashboards-visual --no-deps --update-snapshots=all --reporter=dot
-          git restore -- samples/dashboards samples/data
-          git clean -fdq -- samples/dashboards samples/data
+          mv "$RUNNER_TEMP/reference-code" code
+          git restore --source HEAD^1 --staged --worktree -- samples/dashboards samples/data
+
+      - name: Take reference screenshots
+        run: npx playwright test --project=dashboards-visual --no-deps --update-snapshots=all --reporter=dot
+
+      # The comparison builds the pull request in the setup projects
+      - name: Remove reference build and samples
+        run: |
           rm -rf code
+          git restore --source HEAD --staged --worktree -- samples/dashboards samples/data
 
       # Check results fails the job on errors other than differences
       - name: Compare screenshots
