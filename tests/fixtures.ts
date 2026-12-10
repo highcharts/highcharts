@@ -26,7 +26,8 @@ export const contentTypes: Record<string, string> = {
     '.json': 'application/json',
     '.css': 'text/css',
     '.csv': 'text/csv',
-    '.svg': 'image/svg+xml'
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png'
 };
 
 /** Local file for a `code.highcharts.com` URL, relative to the repo root. */
