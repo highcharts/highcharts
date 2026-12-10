@@ -424,8 +424,15 @@ class ColumnFiltering {
             target: this.column
         });
 
-        const filteringApplied = this.updateClearButton();
+        this.updateClearButton();
 
+        // Not the input state, as `filtering.minLength` and
+        // `filtering.validationRules` can clear the filter while the input
+        // still holds text.
+        const filteringApplied = !!FilteringController.mapOptionsToFilter(
+            columnId,
+            condition
+        );
 
         if (defined(value) && value !== '' && typeof value !== 'number') {
             condition.value = this.parseInputValue(String(value));
@@ -456,11 +463,21 @@ class ColumnFiltering {
             delete filteringOptions.conditions;
         }
 
-        filteringController.addColumnFilterCondition(columnId, condition);
+        const clearedColumnIds = filteringController.addColumnFilterCondition(
+            columnId,
+            condition
+        );
         this.disableInputIfNeeded();
 
         await querying.proceed();
         await viewport.updateRows();
+
+        for (const column of viewport.columns) {
+            if (clearedColumnIds.includes(column.id)) {
+                column.filtering?.refreshState();
+                column.header?.toolbar?.refreshState();
+            }
+        }
 
         a11y?.userFilteredColumn({
             ...condition,

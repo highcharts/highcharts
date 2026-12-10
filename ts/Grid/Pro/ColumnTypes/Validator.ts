@@ -334,6 +334,13 @@ class Validator {
             let err: ValidationNotification|undefined;
 
             if (typeof rule === 'string') {
+                if (!Object.hasOwnProperty.call(
+                    Validator.rulesRegistry,
+                    rule
+                )) {
+                    continue;
+                }
+
                 ruleDef = Validator.rulesRegistry[rule];
                 err = notifications?.[rule];
             } else {
@@ -344,10 +351,13 @@ class Validator {
                 continue;
             }
 
+            const { rulesRegistry } = Validator;
+            const key = ruleDef.validate;
             const validateFn = (
-                typeof ruleDef.validate === 'string' ?
-                    Validator.rulesRegistry[ruleDef.validate]?.validate :
-                    ruleDef.validate
+                typeof key !== 'string' ? key :
+                    Object.hasOwnProperty.call(rulesRegistry, key) ?
+                        rulesRegistry[key]?.validate :
+                        void 0
             ) as Function|undefined;
 
             if (

@@ -41,7 +41,7 @@ The `TimeSeriesConnector` allows you to fetch most recent data from up to 25
 securities per one request.
 
 You can fetch time series data of various kinds. For more details regarding
-available categories and dataPoints, see [Morningstar’s Time Series API].
+available categories and dataPoints, see [Morningstar's Time Series API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/time-series---sync/overview).
 
 The `category` and `dataPoint` values can be directly extracted from the
 request path, where the two path segments immediately after `time-series/v1/`
@@ -132,7 +132,4 @@ Highcharts.stockChart('container', {
 
 ## Morningstar API Reference
 
-For more details, see [Morningstar’s Time Series API].
-
-<!-- Links -->
-[Morningstar’s Time Series API]: https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/time-series---sync/overview
+For more details, see [Morningstar's Time Series API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/time-series---sync/overview).

@@ -165,7 +165,6 @@ declare module './ChartOptions' {
     interface ChartOptions {
         forExport?: boolean;
         renderer?: string;
-        skipClone?: boolean;
     }
 }
 
@@ -919,10 +918,9 @@ class Chart {
                 (this.renderTo.closest('[lang]') as HTMLDOMElement|null)?.lang;
 
             /**
-             * The `Time` object associated with the chart. Since v6.0.5,
-             * time settings can be applied individually for each chart. If
-             * no individual settings apply, the `Time` object is shared by
-             * all instances.
+             * The `Time` object associated with the chart. Time settings can be
+             * applied individually for each chart. Time rendering also depends
+             * on lang settings, particularly the `locale`.
              *
              * @name Highcharts.Chart#time
              * @type {Highcharts.Time}
@@ -1897,6 +1895,15 @@ class Chart {
      * @function Highcharts.Chart#getContainerBox
      */
     public getContainerBox(): { width: number, height: number } {
+
+        // No need for expensive calculations if width and height are explicitly
+        // set in options. Noticeable performance improvement for the sparkline
+        // demo.
+        const { width, height } = this.options.chart;
+        if (isNumber(width) && width && isNumber(height) && height) {
+            return { width, height };
+        }
+
         // Temporarily hide support divs from a11y and others, #21888
         const nonContainers = [].map.call(
                 this.renderTo.children,
@@ -2097,9 +2104,9 @@ class Chart {
         // If the container doesn't have an offsetWidth, it has or is a child of
         // a node that has display:none. We need to temporarily move it out to a
         // visible state to determine the size, else the legend and tooltips
-        // won't render properly. The skipClone option is used in sparklines as
-        // a micro optimization, saving about 1-2 ms each chart.
-        if (!optionsChart.skipClone && !renderTo.offsetWidth) {
+        // won't render properly.
+        if (!renderTo.offsetWidth) {
+
             chart.temporaryDisplay();
         }
 
@@ -2858,8 +2865,9 @@ class Chart {
 
     /**
      * Detect whether a certain chart property is needed based on inspecting its
-     * options and series. This mainly applies to the chart.inverted property,
-     * and in extensions to the chart.angular and chart.polar properties.
+     * options and series. The inspected properties are listed in
+     * `propsFromSeries`, which modules extend, for example highcharts-more
+     * with `angular` and `polar`.
      *
      * @internal
      * @function Highcharts.Chart#propFromSeries
@@ -2879,7 +2887,7 @@ class Chart {
          * @name Highcharts.Chart#inverted
          * @type {boolean|undefined}
          */
-        ['inverted', 'angular', 'polar'].forEach(function (key: string): void {
+        chart.propsFromSeries.forEach(function (key): void {
 
             // The default series type's class
             klass = seriesTypes[
@@ -2889,7 +2897,7 @@ class Chart {
             // Get the value from available chart-wide properties
             value =
                 // It is set in the options:
-                (optionsChart as any)[key] ||
+                optionsChart[key] ||
                 // The default series class:
                 (klass && (klass.prototype as any)[key]);
             // Requires it
@@ -3856,12 +3864,13 @@ class Chart {
             }
 
             if (
-                'inverted' in optionsChart ||
-                'polar' in optionsChart ||
-                'type' in optionsChart
+                'type' in optionsChart ||
+                chart.propsFromSeries.some(
+                    (key): boolean => key in optionsChart
+                )
             ) {
-                // Parse options.chart.inverted and options.chart.polar together
-                // with the available series.
+                // Parse options like chart.inverted together with the
+                // available series.
                 chart.propFromSeries();
                 updateAllAxes = true;
             }
@@ -4564,6 +4573,8 @@ interface Chart extends ChartBase {
     /** @internal */
     collectionsWithUpdate: Array<string>;
     /** @internal */
+    propsFromSeries: Array<keyof ChartOptions>;
+    /** @internal */
     propsRequireDirtyBox: Array<string>;
     /** @internal */
     propsRequireReflow: Array<string>;
@@ -4601,6 +4612,13 @@ extend(Chart.prototype, {
         'yAxis',
         'series'
     ],
+
+    /**
+     * Chart properties that are set from chart options or required by series
+     * types, see `propFromSeries`. Can be extended from plugins.
+     * @internal
+     */
+    propsFromSeries: ['inverted'],
 
     /**
      * These properties cause isDirtyBox to be set to true when updating. Can be
@@ -4646,7 +4664,6 @@ extend(Chart.prototype, {
      */
     propsRequireUpdateSeries: [
         'chart.inverted',
-        'chart.polar',
         'chart.ignoreHiddenSeries',
         'chart.type',
         'colors',
