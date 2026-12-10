@@ -1,0 +1,18 @@
+@import url("https://code.highcharts.com/dashboards/css/dashboards.css");
+
+/* Center the fixed-size cells horizontally in each row */
+.highcharts-dashboards-row {
+    justify-content: center;
+}
+
+.highcharts-dashboards,
+.highcharts-dashboards-wrapper {
+    background-color: #0d002c;
+}
+
+/* Transparent components without the default outline and border */
+.highcharts-dashboards-cell > .highcharts-dashboards-component {
+    background-color: transparent;
+    box-shadow: none;
+    border: none;
+}
