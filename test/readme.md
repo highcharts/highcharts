@@ -36,8 +36,6 @@ For an order-dependent failure, first rerun the original selection with the
 same browser and worker count. Running only the failing sample or changing
 the worker count can remove the sequence that triggered it. Compare with
 `QUNIT_FRESH_PAGE=1` to see whether the failure depends on shared state.
-See [QUnit browser logs](../tests/README.md#qunit-browser-logs) for the
-other cases that use a fresh page.
 
 ### Running Timezone Tests
 
@@ -112,8 +110,8 @@ limit the number of charts in the test suite.
   `Color` object, data parsing directly against the `Data` object.
 
 ### Troubleshooting
-- The shared setup loads the modules and indicators in `test/karma-files.json`
-  except sonification, which loads for samples that declare it. A module can
+- The shared setup loads the modules and indicators in `test/karma-files.json`.
+  A module can
   affect unrelated charts through global hooks. Check this list when tracking
   down an unexpected interaction.
 - Also keep in mind, that `TestTemplate` creates additional charts that are kept

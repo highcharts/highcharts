@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { glob } from 'glob';
 import ts from 'typescript';
-import { requestsSonification } from '~/qunit/sample.ts';
 
 import {
     initializeFreshPage,
@@ -31,10 +30,7 @@ function readSample(path: string) {
     if (sample.script && path.endsWith('.ts')) {
         sample.script = transpileTS(sample.script);
     }
-    const loadSonification = requestsSonification(
-        sample.html, sample.details?.resources
-    );
-    return { ...sample, loadSonification };
+    return sample;
 }
 
 function requiresFreshPage(source: string): boolean {
@@ -140,12 +136,7 @@ const test = base.extend<{
     samplePage: process.env.QUNIT_FRESH_PAGE !== '1' ?
         async ({ browser, warmPage }, use, testInfo) => {
             const sample = readSample(testInfo.title);
-            // Packed-bubble charts share parent nodes until #24134 is fixed.
-            const fresh = sample.loadSonification ||
-                testInfo.title.endsWith(
-                    '/samples/unit-tests/series-packedbubble/packedbubble/demo.js'
-                ) ||
-                requiresFreshPage(sample.script ?? '');
+            const fresh = requiresFreshPage(sample.script ?? '');
             testInfo.annotations.push({
                 type: 'QUnit page', description: fresh ? 'fresh' : 'shared'
             });
@@ -368,9 +359,7 @@ test.describe('QUnit tests', () => {
             try {
                 const sample = samplePage.sample ?? readSample(qunitTest);
                 if (!warm) {
-                    await initializeFreshPage(
-                        page, setupFile, sample.loadSonification
-                    );
+                    await initializeFreshPage(page, setupFile);
                 }
 
                 const testStartTime = Date.now();
