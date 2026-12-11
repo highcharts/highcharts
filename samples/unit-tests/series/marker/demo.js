@@ -125,16 +125,16 @@ QUnit.test('Marker size and position', function (assert) {
     // Default size
     assert.strictEqual(
         series.points[0].graphic.attr('width'),
-        Highcharts.getOptions().plotOptions.line.marker.radius * 2,
+        Highcharts.Series.defaultOptions.marker.radius * 2,
         'Initial width'
     );
 
     series.points[0].setState('hover');
-    var plotOptions = Highcharts.getOptions().plotOptions;
+    var markerDefaults = Highcharts.Series.defaultOptions.marker;
     assert.strictEqual(
         series.points[0].graphic.attr('width'),
-        (plotOptions.line.marker.radius +
-            plotOptions.line.marker.states.hover.radiusPlus) *
+        (markerDefaults.radius +
+            markerDefaults.states.hover.radiusPlus) *
             2,
         'Hover width'
     );
@@ -156,7 +156,7 @@ QUnit.test('Marker size and position', function (assert) {
     series.points[0].setState('hover');
     assert.strictEqual(
         series.points[0].graphic.attr('width'),
-        (10 + plotOptions.line.marker.states.hover.radiusPlus) * 2,
+        (10 + markerDefaults.states.hover.radiusPlus) * 2,
         'Hover width'
     );
 
@@ -177,7 +177,7 @@ QUnit.test('Marker size and position', function (assert) {
     series.points[3].setState('hover');
     assert.strictEqual(
         series.points[3].graphic.attr('width'),
-        (20 + plotOptions.line.marker.states.hover.radiusPlus) * 2,
+        (20 + markerDefaults.states.hover.radiusPlus) * 2,
         'Individual hover width'
     );
 

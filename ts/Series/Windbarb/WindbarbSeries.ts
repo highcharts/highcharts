@@ -35,7 +35,7 @@ import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import WindbarbPoint from './WindbarbPoint.js';
 import WindbarbSeriesDefaults from './WindbarbSeriesDefaults.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -104,10 +104,10 @@ class WindbarbSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: WindbarbSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        WindbarbSeriesDefaults
-    );
+    public static defaultOptions: WindbarbSeriesOptions = WindbarbSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

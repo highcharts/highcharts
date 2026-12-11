@@ -29,7 +29,7 @@ import type WMAPoint from './WMAPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { isArray, merge } from '../../../Shared/Utilities.js';
+import { isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -126,12 +126,15 @@ class WMAIndicator extends SMAIndicator {
      * @optionparent plotOptions.wma
      * @internal
      */
-    public static defaultOptions: WMAOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: WMAOptions = {
         params: {
             index: 3,
             period: 9
         }
-    } as WMAOptions);
+    } as WMAOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

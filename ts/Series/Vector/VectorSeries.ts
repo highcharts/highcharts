@@ -32,7 +32,7 @@ import ScatterSeries from '../Scatter/ScatterSeries.js';
 import Series from '../../Core/Series/Series.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import VectorSeriesDefaults from './VectorSeriesDefaults.js';
-import { arrayMax, extend, merge } from '../../Shared/Utilities.js';
+import { arrayMax, extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -57,10 +57,10 @@ class VectorSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: VectorSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        VectorSeriesDefaults
-    );
+    public static defaultOptions: VectorSeriesOptions = VectorSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

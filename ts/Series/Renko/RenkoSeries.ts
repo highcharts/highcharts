@@ -32,7 +32,6 @@ import ColumnSeries from '../Column/ColumnSeries.js';
 import {
     extend,
     isNumber,
-    merge,
     relativeLength
 } from '../../Shared/Utilities.js';
 
@@ -197,10 +196,10 @@ class RenkoSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: RenkoSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        RenkoSeriesDefaults
-    );
+    public static defaultOptions: RenkoSeriesOptions = RenkoSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

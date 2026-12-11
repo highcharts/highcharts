@@ -65,10 +65,10 @@ class Funnel3DSeries extends ColumnSeries {
     public static compose = composeFunnel3D;
 
     /** @internal */
-    public static defaultOptions: Funnel3DSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        Funnel3DSeriesDefaults
-    );
+    public static defaultOptions: Funnel3DSeriesOptions = Funnel3DSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

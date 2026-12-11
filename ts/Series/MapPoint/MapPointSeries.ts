@@ -37,7 +37,7 @@ import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import SVGRenderer from '../../Core/Renderer/SVG/SVGRenderer.js';
 import '../../Core/Defaults.js';
 import '../Scatter/ScatterSeries.js';
-import { extend, fireEvent, isNumber, merge } from '../../Shared/Utilities.js';
+import { extend, fireEvent, isNumber } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -60,10 +60,10 @@ class MapPointSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: MapPointSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        MapPointSeriesDefaults
-    );
+    public static defaultOptions: MapPointSeriesOptions = MapPointSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

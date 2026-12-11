@@ -35,8 +35,7 @@ import {
     arrayMax,
     arrayMin,
     crisp,
-    extend,
-    merge
+    extend
 } from '../../Shared/Utilities.js';
 
 /* *
@@ -64,10 +63,10 @@ class VariwideSeries extends ColumnSeries {
     public static compose = VariwideComposition.compose;
 
     /** @internal */
-    public static defaultOptions: VariwideSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        VariwideSeriesDefaults
-    );
+    public static defaultOptions: VariwideSeriesOptions = VariwideSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

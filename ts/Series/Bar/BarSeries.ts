@@ -23,7 +23,7 @@ import type BarSeriesOptions from './BarSeriesOptions';
 
 import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -59,9 +59,12 @@ class BarSeries extends ColumnSeries {
      * @optionparent plotOptions.bar
      * @internal
      */
-    public static defaultOptions: BarSeriesOptions = merge(ColumnSeries.defaultOptions, {
+    public static defaultOptions: BarSeriesOptions = {
         // Nothing here yet
-    });
+    };
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

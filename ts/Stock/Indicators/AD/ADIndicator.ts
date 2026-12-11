@@ -25,7 +25,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -65,7 +65,7 @@ class ADIndicator extends SMAIndicator {
      * @optionparent plotOptions.ad
      * @internal
      */
-    public static defaultOptions: ADOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: ADOptions = {
         /**
          * @excluding index
          */
@@ -80,7 +80,10 @@ class ADIndicator extends SMAIndicator {
              */
             volumeSeriesID: 'volume'
         }
-    } as ADOptions);
+    } as ADOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

@@ -27,7 +27,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 import MultipleLinesComposition from '../MultipleLinesComposition.js';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, extend, merge } from '../../../Shared/Utilities.js';
+import { correctFloat, extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -96,7 +96,7 @@ class ABandsIndicator extends SMAIndicator {
      * @optionparent plotOptions.abands
      * @internal
      */
-    public static defaultOptions: ABandsOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: ABandsOptions = {
         /**
          * Option for fill color between lines in Acceleration bands Indicator.
          *
@@ -138,7 +138,10 @@ class ABandsIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as ABandsOptions);
+    } as ABandsOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

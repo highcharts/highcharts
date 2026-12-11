@@ -28,7 +28,7 @@ import AU from '../ArrayUtilities.js';
 import MultipleLinesComposition from '../MultipleLinesComposition.js';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -71,7 +71,7 @@ class PCIndicator extends SMAIndicator {
      * @optionparent plotOptions.pc
      * @internal
      */
-    public static defaultOptions: PCOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: PCOptions = {
         /**
          * Option for fill color between lines in Price channel Indicator.
          *
@@ -122,7 +122,10 @@ class PCIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as PCOptions);
+    } as PCOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

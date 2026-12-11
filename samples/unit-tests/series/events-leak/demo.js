@@ -1,7 +1,9 @@
 QUnit.test('#13277: Event listener memory leak', assert => {
     Object.keys(Highcharts.Series.types).forEach(type => {
         if (
-            !('linkedTo' in Highcharts.defaultOptions.plotOptions[type]) &&
+            !Highcharts.Series.types[type].optionsChain.concat(type).some(
+                t => 'linkedTo' in Highcharts.defaultOptions.plotOptions[t]
+            ) &&
             type !== 'scatter3d' &&
             type !== 'map' &&
             type !== 'mapline' && // Transform error on redraw

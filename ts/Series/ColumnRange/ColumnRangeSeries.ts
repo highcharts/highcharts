@@ -61,11 +61,17 @@ class ColumnRangeSeries extends AreaRangeSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: ColumnRangeSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        AreaRangeSeries.defaultOptions,
-        ColumnRangeSeriesDefaults as ColumnRangeSeriesOptions
-    );
+    public static defaultOptions: ColumnRangeSeriesOptions =
+        ColumnRangeSeriesDefaults as ColumnRangeSeriesOptions;
+
+    /** @internal */
+    public static optionsChain = ['column', 'line', 'area', 'arearange'];
+
+    /* *
+     *
+     *  Properties
+     *
+     * */
 
     /* *
      *

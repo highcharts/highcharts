@@ -207,126 +207,124 @@ class IKHIndicator extends SMAIndicator {
      * @internal
      */
 
-    public static defaultOptions: IKHOptions = merge(
-        SMAIndicator.defaultOptions,
-        {
-            /**
+    public static defaultOptions: IKHOptions = {
+        /**
              * @excluding index
              */
-            params: {
-                index: void 0, // Unused index, do not inherit (#15362)
-                period: 26,
-                /**
+        params: {
+            index: void 0, // Unused index, do not inherit (#15362)
+            period: 26,
+            /**
                  * The base period for Tenkan calculations.
                  */
-                periodTenkan: 9,
-                /**
+            periodTenkan: 9,
+            /**
                  * The base period for Senkou Span B calculations
                  */
-                periodSenkouSpanB: 52
-            },
-            marker: {
-                enabled: false
-            },
-            tooltip: {
-                pointFormat:
+            periodSenkouSpanB: 52
+        },
+        marker: {
+            enabled: false
+        },
+        tooltip: {
+            pointFormat:
                     '<span style="color:{point.color}">\u25CF</span> <b> {series.name}</b><br/>' +
                     'TENKAN SEN: {point.tenkanSen:.3f}<br/>' +
                     'KIJUN SEN: {point.kijunSen:.3f}<br/>' +
                     'CHIKOU SPAN: {point.chikouSpan:.3f}<br/>' +
                     'SENKOU SPAN A: {point.senkouSpanA:.3f}<br/>' +
                     'SENKOU SPAN B: {point.senkouSpanB:.3f}<br/>'
-            },
-            /**
+        },
+        /**
              * The styles for Tenkan line
              */
-            tenkanLine: {
-                styles: {
-                    /**
+        tenkanLine: {
+            styles: {
+                /**
                      * Pixel width of the line.
                      */
-                    lineWidth: 1,
-                    /**
+                lineWidth: 1,
+                /**
                      * Color of the line.
                      *
                      * @type {Highcharts.ColorString}
                      */
-                    lineColor: void 0
-                }
-            },
-            /**
+                lineColor: void 0
+            }
+        },
+        /**
              * The styles for Kijun line
              */
-            kijunLine: {
-                styles: {
-                    /**
+        kijunLine: {
+            styles: {
+                /**
                      * Pixel width of the line.
                      */
-                    lineWidth: 1,
-                    /**
+                lineWidth: 1,
+                /**
                      * Color of the line.
                      *
                      * @type {Highcharts.ColorString}
                      */
-                    lineColor: void 0
-                }
-            },
-            /**
+                lineColor: void 0
+            }
+        },
+        /**
              * The styles for Chikou line
              */
-            chikouLine: {
-                styles: {
-                    /**
+        chikouLine: {
+            styles: {
+                /**
                      * Pixel width of the line.
                      */
-                    lineWidth: 1,
-                    /**
+                lineWidth: 1,
+                /**
                      * Color of the line.
                      *
                      * @type {Highcharts.ColorString}
                      */
-                    lineColor: void 0
-                }
-            },
-            /**
+                lineColor: void 0
+            }
+        },
+        /**
              * The styles for Senkou Span A line
              */
-            senkouSpanA: {
-                styles: {
-                    /**
+        senkouSpanA: {
+            styles: {
+                /**
                      * Pixel width of the line.
                      */
-                    lineWidth: 1,
-                    /**
+                lineWidth: 1,
+                /**
                      * Color of the line.
                      *
                      * @type {Highcharts.ColorString}
                      */
-                    lineColor: void 0
-                }
-            },
-            /**
+                lineColor: void 0
+            }
+        },
+        /**
              * The styles for Senkou Span B line
              */
-            senkouSpanB: {
-                styles: {
-                    /**
+        senkouSpanB: {
+            styles: {
+                /**
                      * Pixel width of the line.
                      */
-                    lineWidth: 1,
-                    /**
+                lineWidth: 1,
+                /**
                      * Color of the line.
                      *
                      * @type {Highcharts.ColorString}
                      */
-                    lineColor: void 0
-                }
-            },
-            /**
+                lineColor: void 0
+            }
+        },
+        /**
              * The styles for area between Senkou Span A and B.
              */
-            senkouSpan: {
-                /**
+        senkouSpan: {
+            /**
                  * Color of the area between Senkou Span A and B,
                  * when Senkou Span A is above Senkou Span B. Note that if
                  * a `style.fill` is defined, the `color` takes precedence and
@@ -342,7 +340,7 @@ class IKHIndicator extends SMAIndicator {
                  * @apioption plotOptions.ikh.senkouSpan.color
                  */
 
-                /**
+            /**
                  * Color of the area between Senkou Span A and B,
                  * when Senkou Span A is under Senkou Span B.
                  *
@@ -354,20 +352,23 @@ class IKHIndicator extends SMAIndicator {
                  * @apioption plotOptions.ikh.senkouSpan.negativeColor
                  */
 
-                styles: {
-                    /**
+            styles: {
+                /**
                      * Color of the area between Senkou Span A and B.
                      *
                      * @deprecated 7.0.0
                      * @type {Highcharts.ColorType}
                      */
-                    fill: 'rgba(255, 0, 0, 0.5)'
-                }
-            },
-            dataGrouping: {
-                approximation: 'ichimoku-averages'
+                fill: 'rgba(255, 0, 0, 0.5)'
             }
-        } as IKHOptions);
+        },
+        dataGrouping: {
+            approximation: 'ichimoku-averages'
+        }
+    } as IKHOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

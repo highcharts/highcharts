@@ -144,6 +144,7 @@ QUnit.test('seriesTypes.treemap.pointClass.setState', function (assert) {
                     }
                 },
                 type: 'treemap',
+                constructor: series,
                 options: {
                     states: {
                         hover: {},

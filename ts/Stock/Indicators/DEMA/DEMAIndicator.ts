@@ -26,7 +26,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import EMAIndicator from '../EMA/EMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, isArray, merge } from '../../../Shared/Utilities.js';
+import { correctFloat, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -70,7 +70,10 @@ class DEMAIndicator extends EMAIndicator {
      * @optionparent plotOptions.dema
      * @internal
      */
-    public static defaultOptions: DEMAOptions = merge(EMAIndicator.defaultOptions);
+    public static defaultOptions: DEMAOptions = {};
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'ema'];
 
     /* *
      *

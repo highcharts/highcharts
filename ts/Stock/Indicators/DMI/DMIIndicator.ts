@@ -34,8 +34,7 @@ import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
 import {
     correctFloat,
     extend,
-    isArray,
-    merge
+    isArray
 } from '../../../Shared/Utilities.js';
 
 /* *
@@ -79,7 +78,7 @@ class DMIIndicator extends SMAIndicator {
      * @optionparent plotOptions.dmi
      * @internal
      */
-    public static defaultOptions: DMIOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: DMIOptions = {
         /**
          * @excluding index
          */
@@ -143,7 +142,10 @@ class DMIIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as DMIOptions);
+    } as DMIOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

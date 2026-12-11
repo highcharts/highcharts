@@ -28,8 +28,7 @@ import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
 import {
     correctFloat,
-    extend,
-    merge
+    extend
 } from '../../../Shared/Utilities.js';
 
 /* *
@@ -98,7 +97,7 @@ class DPOIndicator extends SMAIndicator {
      * @optionparent plotOptions.dpo
      * @internal
      */
-    public static defaultOptions: DPOOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: DPOOptions = {
         /**
          * Parameters used in calculation of Detrended Price Oscillator series
          * points.
@@ -110,7 +109,10 @@ class DPOIndicator extends SMAIndicator {
              */
             period: 21
         }
-    } as DPOOptions);
+    } as DPOOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

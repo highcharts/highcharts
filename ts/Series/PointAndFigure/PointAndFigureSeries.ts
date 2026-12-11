@@ -35,7 +35,6 @@ import type Series from '../../Core/Series/Series.js';
 import {
     extend,
     isNumber,
-    merge,
     pushUnique,
     relativeLength
 } from '../../Shared/Utilities.js';
@@ -79,10 +78,10 @@ class PointAndFigureSeries extends ScatterSeries {
     * */
 
     /** @internal */
-    public static defaultOptions: PointAndFigureSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        PointAndFigureSeriesDefaults
-    );
+    public static defaultOptions: PointAndFigureSeriesOptions = PointAndFigureSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

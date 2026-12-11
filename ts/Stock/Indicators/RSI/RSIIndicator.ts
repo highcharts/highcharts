@@ -26,7 +26,7 @@ import type RSIPoint from './RSIPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { isNumber, merge } from '../../../Shared/Utilities.js';
+import { isNumber } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -78,12 +78,15 @@ class RSIIndicator extends SMAIndicator {
      * @optionparent plotOptions.rsi
      * @internal
      */
-    public static defaultOptions: RSIOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: RSIOptions = {
         params: {
             decimals: 4,
             index: 3
         }
-    } as RSIOptions);
+    } as RSIOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

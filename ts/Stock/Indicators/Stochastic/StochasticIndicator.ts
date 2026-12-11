@@ -70,7 +70,7 @@ class StochasticIndicator extends SMAIndicator {
      * @optionparent plotOptions.stochastic
      * @internal
      */
-    public static defaultOptions: StochasticOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: StochasticOptions = {
         /**
          * @excluding index, period
          */
@@ -117,7 +117,10 @@ class StochasticIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as StochasticOptions);
+    } as StochasticOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

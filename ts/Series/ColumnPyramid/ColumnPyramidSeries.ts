@@ -24,7 +24,7 @@ import type ColumnPyramidSeriesOptions from './ColumnPyramidSeriesOptions';
 import ColumnPyramidSeriesDefaults from './ColumnPyramidSeriesDefaults.js';
 import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { clamp, merge } from '../../Shared/Utilities.js';
+import { clamp } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -49,10 +49,10 @@ class ColumnPyramidSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: ColumnPyramidSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        ColumnPyramidSeriesDefaults
-    );
+    public static defaultOptions: ColumnPyramidSeriesOptions = ColumnPyramidSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

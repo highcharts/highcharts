@@ -22,7 +22,7 @@ import type CMOPoint from './CMOPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { isNumber, merge } from '../../../Shared/Utilities.js';
+import { isNumber } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -62,15 +62,15 @@ class CMOIndicator extends SMAIndicator {
      * @optionparent plotOptions.cmo
      * @internal
      */
-    public static defaultOptions: CMOOptions = merge(
-        SMAIndicator.defaultOptions,
-        {
-            params: {
-                period: 20,
-                index: 3
-            }
-        } as CMOOptions
-    );
+    public static defaultOptions: CMOOptions = {
+        params: {
+            period: 20,
+            index: 3
+        }
+    } as CMOOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

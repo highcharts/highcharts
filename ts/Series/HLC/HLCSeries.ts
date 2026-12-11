@@ -33,7 +33,7 @@ import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import FinancialSymbols from '../FinancialSymbols.js';
 
 import D from '../../Core/Defaults.js';
-import { crisp, extend, merge } from '../../Shared/Utilities.js';
+import { crisp, extend } from '../../Shared/Utilities.js';
 const { defaultOptions } = D;
 
 /* *
@@ -66,10 +66,10 @@ class HLCSeries extends ColumnSeries {
     }
 
     /** @internal */
-    public static defaultOptions: HLCSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        HLCSeriesDefaults
-    );
+    public static defaultOptions: HLCSeriesOptions = HLCSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

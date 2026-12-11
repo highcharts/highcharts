@@ -31,7 +31,6 @@ import type PSARPoint from './PSARPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { merge } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -193,7 +192,7 @@ class PSARIndicator extends SMAIndicator {
      * @optionparent plotOptions.psar
      * @internal
      */
-    public static defaultOptions: PSAROptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: PSAROptions = {
         lineWidth: 0,
         marker: {
             enabled: true
@@ -243,7 +242,10 @@ class PSARIndicator extends SMAIndicator {
              */
             decimals: 4
         }
-    } as PSAROptions);
+    } as PSAROptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

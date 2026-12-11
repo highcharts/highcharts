@@ -34,8 +34,7 @@ import {
     addEvent,
     extend,
     fireEvent,
-    isArray,
-    merge
+    isArray
 } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
@@ -119,7 +118,7 @@ class SMAIndicator extends LineSeries {
      * @optionparent plotOptions.sma
      * @internal
      */
-    public static defaultOptions: SMAOptions = merge(LineSeries.defaultOptions, {
+    public static defaultOptions: SMAOptions = {
 
         /**
          * The name of the series as shown in the legend, tooltip etc. If not
@@ -178,7 +177,10 @@ class SMAIndicator extends LineSeries {
 
         }
 
-    } as SMAOptions);
+    } as SMAOptions;
+
+    /** @internal */
+    public static optionsChain = ['line'];
 
     /* *
      *

@@ -35,8 +35,7 @@ import {
     defined,
     extend,
     fireEvent,
-    isNumber,
-    merge
+    isNumber
 } from '../../Shared/Utilities.js';
 
 /* *
@@ -66,10 +65,10 @@ class ItemSeries extends PieSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: ItemSeriesOptions = merge(
-        PieSeries.defaultOptions,
-        ItemSeriesDefaults
-    );
+    public static defaultOptions: ItemSeriesOptions = ItemSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['pie'];
 
     /* *
      *

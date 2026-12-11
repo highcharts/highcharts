@@ -26,7 +26,6 @@ import type PyramidSeriesOptions from './PyramidSeriesOptions';
 import FunnelSeries from '../Funnel/FunnelSeries.js';
 import PyramidSeriesDefaults from './PyramidSeriesDefaults.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -63,10 +62,10 @@ class PyramidSeries extends FunnelSeries {
      * @requires     modules/funnel
      * @optionparent plotOptions.pyramid
      */
-    public static defaultOptions: PyramidSeriesOptions = merge(
-        FunnelSeries.defaultOptions,
-        PyramidSeriesDefaults
-    );
+    public static defaultOptions: PyramidSeriesOptions = PyramidSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['pie', 'funnel'];
 
     /* *
      *

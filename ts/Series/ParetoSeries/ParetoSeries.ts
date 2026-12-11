@@ -25,7 +25,7 @@ import DerivedComposition from '../DerivedComposition.js';
 import ParetoSeriesDefaults from './ParetoSeriesDefaults.js';
 import LineSeries from '../Line/LineSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { correctFloat, extend, merge } from '../../Shared/Utilities.js';
+import { correctFloat, extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -51,10 +51,10 @@ class ParetoSeries extends LineSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: ParetoSeriesOptions = merge(
-        LineSeries.defaultOptions,
-        ParetoSeriesDefaults
-    );
+    public static defaultOptions: ParetoSeriesOptions = ParetoSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line'];
 
     /* *
      *

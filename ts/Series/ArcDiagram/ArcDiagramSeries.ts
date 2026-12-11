@@ -66,7 +66,10 @@ class ArcDiagramSeries extends SankeySeries {
 
     /** @internal */
     public static defaultOptions =
-        merge(SankeySeries.defaultOptions, ArcDiagramSeriesDefaults);
+        ArcDiagramSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'sankey'];
 
     /* *
      *

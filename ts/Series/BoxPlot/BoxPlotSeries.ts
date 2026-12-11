@@ -37,7 +37,6 @@ import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import {
     crisp,
     extend,
-    merge,
     relativeLength
 } from '../../Shared/Utilities.js';
 
@@ -64,10 +63,10 @@ class BoxPlotSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: BoxPlotSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        BoxPlotSeriesDefaults
-    );
+    public static defaultOptions: BoxPlotSeriesOptions = BoxPlotSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

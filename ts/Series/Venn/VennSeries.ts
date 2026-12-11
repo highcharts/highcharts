@@ -93,10 +93,10 @@ class VennSeries extends ScatterSeries {
     public static splitter = 'highcharts-split';
 
     /** @internal */
-    public static defaultOptions: VennSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        VennSeriesDefaults
-    );
+    public static defaultOptions: VennSeriesOptions = VennSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

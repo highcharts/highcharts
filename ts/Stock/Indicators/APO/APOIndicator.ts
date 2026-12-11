@@ -25,7 +25,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import EMAIndicator from '../EMA/EMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -68,7 +68,7 @@ class APOIndicator extends EMAIndicator {
      * @optionparent plotOptions.apo
      * @internal
      */
-    public static defaultOptions: APOOptions = merge(EMAIndicator.defaultOptions, {
+    public static defaultOptions: APOOptions = {
         /**
          * Parameters used in calculation of Absolute Price Oscillator
          * series points.
@@ -86,7 +86,10 @@ class APOIndicator extends EMAIndicator {
              */
             periods: [10, 20]
         }
-    } as APOOptions);
+    } as APOOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'ema'];
 
     /* *
      *

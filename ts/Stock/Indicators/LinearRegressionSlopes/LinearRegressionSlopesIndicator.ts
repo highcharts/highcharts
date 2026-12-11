@@ -26,7 +26,7 @@ import type LinearRegressionSlopesPoint from './LinearRegressionSlopesPoint';
 
 import LinearRegressionIndicator from '../LinearRegression/LinearRegressionIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -65,9 +65,10 @@ class LinearRegressionSlopesIndicator extends LinearRegressionIndicator {
      * @optionparent plotOptions.linearregressionslope
      * @internal
      */
-    public static defaultOptions: LinearRegressionOptions = merge(
-        LinearRegressionIndicator.defaultOptions
-    );
+    public static defaultOptions: LinearRegressionOptions = {};
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'linearregression'];
 
     /* *
      *

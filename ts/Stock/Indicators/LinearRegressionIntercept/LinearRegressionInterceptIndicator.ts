@@ -27,7 +27,7 @@ import type LinearRegressionInterceptPoint from
 
 import LinearRegressionIndicator from '../LinearRegression/LinearRegressionIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -66,9 +66,10 @@ class LinearRegressionInterceptIndicator extends LinearRegressionIndicator {
      * @optionparent plotOptions.linearregressionintercept
      * @internal
      */
-    public static defaultOptions: LinearRegressionOptions = merge(
-        LinearRegressionIndicator.defaultOptions
-    );
+    public static defaultOptions: LinearRegressionOptions = {};
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'linearregression'];
 
     /* *
      *

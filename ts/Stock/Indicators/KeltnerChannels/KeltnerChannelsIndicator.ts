@@ -71,7 +71,7 @@ class KeltnerChannelsIndicator extends SMAIndicator {
      * @optionparent plotOptions.keltnerchannels
      * @internal
      */
-    public static defaultOptions: KeltnerChannelsOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: KeltnerChannelsOptions = {
         /**
          * Option for fill color between lines in Keltner Channels Indicator.
          *
@@ -142,7 +142,10 @@ class KeltnerChannelsIndicator extends SMAIndicator {
             approximation: 'averages'
         },
         lineWidth: 1
-    } as KeltnerChannelsOptions);
+    } as KeltnerChannelsOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

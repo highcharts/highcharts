@@ -35,7 +35,7 @@ import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import TilemapPoint from './TilemapPoint.js';
 import TilemapSeriesDefaults from './TilemapSeriesDefaults.js';
 import TilemapShapes from './TilemapShapes.js';
-import { addEvent, extend, merge, pushUnique } from '../../Shared/Utilities.js';
+import { addEvent, extend, pushUnique } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -134,10 +134,10 @@ class TilemapSeries extends HeatmapSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: TilemapSeriesOptions = merge(
-        HeatmapSeries.defaultOptions,
-        TilemapSeriesDefaults
-    );
+    public static defaultOptions: TilemapSeriesOptions = TilemapSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter', 'heatmap'];
 
     /* *
      *

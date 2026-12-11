@@ -26,7 +26,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { isArray, merge } from '../../../Shared/Utilities.js';
+import { isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -117,14 +117,17 @@ class ATRIndicator extends SMAIndicator {
      * @optionparent plotOptions.atr
      * @internal
      */
-    public static defaultOptions: ATROptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: ATROptions = {
         /**
          * @excluding index
          */
         params: {
             index: void 0 // Unused index, do not inherit (#15362)
         }
-    } as ATROptions);
+    } as ATROptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

@@ -27,7 +27,7 @@ import DerivedComposition from '../DerivedComposition.js';
 import AreaSplineSeries from '../AreaSpline/AreaSplineSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import AnimationOptions from '../../Core/Animation/AnimationOptions';
-import { correctFloat, isNumber, merge } from '../../Shared/Utilities.js';
+import { correctFloat, isNumber } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -52,10 +52,10 @@ class BellcurveSeries extends AreaSplineSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: BellcurveSeriesOptions = merge(
-        AreaSplineSeries.defaultOptions,
-        BellcurveSeriesDefaults
-    );
+    public static defaultOptions: BellcurveSeriesOptions = BellcurveSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'spline', 'area', 'areaspline'];
 
     /* *
      *

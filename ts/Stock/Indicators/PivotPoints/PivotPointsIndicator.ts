@@ -29,7 +29,7 @@ import type SVGPath from '../../../Core/Renderer/SVG/SVGPath';
 import PivotPointsPoint from './PivotPointsPoint.js';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { defined, extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { defined, extend, isArray } from '../../../Shared/Utilities.js';
 
 /**
  *
@@ -68,7 +68,7 @@ class PivotPointsIndicator extends SMAIndicator {
      * @optionparent plotOptions.pivotpoints
      * @internal
      */
-    public static defaultOptions: PivotPointsOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: PivotPointsOptions = {
         /**
          * @excluding index
          */
@@ -93,7 +93,10 @@ class PivotPointsIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as PivotPointsOptions);
+    } as PivotPointsOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

@@ -29,7 +29,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { extend, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -68,11 +68,9 @@ class LinearRegressionIndicator extends SMAIndicator {
      * @optionparent plotOptions.linearregression
      * @internal
      */
-    public static defaultOptions: LinearRegressionOptions = merge(
-        SMAIndicator.defaultOptions,
-        {
-            params: {
-                /**
+    public static defaultOptions: LinearRegressionOptions = {
+        params: {
+            /**
                  * Unit (in milliseconds) for the x axis distances used to
                  * compute the regression line parameters (slope & intercept)
                  * for every range. In Highcharts Stock the x axis values are
@@ -120,13 +118,15 @@ class LinearRegressionIndicator extends SMAIndicator {
                  * @type    {null|number}
                  * @product highstock
                  */
-                xAxisUnit: null
-            },
-            tooltip: {
-                valueDecimals: 4
-            }
-        } as LinearRegressionOptions
-    );
+            xAxisUnit: null
+        },
+        tooltip: {
+            valueDecimals: 4
+        }
+    } as LinearRegressionOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

@@ -26,7 +26,7 @@ import type TEMAPoint from './TEMAPoint';
 
 import EMAIndicator from '../EMA/EMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, isArray, merge } from '../../../Shared/Utilities.js';
+import { correctFloat, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -70,7 +70,10 @@ class TEMAIndicator extends EMAIndicator {
      * @optionparent plotOptions.tema
      * @internal
      */
-    public static defaultOptions: TEMAOptions = merge(EMAIndicator.defaultOptions);
+    public static defaultOptions: TEMAOptions = {};
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'ema'];
 
     /* *
      *

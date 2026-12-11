@@ -55,10 +55,12 @@ class ErrorBarSeries extends BoxPlotSeries {
 
     /** @internal */
     public static defaultOptions: ErrorBarSeriesOptions = merge(
-        BoxPlotSeries.defaultOptions,
         ErrorBarSeriesDefaults,
         { dataLabels: { formatter: RangeDataLabel.formatter } }
     );
+
+    /** @internal */
+    public static optionsChain = ['column', 'boxplot'];
 
     /* *
      *

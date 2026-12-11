@@ -98,10 +98,7 @@ class GaugeSeries extends Series {
      *
      * */
 
-    public static defaultOptions: GaugeSeriesOptions = merge(
-        Series.defaultOptions,
-        GaugeSeriesDefaults
-    );
+    public static defaultOptions: GaugeSeriesOptions = GaugeSeriesDefaults;
 
     /* *
      *

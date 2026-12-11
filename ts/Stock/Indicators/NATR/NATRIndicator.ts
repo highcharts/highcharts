@@ -26,7 +26,6 @@ import type NATRPoint from './NATRPoint';
 
 import ATRIndicator from '../ATR/ATRIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { merge } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -67,11 +66,14 @@ class NATRIndicator extends ATRIndicator {
      * @optionparent plotOptions.natr
      * @internal
      */
-    public static defaultOptions: NATROptions = merge(ATRIndicator.defaultOptions, {
+    public static defaultOptions: NATROptions = {
         tooltip: {
             valueSuffix: '%'
         }
-    } as NATROptions);
+    } as NATROptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'atr'];
 
     /* *
      *

@@ -23,7 +23,7 @@ import type MomentumPoint from './MomentumPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { extend, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -81,11 +81,14 @@ class MomentumIndicator extends SMAIndicator {
      * @optionparent plotOptions.momentum
      * @internal
      */
-    public static defaultOptions: MomentumOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: MomentumOptions = {
         params: {
             index: 3
         }
-    } as MomentumOptions);
+    } as MomentumOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

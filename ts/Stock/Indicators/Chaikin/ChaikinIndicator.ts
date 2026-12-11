@@ -26,7 +26,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 import AD from '../AD/ADIndicator.js'; // For historic reasons, AD is built into Chaikin
 import EMAIndicator from '../EMA/EMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, extend, merge } from '../../../Shared/Utilities.js';
+import { correctFloat, extend } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -69,7 +69,7 @@ class ChaikinIndicator extends EMAIndicator {
      * @optionparent plotOptions.chaikin
      * @internal
      */
-    public static defaultOptions: ChaikinOptions = merge(EMAIndicator.defaultOptions, {
+    public static defaultOptions: ChaikinOptions = {
         /**
          * Parameters used in calculation of Chaikin Oscillator
          * series points.
@@ -98,7 +98,10 @@ class ChaikinIndicator extends EMAIndicator {
              */
             periods: [3, 10]
         }
-    } as ChaikinOptions);
+    } as ChaikinOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'ema'];
 
     /* *
      *

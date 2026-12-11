@@ -40,7 +40,6 @@ import { PictorialPathOptions } from './PictorialSeriesOptions';
 import {
     addEvent,
     defined,
-    merge,
     objectEach
 } from '../../Shared/Utilities.js';
 
@@ -113,10 +112,10 @@ class PictorialSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: PictorialSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        PictorialSeriesDefaults
-    );
+    public static defaultOptions: PictorialSeriesOptions = PictorialSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

@@ -28,8 +28,7 @@ import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
 import {
     correctFloat,
     extend,
-    isArray,
-    merge
+    isArray
 } from '../../../Shared/Utilities.js';
 
 /* *
@@ -72,7 +71,7 @@ class AOIndicator extends SMAIndicator {
      * @optionparent plotOptions.ao
      * @internal
      */
-    public static defaultOptions: AOOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: AOOptions = {
         params: {
             // Index and period are unchangeable, do not inherit (#15362)
             index: void 0,
@@ -113,7 +112,10 @@ class AOIndicator extends SMAIndicator {
                 }
             }
         }
-    } as AOOptions);
+    } as AOOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

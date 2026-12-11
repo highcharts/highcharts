@@ -3,7 +3,9 @@ QUnit.module('Color axis for series types', function () {
         .sort()
         .forEach(function (type) {
             if (
-                !('linkedTo' in Highcharts.defaultOptions.plotOptions[type]) &&
+                !Highcharts.Series.types[type].optionsChain.concat(type).some(
+                    t => 'linkedTo' in Highcharts.defaultOptions.plotOptions[t]
+                ) &&
                 ![
                     'gauge',
                     'solidgauge',

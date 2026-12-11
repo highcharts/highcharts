@@ -31,7 +31,6 @@ import {
     addEvent,
     extend,
     isNumber,
-    merge,
     pushUnique
 } from '../../Shared/Utilities.js';
 
@@ -68,14 +67,6 @@ declare module './SeriesBase' {
 
 /** @internal */
 class Series3D extends Series {
-
-    /* *
-     *
-     *  Static Properties
-     *
-     * */
-
-    public static defaultOptions = merge(Series.defaultOptions);
 
     /* *
      *

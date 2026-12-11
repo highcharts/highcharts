@@ -90,10 +90,10 @@ class TreegraphSeries extends TreemapSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: TreegraphSeriesOptions = merge(
-        TreemapSeries.defaultOptions,
-        TreegraphSeriesDefaults
-    );
+    public static defaultOptions: TreegraphSeriesOptions = TreegraphSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter', 'treemap'];
 
     /* *
      *

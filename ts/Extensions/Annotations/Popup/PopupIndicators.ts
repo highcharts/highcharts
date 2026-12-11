@@ -23,6 +23,7 @@
 import type AnnotationChart from '../AnnotationChart';
 import type AnnotationOptions from '../AnnotationOptions';
 import type Chart from '../../../Core/Chart/Chart';
+import type { AnyRecord } from '../../../Shared/Types';
 import type { HTMLDOMElement } from '../../../Core/Renderer/DOMElementType';
 import type {
     default as Popup,
@@ -42,6 +43,7 @@ import {
     defined,
     isArray,
     isObject,
+    merge,
     objectEach,
     stableSort
 } from '../../../Shared/Utilities.js';
@@ -387,10 +389,29 @@ function addIndicatorList(
             '.highcharts-popup-rhs-col'
         )[0] as HTMLDOMElement,
         isEdit = listType === 'edit',
+        plotOptions = chart.options.plotOptions || {},
         series = (
             isEdit ?
                 chart.series : // EDIT mode
-                chart.options.plotOptions || {} // ADD mode
+                // ADD mode, resolve the plot options inherited through the
+                // options chain, like params from the SMA indicator
+                Object.keys(plotOptions).reduce(
+                    (
+                        typeOptions: Record<string, AnyRecord>,
+                        type
+                    ): Record<string, AnyRecord> => {
+                        typeOptions[type] = merge(
+                            ...[
+                                ...(seriesTypes[type]?.optionsChain || []),
+                                type
+                            ].map((key): AnyRecord|undefined =>
+                                (plotOptions as AnyRecord)[key]
+                            )
+                        );
+                        return typeOptions;
+                    },
+                    {}
+                )
         );
 
     if (!chart && series) {

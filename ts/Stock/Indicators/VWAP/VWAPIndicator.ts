@@ -32,7 +32,7 @@ import type VWAPPoint from './VWAPPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { isArray, merge } from '../../../Shared/Utilities.js';
+import { isArray } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -73,7 +73,7 @@ class VWAPIndicator extends SMAIndicator {
      * @optionparent plotOptions.vwap
      * @internal
      */
-    public static defaultOptions: VWAPOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: VWAPOptions = {
         /**
          * @excluding index
          */
@@ -87,7 +87,10 @@ class VWAPIndicator extends SMAIndicator {
              */
             volumeSeriesID: 'volume'
         }
-    } as VWAPOptions);
+    } as VWAPOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

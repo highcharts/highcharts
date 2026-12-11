@@ -25,7 +25,7 @@ import type PPOPoint from './PPOPoint';
 
 import EMAIndicator from '../EMA/EMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, extend, merge } from '../../../Shared/Utilities.js';
+import { correctFloat, extend } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -69,7 +69,7 @@ class PPOIndicator extends EMAIndicator {
      * @optionparent plotOptions.ppo
      * @internal
      */
-    public static defaultOptions: PPOOptions = merge(EMAIndicator.defaultOptions, {
+    public static defaultOptions: PPOOptions = {
         /**
          * Parameters used in calculation of Percentage Price Oscillator series
          * points.
@@ -86,7 +86,10 @@ class PPOIndicator extends EMAIndicator {
              */
             periods: [12, 26]
         }
-    } as PPOOptions);
+    } as PPOOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'ema'];
 
     /* *
      *

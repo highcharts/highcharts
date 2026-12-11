@@ -39,7 +39,6 @@ import type { DeepPartial } from '../../Shared/Types';
 
 import AST from '../Renderer/HTML/AST.js';
 import { animObject } from '../Animation/AnimationUtilities.js';
-import { defaultOptions } from '../Defaults.js';
 import F from '../Templating.js';
 const { format } = F;
 import {
@@ -1693,10 +1692,7 @@ class Point {
             series = point.series,
             previousState = point.state,
             stateOptions = series.options.states?.[state || 'normal'] || {},
-            markerOptions = (
-                defaultOptions.plotOptions?.[series.type]?.marker &&
-                series.options.marker
-            ),
+            markerOptions = series.options.marker,
             normalDisabled = markerOptions?.enabled === false,
             markerStateOptions = markerOptions?.states?.[state || 'normal'] ||
                 {},

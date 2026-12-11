@@ -32,7 +32,6 @@ import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import {
     defined,
     extend,
-    merge,
     objectEach
 } from '../../Shared/Utilities.js';
 
@@ -83,8 +82,10 @@ class AreaSeries extends LineSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: AreaSeriesOptions =
-        merge(LineSeries.defaultOptions, AreaSeriesDefaults);
+    public static defaultOptions: AreaSeriesOptions = AreaSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line'];
 
     /* *
      *

@@ -35,7 +35,6 @@ import {
     clamp,
     extend,
     isNumber,
-    merge,
     relativeLength
 } from '../../Shared/Utilities.js';
 
@@ -62,10 +61,10 @@ class SolidGaugeSeries extends GaugeSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: SolidGaugeSeriesOptions = merge(
-        GaugeSeries.defaultOptions,
-        SolidGaugeSeriesDefaults
-    );
+    public static defaultOptions: SolidGaugeSeriesOptions = SolidGaugeSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['gauge'];
 
     /* *
      *

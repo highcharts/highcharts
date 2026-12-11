@@ -52,8 +52,7 @@ import { composeTextPath } from '../../Extensions/TextPath.js';
 import {
     addEvent,
     defined,
-    extend,
-    merge
+    extend
 } from '../../Shared/Utilities.js';
 composeTextPath(SVGElement);
 
@@ -90,10 +89,7 @@ class NetworkgraphSeries extends Series {
      * */
 
     /** @internal */
-    public static defaultOptions = merge(
-        Series.defaultOptions,
-        NetworkgraphSeriesDefaults
-    );
+    public static defaultOptions = NetworkgraphSeriesDefaults;
 
     /* *
      *

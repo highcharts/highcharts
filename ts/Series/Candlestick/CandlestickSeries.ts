@@ -28,7 +28,7 @@ import CandlestickSeriesDefaults from './CandlestickSeriesDefaults.js';
 import ColumnSeries from '../Column/ColumnSeries.js';
 import OHLCSeries from '../OHLC/OHLCSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { crisp, merge } from '../../Shared/Utilities.js';
+import { crisp } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -53,11 +53,10 @@ class CandlestickSeries extends OHLCSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: CandlestickSeriesOptions = merge(
-        OHLCSeries.defaultOptions,
-        { tooltip: OHLCSeries.defaultOptions.tooltip },
-        CandlestickSeriesDefaults
-    );
+    public static defaultOptions: CandlestickSeriesOptions = CandlestickSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'hlc', 'ohlc'];
 
     /* *
      *

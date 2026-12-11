@@ -51,8 +51,7 @@ import {
     correctFloat,
     defined,
     extend,
-    isArray,
-    merge
+    isArray
 } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
@@ -141,7 +140,7 @@ class VBPIndicator extends SMAIndicator {
      * @optionparent plotOptions.vbp
      * @internal
      */
-    public static defaultOptions: VBPOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: VBPOptions = {
         /**
          * @excluding index, period
          */
@@ -227,7 +226,10 @@ class VBPIndicator extends SMAIndicator {
             },
             verticalAlign: 'top'
         }
-    } as VBPOptions);
+    } as VBPOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

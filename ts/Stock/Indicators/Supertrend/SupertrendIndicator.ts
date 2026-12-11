@@ -106,7 +106,7 @@ class SupertrendIndicator extends SMAIndicator {
      * @optionparent plotOptions.supertrend
      * @internal
      */
-    public static defaultOptions: SupertrendOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: SupertrendOptions = {
         /**
          * Parameters used in calculation of Supertrend indicator series points.
          *
@@ -179,7 +179,10 @@ class SupertrendIndicator extends SMAIndicator {
                 dashStyle: 'LongDash'
             }
         }
-    } as SupertrendOptions);
+    } as SupertrendOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

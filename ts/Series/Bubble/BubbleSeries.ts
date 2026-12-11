@@ -48,7 +48,6 @@ import {
     defined,
     extend,
     isNumber,
-    merge,
     pushUnique
 } from '../../Shared/Utilities.js';
 
@@ -366,7 +365,7 @@ class BubbleSeries extends ScatterSeries {
      * @optionparent plotOptions.bubble
      * @internal
      */
-    public static defaultOptions: BubbleSeriesOptions = merge(ScatterSeries.defaultOptions, {
+    public static defaultOptions: BubbleSeriesOptions = {
 
         dataLabels: {
             formatter: function (
@@ -630,7 +629,10 @@ class BubbleSeries extends ScatterSeries {
 
         zoneAxis: 'z'
 
-    } as BubbleSeriesOptions);
+    } as BubbleSeriesOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *
