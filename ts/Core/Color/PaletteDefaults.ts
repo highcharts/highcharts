@@ -82,6 +82,7 @@ const palette: PaletteOptions = {
      * automatically switch between light and dark mode based on the user's
      * system preferences, or whether the `.highcharts-light` or
      * `.highcharts-dark` class is applied to a parent of the container.
+     * The parent may be outside the chart's shadow root.
      *
      * When `inherit` is set, the chart will inherit the color scheme from the
      * closest parent element with a defined color scheme, or default to `light`
