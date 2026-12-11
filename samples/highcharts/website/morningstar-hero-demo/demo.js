@@ -248,7 +248,7 @@ const getCurrentTotal = arrOfArr => {
             series: {
                 dataLabels: {
                     format: '<div style="text-align:center">' +
-                    '<div style="font-size:1.4em;">{y:.0f}</div>' +
+                    '<div style="font-size:1.4em;">{y:.0f}%</div>' +
                     '<div style="font-size:14px; opacity:0.5; ' +
                     'text-align: center;">Risk score</div>' +
                     '</div>',
@@ -318,7 +318,7 @@ const getCurrentTotal = arrOfArr => {
         series: [{
             dataLabels: {
                 format: '<div style="text-align:center">' +
-                    '<div style="font-size:1.2em;">{y:.0f}</div>' +
+                    '<div style="font-size:1.2em;">{y:.0f}%</div>' +
                     '<div style="font-size:10px; opacity:0.5; ' +
                     'text-align: center;">Goal probability</div>' +
                     '</div>',
