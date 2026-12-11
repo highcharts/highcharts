@@ -22,7 +22,7 @@ body {
 }
 
 #container {
-    height: 420px;
+    height: 520px;
 }
 
 .highcharts-data-table table {
@@ -32,7 +32,7 @@ body {
     margin: 10px auto;
     text-align: center;
     width: 100%;
-    max-width: 500px;
+    max-width: 800px;
 }
 
 .highcharts-data-table caption {
