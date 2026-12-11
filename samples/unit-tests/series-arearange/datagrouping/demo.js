@@ -75,3 +75,33 @@ QUnit.test('dataGrouping for area range', function (assert) {
         'Bottom label rendered (#9020)'
     );
 });
+
+QUnit.test('dataGrouping for area range with null groups', function (assert) {
+    const chart = Highcharts.chart('container', {
+        series: [{
+            type: 'arearange',
+            data: [
+                [0, 0, 10],
+                [1, 1, 11],
+                [2, null, null],
+                [3, null, null],
+                [4, 4, 14],
+                [5, 5, 15],
+                [6, 6, 16],
+                [7, 7, 17]
+            ],
+            dataGrouping: {
+                enabled: true,
+                forced: true,
+                units: [['millisecond', [2]]]
+            }
+        }]
+    });
+
+    assert.deepEqual(
+        chart.series[0].points.map(p => [p.x, p.low, p.high]),
+        [[0, 0, 11], [2, null, null], [4, 4, 15], [6, 6, 17]],
+        'An all-null group should not shift the high values of later ' +
+            'groups (#25688)'
+    );
+});

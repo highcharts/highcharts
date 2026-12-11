@@ -883,10 +883,14 @@ function groupData(
             if (typeof groupedY !== 'undefined') {
                 groupedXData.push(pointX);
 
-                // Push the grouped values to the parallel columns
+                // Push the grouped values to the parallel columns. Every
+                // column gets a row, and a null group is null in all of them
+                // (#25688).
                 const groupedValuesArr = splat(groupedY);
-                for (let j = 0; j < groupedValuesArr.length; j++) {
-                    valueColumns[j].push(groupedValuesArr[j]);
+                for (let j = 0; j < valueColumns.length; j++) {
+                    valueColumns[j].push(
+                        groupedY === null ? null : groupedValuesArr[j]
+                    );
                 }
                 groupMap.push(series.dataGroupInfo);
             }
