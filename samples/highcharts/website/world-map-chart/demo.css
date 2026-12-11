@@ -1,3 +1,9 @@
+:root {
+    /* Without this, the page itself stays light while the chart inside
+       follows the visitor's dark setting, so the two halves mismatch */
+    color-scheme: light dark;
+}
+
 body {
     font-family: sans-serif;
 }
@@ -31,6 +37,13 @@ body {
 
 #hc-tooltip {
     border-radius: 7px;
+}
+
+/* The tooltip is a transparent holder around the small chart in
+   #hc-tooltip, so drop the default tooltip outline drawn around it */
+.highcharts-tooltip-box {
+    fill: none;
+    stroke: none;
 }
 
 @media screen and (max-width: 940px) {

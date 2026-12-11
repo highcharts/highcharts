@@ -391,6 +391,7 @@ body {
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     overflow: hidden;
+    box-sizing: border-box;
     width: 100%;
     max-width: 100%;
     height: 100%;
@@ -1371,4 +1372,44 @@ colors set in the sparkline options. */
     #more-demos {
         display: none;
     }
+}
+
+/*
+ * Chart palette (pie, map, etc.).
+ *
+ * Highcharts re-declares its own default `:root { --highcharts-color-N }`
+ * after this stylesheet when the demo runs inside the WordPress iframe. With
+ * equal specificity the later default wins, so the charts show Highcharts'
+ * default palette (light blue, orange, yellow) instead of ours. Doubling the
+ * selectors raises specificity so the palette holds regardless of load order.
+ * Keep the values in sync with the variable blocks at the top of this file.
+ */
+:root:root,
+.highcharts-light.highcharts-light {
+    --highcharts-color-0: #014ce5;
+    --highcharts-color-1: #a5afb6;
+    --highcharts-color-2: #d6dbde;
+    --highcharts-color-3: #e8eef1;
+    --highcharts-color-4: #f5fcff;
+    --highcharts-color-5: #d568fb;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:root {
+        --highcharts-color-0: #216aff;
+        --highcharts-color-1: #aabac4;
+        --highcharts-color-2: #929fa7;
+        --highcharts-color-3: #818c93;
+        --highcharts-color-4: #697278;
+        --highcharts-color-5: #d568fb;
+    }
+}
+
+.highcharts-dark.highcharts-dark {
+    --highcharts-color-0: #216aff;
+    --highcharts-color-1: #aabac4;
+    --highcharts-color-2: #929fa7;
+    --highcharts-color-3: #818c93;
+    --highcharts-color-4: #697278;
+    --highcharts-color-5: #d568fb;
 }
