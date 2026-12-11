@@ -14,6 +14,12 @@
  * (for example its own light or dark overrides) still takes precedence.
  */
 :root {
+    /* Lets the page behind the iframe show through. Without this, a dark
+       host page puts an opaque white backing behind the rounded corners */
+    color-scheme: light dark;
+}
+
+:root {
     --primitives-neutral-0: #fff;
     --primitives-neutral-25: #f7f7f8;
     --primitives-neutral-50: #f2f1f4;

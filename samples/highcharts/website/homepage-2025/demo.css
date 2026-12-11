@@ -4,6 +4,12 @@
 @import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
 
+:root {
+    /* Lets the page behind the iframe show through. Without this, a dark
+       host page puts an opaque white backing behind the rounded corners */
+    color-scheme: light dark;
+}
+
 :root,
 .highcharts-light {
     --primitives-neutral-0: #fff;
