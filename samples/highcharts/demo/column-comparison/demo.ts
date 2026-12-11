@@ -34,7 +34,7 @@ function generateChart(
         subtitle: {
             text: 'Comparing to results from Summer Olympics 2020 - Source: ' +
                 '<a href="https://olympics.com/en/olympic-games/paris-2024/medals"' +
-                'target="_blank">Olympics</a>',
+                ' target="_blank">Olympics</a>',
             align: 'left'
         },
         plotOptions: {

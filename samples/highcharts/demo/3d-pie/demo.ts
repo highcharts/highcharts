@@ -13,7 +13,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://www.counterpointresearch.com/global-smartphone-share/"' +
-            'target="_blank">Counterpoint Research</a>'
+            ' target="_blank">Counterpoint Research</a>'
     },
     accessibility: {
         point: {

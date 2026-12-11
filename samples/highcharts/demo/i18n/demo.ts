@@ -65,6 +65,9 @@ const langSelect = document.querySelector(
 ) as HTMLSelectElement;
 const container = document.querySelector('#container') as HTMLElement;
 
+// The chart starts out in Chinese, loaded with the page
+container.setAttribute('lang', 'zh-CN');
+
 langSelect.addEventListener('change', (e: Event) => {
     void (async () => {
         const target = e.target as HTMLSelectElement;
@@ -78,7 +81,10 @@ langSelect.addEventListener('change', (e: Event) => {
             lang: langOptions
         });
 
-        container.setAttribute('lang', lang);
+        container.setAttribute(
+            'lang',
+            target.value === 'default' ? 'en' : target.value
+        );
 
         // As the lang object is global we need to fully re-render the chart
         renderChart();

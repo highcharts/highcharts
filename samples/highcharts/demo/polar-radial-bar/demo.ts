@@ -11,7 +11,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://en.wikipedia.org/wiki/All-time_Olympic_Games_medal_table"' +
-            'target="_blank">Wikipedia</a>'
+            ' target="_blank">Wikipedia</a>'
     },
     tooltip: {
         outside: true

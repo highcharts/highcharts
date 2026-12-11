@@ -151,10 +151,6 @@ Highcharts.chart('container', {
             value: 37.8
         },
         {
-            name: 'Croatia',
-            value: 17.2
-        },
-        {
             name: 'Estonia',
             value: 10.8
         },

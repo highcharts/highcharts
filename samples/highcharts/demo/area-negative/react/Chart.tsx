@@ -12,9 +12,9 @@ import {
 import { AreaSeries } from '@highcharts/react/series/Area';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { csv } from './data';
 
 import 'highcharts/es-modules/masters/modules/data.src.js';
-import { csv } from './data';
 
 const dataTable = new Highcharts.Data({
     csv
@@ -55,7 +55,7 @@ export default function AreaNegativeChart() {
                 valueSuffix=" M"
                 headerFormat="<table><caption>{point.key}</caption>"
                 pointFormat={`<tr>
-                  <th><span style="color:{point.color}">●</span> {series.name}</th>
+                  <th><span style="color:{point.color}">\u25CF</span> {series.name}</th>
                   <td style="text-align: right;">{point.y}</td>
                 </tr>`}
                 footerFormat="</table>"

@@ -13,7 +13,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://en.wikipedia.org/wiki/Color_temperature"' +
-            'target="_blank">Wikipedia.org</a> ',
+            ' target="_blank">Wikipedia.org</a> ',
         align: 'left'
     },
 

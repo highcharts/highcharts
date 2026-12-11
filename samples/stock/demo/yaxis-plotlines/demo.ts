@@ -12,13 +12,23 @@
         rate,
         index;
 
-    startDate.setMonth(startDate.getMonth() - 3); // a quarter of a year
+    const day = startDate.getUTCDate();
+    startDate.setUTCDate(1); // keep the month change from overflowing
+    startDate.setUTCMonth(startDate.getUTCMonth() - 3); // a quarter of a year
     // before last data point
 
+    // Clamp the day to the length of the month, so that May 31 gives the last
+    // day of February
+    const lastDayOfMonth = new Date(Date.UTC(
+        startDate.getUTCFullYear(),
+        startDate.getUTCMonth() + 1,
+        0
+    )).getUTCDate();
+
     const startPeriod = Date.UTC(
-        startDate.getFullYear(),
-        startDate.getMonth(),
-        startDate.getDate()
+        startDate.getUTCFullYear(),
+        startDate.getUTCMonth(),
+        Math.min(day, lastDayOfMonth)
     );
 
     for (index = data.length - 1; index >= 0; index = index - 1) {

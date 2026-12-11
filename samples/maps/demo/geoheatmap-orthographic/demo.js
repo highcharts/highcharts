@@ -62,7 +62,7 @@
         },
 
         series: [{
-            name: 'Othographic projection',
+            name: 'Orthographic projection',
             states: {
                 inactive: {
                     enabled: false
