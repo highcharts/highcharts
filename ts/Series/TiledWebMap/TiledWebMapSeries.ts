@@ -253,7 +253,7 @@ class TiledWebMapSeries extends MapSeries {
                 (this.transformGroups = this.transformGroups || []),
             series = this,
             options = this.options,
-            provider = options.provider,
+            { clip, provider } = options,
             { zoom } = mapView,
             lambda = ((
                 mapView.projection.options.rotation &&
@@ -565,8 +565,8 @@ class TiledWebMapSeries extends MapSeries {
 
                 // Calculate topLeft and bottomRight corners without normalize
                 const topLeftUnits = mapView.pixelsToProjectedUnits({
-                        x: 0,
-                        y: 0
+                        x: clip ? 0 : -chart.plotLeft,
+                        y: clip ? 0 : -chart.plotTop
                     }),
                     topLeftArr = mapView.projection.def.inverse(
                         [topLeftUnits.x, topLeftUnits.y]
@@ -576,8 +576,12 @@ class TiledWebMapSeries extends MapSeries {
                         lat: topLeftArr[1]
                     },
                     bottomRightUnits = mapView.pixelsToProjectedUnits({
-                        x: chart.plotWidth,
-                        y: chart.plotHeight
+                        x: clip ?
+                            chart.plotWidth :
+                            chart.chartWidth - chart.plotLeft,
+                        y: clip ?
+                            chart.plotHeight :
+                            chart.chartHeight - chart.plotTop
                     }),
                     bottomRightArr = mapView.projection.def.inverse(
                         [bottomRightUnits.x, bottomRightUnits.y]

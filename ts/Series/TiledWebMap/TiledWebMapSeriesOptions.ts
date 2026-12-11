@@ -44,27 +44,12 @@ import type { TilesProviderRegistryName } from '../../Maps/TilesProviders/TilesP
  *
  * @excluding affectsMapView, allAreas, allowPointSelect, animation,
  *            animationLimit, boostBlending, boostThreshold, borderColor,
- *  borderWidth,
- *            clip, color, colorAxis, colorByPoint, colorIndex, colorKey,
- *  colors,
- *            cursor, dashStyle, dataLabels, dragDrop,
+ *            borderWidth, color, colorAxis, colorByPoint, colorIndex, colorKey,
+ *            colors, cursor, dashStyle, dataLabels, dragDrop,
  *            enableMouseTracking, findNearestPointBy, joinBy, keys, marker,
  *            negativeColor, nullColor, nullInteraction, onPoint, point,
  *            pointDescriptionFormatter, selected, shadow, showCheckbox,
  *            sonification, stickyTracking, tooltip, type
- *
- * @excluding affectsMapView, allAreas, allowPointSelect, animation,
- *            animationLimit, boostBlending, boostThreshold, borderColor,
- *  borderWidth,
- *            clip, color, colorAxis, colorByPoint, colorIndex, colorKey,
- *  colors, cursor,
- *            dashStyle, dataLabels, dragDrop,
- *  enableMouseTracking,
- *            findNearestPointBy, joinBy, keys, marker, negativeColor,
- *  nullColor,
- *            nullInteraction, onPoint, point, pointDescriptionFormatter,
- *  selected, shadow,
- *            showCheckbox, stickyTracking, tooltip, type
  *
  * @product highmaps
  */

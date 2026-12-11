@@ -1,9 +1,4 @@
 Highcharts.mapChart('container', {
-    chart: {
-        margin: 0,
-        plotBorderRadius: 4
-    },
-
     title: {
         text: ''
     },

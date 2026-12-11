@@ -9,8 +9,7 @@
     // Instantiate the map
     Highcharts.mapChart('container', {
         chart: {
-            type: 'mapline',
-            margin: 0
+            type: 'mapline'
         },
 
         title: {
