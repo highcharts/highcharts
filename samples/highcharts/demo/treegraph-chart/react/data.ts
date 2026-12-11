@@ -117,13 +117,13 @@ export const data: NonNullable<TreegraphSeriesProps['data']> = [
     ['West Slavic', 'Slovak', 6],
     ['West Slavic', 'Czech', 6],
     ['West Slavic', 'Wendish', 6],
-    ['East Slavic', 'Bulgarian', 6],
-    ['East Slavic', 'Old Church Slavonic', 6],
-    ['East Slavic', 'Macedonian', 6],
-    ['East Slavic', 'Serbo-Croatian', 6],
-    ['East Slavic', 'Slovene', 6],
-    ['South Slavic', 'Russian', 6],
-    ['South Slavic', 'Ukrainian', 6],
-    ['South Slavic', 'Belarusian', 6],
-    ['South Slavic', 'Rusyn', 6]
+    ['South Slavic', 'Bulgarian', 6],
+    ['South Slavic', 'Old Church Slavonic', 6],
+    ['South Slavic', 'Macedonian', 6],
+    ['South Slavic', 'Serbo-Croatian', 6],
+    ['South Slavic', 'Slovene', 6],
+    ['East Slavic', 'Russian', 6],
+    ['East Slavic', 'Ukrainian', 6],
+    ['East Slavic', 'Belarusian', 6],
+    ['East Slavic', 'Rusyn', 6]
 ];

@@ -50,7 +50,7 @@ export default function FanChart() {
                 type="category"
                 crosshair
                 accessibility={{
-                    rangeDescription: 'Range: 2022 to 2024.'
+                    rangeDescription: 'Range: Q1 2024 to Q4 2026.'
                 }}
                 min={1}
                 max={12}

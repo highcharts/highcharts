@@ -9,11 +9,11 @@ import {
 } from '@highcharts/react';
 import { HeatmapSeries } from '@highcharts/react/series/Heatmap';
 import { Exporting } from '@highcharts/react/modules/Exporting';
+import 'highcharts/es-modules/masters/modules/boost-canvas.src.js';
 import { Boost } from '@highcharts/react/modules/Boost';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 
 import 'highcharts/es-modules/masters/modules/data.src.js';
-import 'highcharts/es-modules/masters/modules/boost-canvas.src.js';
 
 export default function HeatmapCanvasChart() {
     const [dataTable, setDataTable] = useState<Highcharts.DataTable | null>(
@@ -22,27 +22,22 @@ export default function HeatmapCanvasChart() {
 
     useEffect(() => {
         let cancelled = false;
-
         fetch(
             // Source: https://p.vikjavev.no/ver/highcharts-demos/heatmap.csv.php?year=2025
             'https://cdn.jsdelivr.net/gh/highcharts/highcharts@5cd39e6abf/samples/data/large-heatmap.csv'
         )
             .then((res) => res.text())
             .then((csv) => {
-                if (!cancelled) {
-                    setDataTable(new Highcharts.Data({ csv }).getDataTable());
-                }
+                if (cancelled) return;
+                setDataTable(new Highcharts.Data({ csv }).getDataTable());
             })
             .catch((error) => console.error(error));
-
         return () => {
             cancelled = true;
         };
     }, []);
 
-    if (!dataTable) {
-        return null;
-    }
+    if (!dataTable) return null;
 
     return (
         <Chart
@@ -85,7 +80,9 @@ export default function HeatmapCanvasChart() {
                 tickLength={16}
             />
             <YAxis
-                title={{ text: null }}
+                title={{
+                    text: null
+                }}
                 labels={{
                     format: '{value}:00'
                 }}

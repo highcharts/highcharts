@@ -12,13 +12,13 @@
         rate,
         index;
 
-    startDate.setMonth(startDate.getMonth() - 3); // a quarter of a year
+    startDate.setUTCMonth(startDate.getUTCMonth() - 3); // a quarter of a year
     // before last data point
 
     const startPeriod = Date.UTC(
-        startDate.getFullYear(),
-        startDate.getMonth(),
-        startDate.getDate()
+        startDate.getUTCFullYear(),
+        startDate.getUTCMonth(),
+        startDate.getUTCDate()
     );
 
     for (index = data.length - 1; index >= 0; index = index - 1) {
