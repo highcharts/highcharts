@@ -180,3 +180,140 @@ QUnit.test(
         );
     }
 );
+
+QUnit.test(
+    'Legend symbol follows auto disabled markers (#24307)',
+    function (assert) {
+        const denseData = Array.from({ length: 200 }, (value, i) => i % 50);
+
+        const symbolOpacity = series => series.legendItem.symbol.element
+            .getAttribute('opacity');
+
+        const chart = Highcharts.chart('container', {
+            chart: {
+                width: 600,
+                animation: false
+            },
+            series: [
+                {
+                    data: denseData
+                },
+                {
+                    data: denseData,
+                    visible: false
+                },
+                {
+                    data: [[0, 1], [50, 2], [100, 3], [150, 4], [199, 5]],
+                    visible: false
+                },
+                {
+                    type: 'scatter',
+                    data: []
+                },
+                {
+                    data: []
+                }
+            ]
+        });
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[0]),
+            '0',
+            'Markers hidden by enabledThreshold should be hidden in the ' +
+                'legend too'
+        );
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[1]),
+            '0',
+            'A series hidden from the start should not show a legend marker'
+        );
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[2]),
+            '1',
+            'A hidden series should keep the marker it would show once ' +
+                'visible'
+        );
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[3]),
+            '0',
+            'A series without points should keep its legend marker'
+        );
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[4]),
+            '0',
+            'An empty line series should keep its legend marker too'
+        );
+
+        chart.series[3].setData([[0, 1], [1, 2]]);
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[3]),
+            '0',
+            'Adding points should not take the legend marker away'
+        );
+
+        chart.xAxis[0].setExtremes(0, 10);
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[0]),
+            '1',
+            'Zooming in until the markers reappear should restore the ' +
+                'legend marker'
+        );
+
+        chart.xAxis[0].setExtremes();
+
+        // A single point marker should be reflected in the legend, even
+        // though the series level markers are auto-disabled
+        chart.series[0].points[10].update({
+            marker: {
+                enabled: true
+            }
+        });
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[0]),
+            '1',
+            'An individual point marker should keep the legend marker'
+        );
+
+        chart.series[0].points[10].update({
+            marker: {
+                enabled: false
+            }
+        });
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[0]),
+            '0',
+            'Turning the last point marker off should hide the legend marker'
+        );
+
+        chart.series[0].points[10].update({
+            y: null,
+            marker: {
+                enabled: true
+            }
+        });
+
+        assert.strictEqual(
+            symbolOpacity(chart.series[0]),
+            '0',
+            'A marker on a null point should not show in the legend'
+        );
+
+        chart.series[0].update({
+            type: 'column'
+        });
+
+        assert.notStrictEqual(
+            symbolOpacity(chart.series[0]),
+            '0',
+            'The rectangle symbol of a column series should never be hidden'
+        );
+    }
+);
