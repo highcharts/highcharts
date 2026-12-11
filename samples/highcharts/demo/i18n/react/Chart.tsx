@@ -54,7 +54,9 @@ export default function I18nChart() {
             <figure className="highcharts-figure">
                 <Chart
                     key={lang}
-                    containerProps={{ lang }}
+                    containerProps={{
+                        lang: !lang ? 'zh-CN' : lang === 'lang' ? 'en' : lang
+                    }}
                     options={{
                         chart: {
                             zooming: {
