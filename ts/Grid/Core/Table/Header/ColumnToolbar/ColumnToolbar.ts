@@ -33,7 +33,7 @@ import ToolbarButton from '../../../UI/ToolbarButton.js';
 import SortToolbarButton from './ToolbarButtons/SortToolbarButton.js';
 import FilterToolbarButton from './ToolbarButtons/FilterToolbarButton.js';
 import MenuToolbarButton from './ToolbarButtons/MenuToolbarButton.js';
-import { getStyle } from '../../../../../Shared/Utilities.js';
+import { fireEvent, getStyle } from '../../../../../Shared/Utilities.js';
 
 const { makeHTMLElement } = GridUtils;
 
@@ -225,6 +225,8 @@ class HeaderCellToolbar implements Toolbar {
             } else {
                 this.renderFull();
             }
+
+            fireEvent(this, 'afterRenderButtons');
         }
 
         if (!shouldBeMinimized) {
