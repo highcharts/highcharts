@@ -271,6 +271,10 @@ function redrawRangeSelector(this: Chart): void {
         alignTo = merge(chart.spacingBox);
         if (legend.options.layout === 'vertical') {
             alignTo.y = chart.plotTop;
+            // Legend.align() adds the title offset back (#25611)
+            if (!legend.options.floating) {
+                alignTo.y -= chart.titleOffset[0];
+            }
         } else {
             alignTo.y += rangeSelector.getHeight();
         }
