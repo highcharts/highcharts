@@ -38,6 +38,7 @@ export interface HTMLAttributes {
     max?: string;
     name?: string;
     onclick?: any;
+    onerror?: any;
     onload?: any;
     placeholder?: string;
     scope?: string;
