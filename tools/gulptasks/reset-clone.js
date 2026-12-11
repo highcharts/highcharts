@@ -19,7 +19,6 @@ const gulp = require('gulp');
 const TO_DELETE = [
     'build',
     'code',
-    'cypress',
     'js',
     'node_modules',
     'out',

@@ -57,6 +57,7 @@ tests/
 │   ├── components.spec.ts
 │   ├── layout.spec.ts
 │   └── ...
+├── lighthouse/           # Lighthouse audits of demos (lighthouse project)
 └── highcharts/           # Product folder (ALWAYS use subfolders)
     ├── boost/
     │   └── boost.spec.ts

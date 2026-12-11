@@ -5,11 +5,16 @@ on:
       - 'master'
       - 'dash/**'
     paths:
+      - '.github/scripts/lighthouseCompare.mjs'
       - '.github/workflows/dashboards-lighthouse-test.yml'
-      - 'css/dashboards*'
-      - 'css/grid*'
+      - 'css/dashboards/**'
+      - 'css/grid/**'
+      - 'package-lock.json'
+      - 'package.json'
+      - 'playwright.config.ts'
       - 'samples/dashboards/**'
-      - 'test/cypress/dashboards/performance/**'
+      - 'tests/lighthouse/**'
+      - 'tests/fixtures.ts'
       - 'ts/Dashboards/**'
       - 'ts/Data/**'
 
@@ -21,136 +26,108 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cypress_lighthouse:
+  dashboards_lighthouse:
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     continue-on-error: true
-    strategy:
-      matrix:
-        node-version: [lts/*]
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout pull request
+        uses: actions/checkout@v6
         with:
-          ref: master
-          path: highcharts
+          fetch-depth: 2
 
-      - name: Use Node.js ${{ matrix.node-version }}
+      # The first parent of the merge commit is the target branch
+      - name: Checkout reference
+        run: git checkout --detach HEAD^1
+
+      - name: Use Node.js lts/*
         uses: actions/setup-node@v6
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 'lts/*'
           cache: 'npm'
-          cache-dependency-path: highcharts/package-lock.json
 
-      - name: Install Highcharts dependencies
-        run: |
-          cd highcharts
-          npm ci
+      - name: Install reference dependencies
+        run: npm ci
 
-      - name: Build Highcharts
+      - name: Build reference
         run: |
-          cd highcharts
           npx gulp scripts
-
-      - name: Build Grid
-        run: |
-          cd highcharts
           npx gulp scripts --product Grid
-
-      - name: Build Dashboards
-        run: |
-          cd highcharts
           npx gulp scripts --product Dashboards
 
-      - name: Checkout utils
+      # The next checkout deletes untracked files
+      - name: Keep reference build
+        run: mv code "$RUNNER_TEMP/reference-code"
+
+      # Without ref, the same merge commit as the first checkout
+      - name: Checkout pull request again
         uses: actions/checkout@v6
         with:
-          repository: highcharts/highcharts-utils
-          path: utils
-          fetch-depth: 1
+          fetch-depth: 2
 
-      - name: Install Highcharts Utils
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The tests of the pull request use the reference build and samples
+      - name: Use reference build and samples
         run: |
-          cd utils
-          npm ci
+          mv "$RUNNER_TEMP/reference-code" code
+          git restore --source HEAD^1 --staged --worktree -- samples/dashboards
 
-      - name: Run cypress via action
-        uses: cypress-io/github-action@v7
+      # On failure, the report has no reference values
+      - name: Audit reference
         continue-on-error: true
-        with:
-          browser: chrome
-          start: node ../utils/server --localOnly
-          wait-on: 'http://localhost:3031/dashboards.js'
-          env: type=base
-          working-directory: highcharts
-          config-file: test/cypress/dashboards/lighthouse.config.mjs
-          install: false
+        env:
+          LIGHTHOUSE_RUN: base
+        run: npx playwright test --project=lighthouse --no-deps --grep @dashboards
 
-      - name: Stop server
-        run: kill $(lsof -t -i:3030)
-
-      - name: Checkout current branch
-        uses: actions/checkout@v6
-        with:
-          path: highcharts
-          clean: false # do not remove files from previous run
-
-      - name: Install Highcharts dependencies
+      - name: Remove reference build and samples
         run: |
-          cd highcharts
-          npm ci
+          rm -rf code
+          git restore --source HEAD --staged --worktree -- samples/dashboards
 
-      - name: Build Highcharts
+      - name: Build
         run: |
-          cd highcharts
           npx gulp scripts
-
-      - name: Build Grid
-        run: |
-          cd highcharts
           npx gulp scripts --product Grid
-
-      - name: Build Dashboards
-        run: |
-          cd highcharts
           npx gulp scripts --product Dashboards
 
-      - name: Run cypress via action
-        uses: cypress-io/github-action@v7
-        with:
-          browser: chrome
-          start: node ../utils/server --localOnly
-          wait-on: 'http://localhost:3031/dashboards.js'
-          env: type=actual
-          working-directory: highcharts
-          config-file: test/cypress/dashboards/lighthouse.config.mjs
-          install: false
+      - name: Audit pull request
+        env:
+          LIGHTHOUSE_RUN: actual
+        run: npx playwright test --project=lighthouse --no-deps --grep @dashboards
 
       - name: Store artifacts
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: tmp-files
+          name: lighthouse-reports
+          if-no-files-found: ignore
           path: |
-            highcharts/tmp
+            tmp/lighthouseReports
+            test-results
 
-      - name: Write markdown to file
-        if: ${{ always() }}
-        run: |
-          node highcharts/test/cypress/lighthouseCompare.mjs  --reportsDir ./highcharts/tmp/lighthouseReports > ./highcharts/tmp/lighthousetable.md
+      - name: Compare reports
+        if: always()
+        run: node .github/scripts/lighthouseCompare.mjs --reportsDir tmp/lighthouseReports > "$RUNNER_TEMP/lighthouse.md"
 
       - name: Add to summary
-        if: ${{ always() }}
-        run: |
-          echo "## Lighthouse metrics" >> $GITHUB_STEP_SUMMARY
-          cat highcharts/tmp/lighthousetable.md >> $GITHUB_STEP_SUMMARY
+        if: always()
+        run: cat "$RUNNER_TEMP/lighthouse.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment on PR
+        # Pull requests from forks have no access to the token
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v8
-        if: ${{ always() }}
         with:
-          github-token: ${{secrets.PR_COMMENT_TOKEN}}
+          github-token: ${{ secrets.PR_COMMENT_TOKEN }}
           script: |
-            const { createOrUpdateComment } = require('./highcharts/.github/scripts/commentOnPR');
-            const { readFileSync } = require('node:fs')
+            const { createOrUpdateComment } = require('./.github/scripts/commentOnPR');
+            const { readFileSync } = require('node:fs');
 
-            const markdown = readFileSync('./highcharts/tmp/lighthousetable.md');
+            const markdown = readFileSync(`${process.env.RUNNER_TEMP}/lighthouse.md`, 'utf8');
 
-            await createOrUpdateComment(github, context, 'Lighthouse report', markdown || 'No table to show');
+            await createOrUpdateComment(github, context, 'Dashboards Lighthouse report', markdown || 'No table to show');

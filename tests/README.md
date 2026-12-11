@@ -25,6 +25,7 @@ This directory contains the Playwright test suite for Highcharts products.
 - [Environment Variables](#environment-variables)
 - [Playwright Visual Comparisons](#playwright-visual-comparisons)
 - [Dashboards Visual Tests](#dashboards-visual-tests)
+- [Lighthouse Audits](#lighthouse-audits)
 - [FAQ](#faq)
 - [Common Issues](#common-issues)
 - [Resources](#resources)
@@ -110,6 +111,7 @@ npx playwright test --project=qunit
 npx playwright test --project=internal
 npx playwright test --project=visual [--update-snapshots]
 npx playwright test --project=dashboards-visual [--update-snapshots=all]
+LIGHTHOUSE_RUN=actual npx playwright test --project=lighthouse
 ```
 
 Available projects include browser variants:
@@ -117,7 +119,7 @@ Available projects include browser variants:
 - `highcharts`, `highcharts-firefox`, `highcharts-webkit`
 - `dashboards`, `dashboards-firefox`, `dashboards-webkit`
 - `qunit`, `qunit-firefox`
-- `visual`, `dashboards-visual`, `internal`
+- `visual`, `dashboards-visual`, `lighthouse`, `internal`
 
 ### By File
 
@@ -751,6 +753,7 @@ npx playwright show-trace test-results/<test-folder>/trace.zip
 | `VISUAL_TEST_MANIFEST` | Select the exact visual sample IDs listed in a JSON manifest; mutually exclusive with `VISUAL_TEST_PATH` |
 | `VISUAL_TEST_BATCHES` | Set to `2` for two concurrent batches with separate reused pages (default: `1`) |
 | `VISUAL_TEST_REFERENCE` | Set to `1` to write reference SVGs instead of comparing |
+| `LIGHTHOUSE_RUN` | `base` or `actual` to run the Lighthouse audits and write their reports; without it they are skipped |
 
 Examples:
 
@@ -961,6 +964,33 @@ Differing screenshots don't fail the check. The workflow lists them in the job
 summary and in a PR comment with a link to the `dashboards-visual` artifact,
 which contains the HTML report and the screenshots. Any other test error fails
 the check. Pull requests from forks get no comment.
+
+## Lighthouse Audits
+
+The `lighthouse` project (`tests/lighthouse/`) runs
+[Lighthouse](https://developer.chrome.com/docs/lighthouse/overview) performance
+audits of Dashboards and Grid demos, one at a time. Lighthouse loads the pages
+itself, so route rewrites don't apply: the tests serve the samples, the local
+build and copies of used assets from their own HTTP server.
+
+The audits run only with `LIGHTHOUSE_RUN`, so run the project alone: other
+projects running alongside skew the timings. A test fails if the demo doesn't
+render, or if its performance score is more than 0.03 below the `base` report in
+`tmp/lighthouseReports/`. To check a change:
+
+```sh
+# On the reference revision
+LIGHTHOUSE_RUN=base npx playwright test --project=lighthouse
+
+# On the change
+LIGHTHOUSE_RUN=actual npx playwright test --project=lighthouse
+node .github/scripts/lighthouseCompare.mjs --reportsDir tmp/lighthouseReports
+```
+
+Add `--grep @dashboards` or `--grep @grid` to audit one product. In CI, the
+`dashboards-lighthouse-test.yml` and `grid-lighthouse-test.yml` workflows
+compare the target branch with the pull request like the Dashboards visual
+tests, and post the metrics in a PR comment. They don't block a pull request.
 
 ## FAQ
 
