@@ -1,6 +1,68 @@
-@import url("https://www.highcharts.com/blog/wp-content/cache/autoptimize/css/autoptimize_76cb24ea25c1883cf1b2c77147552bb5.css");
 @import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
+
+/*
+ * Design tokens used by this demo.
+ *
+ * These used to come from an auto-generated WordPress cache file
+ * (".../wp-content/cache/autoptimize/css/autoptimize_76cb24ea....css").
+ * That file was purged and now returns 404, which left buttons, titles and
+ * spacing unstyled. Cache files like that get regenerated under new names,
+ * so never @import them. The values below are copied from the live
+ * highcharts.com design tokens. Anything this demo defines later in the file
+ * (for example its own light or dark overrides) still takes precedence.
+ */
+:root {
+    /* Lets the page behind the iframe show through. Without this, a dark
+       host page puts an opaque white backing behind the rounded corners */
+    color-scheme: light dark;
+}
+
+:root {
+    --primitives-neutral-0: #fff;
+    --primitives-neutral-25: #f7f7f8;
+    --primitives-neutral-50: #f2f1f4;
+    --primitives-neutral-100: #e3e3e8;
+    --primitives-neutral-200: #c8c7d1;
+    --primitives-neutral-300: #acabba;
+    --primitives-neutral-400: #918fa3;
+    --primitives-neutral-500: #75738c;
+    --primitives-neutral-600: #5e5c70;
+    --primitives-neutral-700: #474554;
+    --primitives-neutral-800: #2f2e38;
+    --primitives-neutral-900: #18171c;
+    --primitives-neutral-950: #0a090d;
+    --primitives-neutral-1000: #000;
+    --primitives-brand-500: #8791ff;
+    --typography-size-75: 0.75rem;
+    --typography-size-100: 0.875rem;
+    --typography-size-200: 1rem;
+    --typography-weight-medium: 500;
+    --button-border-radius-100: 6px;
+    --button-border-radius-200: 8px;
+    --button-item-spacing-100: 6px;
+    --button-item-spacing-200: 8px;
+    --button-padding-horizontal-100: 6px;
+    --button-padding-horizontal-200: 8px;
+    --button-padding-vertical-100: 6px;
+    --button-padding-vertical-200: 8px;
+    --button-colors-plain-background-default: #f2f1f400;
+    --button-colors-plain-background-hover: #ffffff7d;
+    --button-colors-plain-background-pressed: #ffffff94;
+    --button-colors-plain-stroke-outer-default: transparent;
+    --button-colors-plain-stroke-outer-hover: #c8c7d1;
+    --button-colors-plain-text-default: #18171c;
+    --button-colors-plain-text-hover: #000;
+    --button-colors-plain-text-pressed: #000;
+    --button-colors-white-background-default: #fff;
+    --button-colors-white-background-hover: #f2f1f4;
+    --button-colors-white-background-pressed: #e3e3e8;
+    --button-colors-white-stroke-outer-default: #c8c7d1;
+    --button-colors-white-stroke-outer-hover: #acabba;
+    --button-colors-white-text-default: #18171c;
+    --button-colors-white-text-hover: #000;
+    --button-colors-white-text-pressed: #000;
+}
 
 :root,
 .highcharts-light {
@@ -270,6 +332,7 @@ body {
 
 .made-label {
     font-size: 10px;
+    color: var(--text-primary);
     font-weight: 500;
     text-transform: uppercase;
     text-align: center;
@@ -297,8 +360,21 @@ body {
     width: 100%;
 }
 
+/* React view: chart on top, code panel below. Give both fixed heights and
+   let the wrapper grow, so the flex layout doesn't squash the chart box
+   while the chart itself stays at its full rendered height. */
+#chart-wrapper:has(#container.react) {
+    height: auto;
+}
+
 #container.react {
-    max-height: 300px;
+    flex: none;
+    height: 260px;
+}
+
+#container.react + #code-container,
+#code-container.react {
+    flex: none;
 }
 
 .demo-body {
@@ -346,6 +422,12 @@ body {
 
 #code-container.react {
     display: block;
+}
+
+/* Let the code box fill its container instead of a fixed 120px */
+#code-container .hc-code {
+    box-sizing: border-box;
+    height: 100%;
 }
 
 .hc-button {

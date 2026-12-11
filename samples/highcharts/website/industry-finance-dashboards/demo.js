@@ -772,41 +772,32 @@ function investing() {
 
         const riskScoreKPIOptions = {
             chart: {
-                height: 186,
+                height: 200,
                 type: 'solidgauge',
-                className: 'hidden-title'
+                className: 'hidden-title',
+                marginTop: 30
             },
             title: {
                 text: 'Risk score',
                 floating: true
             },
             pane: {
-                background: [{
-                    borderRadius: 30,
-                    borderWidth: 0,
-                    outerRadius: '100%',
-                    innerRadius: '85%',
-                    shape: 'arc'
-                }],
-                size: 250,
-                center: ['50%', '90%'],
-                endAngle: 80,
-                startAngle: -80
+                innerSize: '85%',
+                borderRadius: '50%',
+                startAngle: -100,
+                endAngle: 100
             },
             tooltip: {
                 enabled: false
             },
             plotOptions: {
                 series: {
-                    borderRadius: 20,
-                    innerRadius: '85%',
                     dataLabels: {
-                        format: '<div style="text-align:center; ' +
-                        'margin-top: -20px">' +
-                    '<div style="font-size:1.6em;">{y:.0f}</div>' +
-                    '<div style="font-size:14px; opacity:0.5; ' +
-                    'text-align: center;">Risk score</div>' +
-                    '</div>',
+                        format: '<div style="text-align:center">' +
+                        '<div style="font-size:1.4em;">{y:.0f}%</div>' +
+                        '<div style="font-size:14px; opacity:0.5; ' +
+                        'text-align: center;">Risk score</div>' +
+                        '</div>',
                         useHTML: true
                     }
                 }
@@ -825,18 +816,21 @@ function investing() {
                 visible: true,
                 tickPositions: [23, 40, 60, 78, 90],
                 minorTickWidth: 0,
-                tickLength: 50,
+                gridLineWidth: 2,
                 min: 0,
                 max: 100,
                 labels: {
                     enabled: false
                 },
-                zIndex: 10
+                gridZIndex: 10,
+                startOnTick: false,
+                endOnTick: false
             }
         };
+
         const goalAnalysisKPIOptions = {
             chart: {
-                height: 186,
+                height: 200,
                 type: 'solidgauge',
                 className: 'hidden-title'
             },
@@ -845,17 +839,13 @@ function investing() {
                 floating: true
             },
             pane: {
-                startAngle: 0,
-                endAngle: 360,
-                background: [{
-                    innerRadius: '90%',
-                    outerRadius: '115%'
-                }]
+                innerSize: '80%',
+                borderRadius: '50%'
             },
             accessibility: {
                 typeDescription: 'circular gauge',
                 description: 'displaying the probability of reaching the' +
-                'financial goal',
+                    'financial goal',
                 point: {
                     descriptionFormat: 'probability {y:.0f}%'
                 }
@@ -872,18 +862,14 @@ function investing() {
                 enabled: false
             },
             series: [{
-                borderRadius: 30,
                 dataLabels: {
-                    format: '<div style="text-align:center; ' +
-                    'margin-top: -40px">' +
-                    '<div style="font-size:1.4em;">{y}%</div>' +
-                    '<div style="font-size:14px; opacity:0.5; ' +
-                    'text-align: center;">Goal probability</div>' +
-                    '</div>',
+                    format: '<div style="text-align:center">' +
+                        '<div style="font-size:1.2em;">{y:.0f}%</div>' +
+                        '<div style="font-size:10px; opacity:0.5; ' +
+                        'text-align: center;">Goal probability</div>' +
+                        '</div>',
                     useHTML: true
-                },
-                innerRadius: '90%',
-                radius: '115%'
+                }
             }]
         };
 
@@ -1179,6 +1165,7 @@ function finance() {
             },
             chartOptions: {
                 chart: {
+                    height: 48,
                     styledMode: true
                 },
                 series: [{
@@ -1202,6 +1189,7 @@ function finance() {
             },
             chartOptions: {
                 chart: {
+                    height: 48,
                     styledMode: true
                 },
                 series: [{
@@ -1218,6 +1206,9 @@ function finance() {
             renderTo: 'dashboard-row-1-cell-3',
             elements: [{
                 tagName: 'div',
+                style: {
+                    textAlign: 'center'
+                },
                 children: [{
                     tagName: 'h4',
                     textContent: 'Check how you can save more!',
