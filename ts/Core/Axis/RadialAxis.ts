@@ -911,9 +911,9 @@ namespace RadialAxis {
             inverted = chart.inverted,
             reverse = options.reverse,
             backgroundOption = this.pane.options.background,
-            background = backgroundOption ?
-                splat(backgroundOption)[0] :
-                {},
+            background = (
+                backgroundOption && splat(backgroundOption)[0]
+            ) || {},
             innerRadius = background.innerRadius || '0%',
             outerRadius = background.outerRadius || '100%',
             x1 = center[0] + chart.plotLeft,
