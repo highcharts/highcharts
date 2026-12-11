@@ -146,8 +146,8 @@ function chartHideOverlappingLabels(
                             matrix.a * x + matrix.c * y + matrix.e + shiftX,
                             matrix.b * x + matrix.d * y + matrix.f + shiftY
                         ]),
-                        xs = corners.map(point => point[0]),
-                        ys = corners.map(point => point[1]),
+                        xs = corners.map(([x]): number => x),
+                        ys = corners.map(([, y]): number => y),
                         left = Math.min(...xs),
                         top = Math.min(...ys);
 
