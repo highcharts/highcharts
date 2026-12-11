@@ -96,9 +96,9 @@ function ChartComponent() {
 
 ## Custom HTML Rendering
 
-By default, Highcharts React uses a lightweight built-in function to convert React elements to HTML strings when processing React components as children of chart option components. This serves as an alternative to React's `renderToStaticMarkup` from `react-dom/server`, avoiding the need to bundle React's server rendering package and keeping your application's bundle size minimal.
+By default, the children of option components are rendered by React as part of your app, and Highcharts React reads their HTML from the DOM once they have mounted. No separate renderer is involved, so the content updates together with the rest of your app.
 
-If you need different rendering behavior, you can provide a custom renderer via the `renderToHTML` prop. This accepts any function that takes a React element and returns an HTML string, including `renderToStaticMarkup` itself:
+If you need different rendering behavior, you can provide a custom renderer via the `renderToHTML` prop. This accepts any function that takes a React element and returns an HTML string, including `renderToStaticMarkup` from `react-dom/server`:
 
 ```jsx
 import { renderToStaticMarkup } from "react-dom/server";
@@ -112,6 +112,8 @@ import { renderToStaticMarkup } from "react-dom/server";
   </Tooltip>
 </Chart>;
 ```
+
+**Note:** A custom renderer renders the children on its own, outside your app's React tree. The content does not receive context from providers above the chart, and effects and state updates inside it do not change the rendered output. Omit `renderToHTML` to use these features.
 
 ## Caveats
 

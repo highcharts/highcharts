@@ -7,7 +7,7 @@ description: >-
 
 # Component wrapping
 
-You can wrap components supported by Highcharts React in your own components to better organize your code. Wrapped components are regular React components, so all React features, including hooks, context, memoization and Suspense boundaries, are supported, and components can be wrapped at any depth:
+You can wrap components supported by Highcharts React in your own components to better organize your code. Since v6.0.0, wrapped components are regular React components, so all React features, including hooks, context, memoization and Suspense boundaries, are supported, and components can be wrapped at any depth:
 
 ```tsx
 import { useState } from "react";
