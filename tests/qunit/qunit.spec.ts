@@ -2,7 +2,7 @@
 import type { BrowserContext, BrowserContextOptions, Page, TestInfo } from '@playwright/test';
 import { setupRoutes, test as base } from '~/fixtures.ts';
 import { getSample, transpileTS } from '~/utils.ts';
-import { join, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { glob } from 'glob';
@@ -26,7 +26,7 @@ const scriptLoadTimeout = 10_000;
 const qunitTimeout = 30_000;
 
 function readSample(path: string) {
-    const sample = getSample(dirname(path));
+    const sample = getSample(dirname(path), false, basename(path));
     if (sample.script && path.endsWith('.ts')) {
         sample.script = transpileTS(sample.script);
     }
