@@ -3,6 +3,7 @@
  */
 
 const gulp = require('gulp');
+const { hash } = require('node:crypto');
 const fs = require('fs');
 const libFS = require('../libs/fs');
 const zlib = require('zlib');
@@ -11,34 +12,21 @@ const path = require('path');
 const log = require('../libs/log');
 const yargs = require('yargs');
 const zip = require('gulp-zip');
-const stream = require('stream');
-const util = require('util');
+const { pipeline } = require('node:stream/promises');
+const { getBuildProperties, getZipFileName } = require('./utils');
 
 
 const DIST_DIR = 'build/dist';
 
-function getProperties() {
-    const argv = require('yargs').argv;
-    const distProduct = argv.product || 'Highcharts';
-
-    switch (distProduct) {
-        case 'Grid':
-            return require('./grid/build-properties.json');
-        case 'Dashboards':
-            return require('./dashboards/build-properties.json');
-        default:
-            return require('../../build-properties.json');
-    }
-}
-
-
 /**
- * Creates zip files for highcharts, highstock, highmaps, highcharts-gantt.
+ * Creates release ZIPs and their SHA-512 checksum files.
  *
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
 function distZip() {
-    const { products, version } = getProperties();
+    const { properties: { products, version } } = getBuildProperties(yargs.argv.product);
+    // ZIP DOS timestamps store local calendar fields.
+    const modifiedTime = new Date(1980, 0, 1);
 
     const zipTasks = Object.keys(products).map(key => {
         const product = products[key];
@@ -51,17 +39,24 @@ function distZip() {
             return Promise.reject(new Error(`Missing folder: ${dirToZip}. Has the other dist tasks been run in advance?`));
         }
 
-        const zipFileName = `${name.replace(/ /g, '-')}-${version}.zip`;
+        const zipFileName = getZipFileName(name, version);
         const excludedDir = `!${dirToZip}/js-gzip/**`;
         log.message(`Zipping file: ${DIST_DIR}/${zipFileName}, excluding sub-directory ${excludedDir}`);
 
-        return new Promise((resolve, reject) => {
-            gulp.src([dirToZip + '/**', excludedDir])
-                .pipe(zip(zipFileName))
-                .pipe(gulp.dest(DIST_DIR))
-                .on('error', reject)
-                .on('end', resolve);
-        });
+        return pipeline(
+            gulp.src([dirToZip + '/**', excludedDir], { encoding: false }),
+            zip(zipFileName, { modifiedTime }),
+            gulp.dest(DIST_DIR),
+            async files => {
+                for await (const file of files) {
+                    const digest = hash('sha512', file.contents);
+                    await fs.promises.writeFile(
+                        file.path + '.sha512',
+                        `${digest}  ${zipFileName}\n`
+                    );
+                }
+            }
+        );
     });
 
     return Promise.all(zipTasks);
@@ -74,7 +69,7 @@ function distZip() {
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
 function distGZip() {
-    const { products } = getProperties();
+    const { properties: { products } } = getBuildProperties(yargs.argv.product);
 
     Object
         .keys(products)
@@ -97,7 +92,7 @@ function distGZip() {
     let streams = [];
     Object.keys(products).forEach(key => {
         const dirToZip = `${DIST_DIR}${products[key].distpath}/code`;
-        const files = glob.sync(`${dirToZip}/**/*+(.js|.json|.css|.map)`);
+        const files = glob.sync(`${dirToZip}/**/*+(.js|.json|.css|.map)`, { posix: true });
 
         log.message(`Gzipping files for ${key}... `);
         streams = files.map(filename => {
@@ -110,8 +105,6 @@ function distGZip() {
 
             const gzip = zlib.createGzip();
             const writeStream = fs.createWriteStream(destination);
-            const pipeline = util.promisify(stream.pipeline);
-
             return pipeline(
                 fileContents,
                 gzip,

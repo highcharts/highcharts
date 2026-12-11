@@ -53,6 +53,7 @@ const MIME_TYPE = {
     '.js': 'text/javascript',
     '.json': 'application/json',
     '.png': 'image/png',
+    '.sha512': 'text/plain',
     '.svg': 'image/svg+xml',
     '.ttf': 'application/font-sfnt',
     '.woff': 'application/font-woff',
@@ -790,13 +791,43 @@ async function uploadDirectory(
 
 
 /**
+ * Publishes complete bytes under a new mirror path, or reuses identical bytes.
+ * @param {string} targetPath Guarded mirror destination.
+ * @param {Buffer} content Object bytes.
+ * @return {Promise<void>} Resolves when the mirror contains the expected bytes.
+ */
+async function writeImmutableDryRunFile(targetPath, content) {
+    const staging = await FS.promises.mkdtemp(Path.join(Path.dirname(targetPath), '.upload-'));
+    const stagedFile = Path.join(staging, 'object');
+    try {
+        await FS.promises.writeFile(stagedFile, content);
+        try {
+            await FS.promises.link(stagedFile, targetPath);
+        } catch (error) {
+            if (error.code !== 'EEXIST') {
+                throw error;
+            }
+            const existing = await FS.promises.readFile(targetPath);
+            if (!existing.equals(content)) {
+                throw new Error(`Dry-run object ${targetPath} already exists with different bytes. ` +
+                    'Retry with the original build artifacts or publish a new release version.');
+            }
+        }
+    } finally {
+        await FS.promises.rm(staging, { recursive: true, force: true });
+    }
+}
+
+
+/**
  * Writes raw object bytes to the dry-run mirror and clears deletion evidence.
  * @param {string} key Object key.
  * @param {Buffer|string} content Object content.
  * @param {S3Session} session Dry-run session.
+ * @param {boolean} [immutable] Require a new key or identical existing bytes.
  * @return {Promise<string>} Written mirror path.
  */
-async function writeDryRunObject(key, content, session) {
+async function writeDryRunObject(key, content, session, immutable = false) {
     const targetPath = Path.join('tmp', 's3', session.bucket, key);
     const deleteMarkerPath = getDryRunDeleteMarkerPath(key, session);
     const tempRoot = NativePath.resolve('tmp');
@@ -815,7 +846,13 @@ async function writeDryRunObject(key, content, session) {
     assertNoDryRunSymlinkAncestors(targetPath, mirrorBucketPath);
     assertNoDryRunSymlinkAncestors(deleteMarkerPath, markerBucketPath);
 
-    await FS.promises.writeFile(targetPath, content, { encoding: 'binary' });
+    if (immutable) {
+        await writeImmutableDryRunFile(
+            targetPath, Buffer.isBuffer(content) ? content : Buffer.from(content, 'binary')
+        );
+    } else {
+        await FS.promises.writeFile(targetPath, content, { encoding: 'binary' });
+    }
     await FS.promises.rm(
         deleteMarkerPath,
         { force: true }
@@ -843,6 +880,9 @@ async function writeDryRunObject(key, content, session) {
  * @param {object} s3Params
  * Additional options for the S3 object.
  *
+ * @param {Buffer|string} [fileContent]
+ * File contents, if already read.
+ *
  * @return {Promise}
  * Promise to keep.
  */
@@ -851,11 +891,14 @@ async function uploadFile(
     targetPath,
     session = defaultSession,
     filterCallback = void 0,
-    s3Params = {}
+    s3Params = {},
+    fileContent = void 0
 ) {
     const log = require('../../libs/log');
 
-    let fileContent = FS.readFileSync(sourcePath);
+    if (fileContent === void 0) {
+        fileContent = FS.readFileSync(sourcePath);
+    }
 
     if (filterCallback) {
         fileContent = filterCallback(sourcePath, fileContent);
@@ -930,6 +973,10 @@ function getVersionPaths(version) {
 }
 
 
+function getUploadRegion(bucket) {
+    return bucket === 'staging-code.highcharts.com' ? 'eu-central-1' : 'eu-west-1';
+}
+
 /**
  * Upload w/progress bar.
  *
@@ -944,10 +991,6 @@ async function uploadFiles(params) {
     const log = require('../../libs/log');
     const { files, name, bucket, s3Params, region } = params;
 
-    const stagingBuckets = [
-        'staging-code.highcharts.com'
-    ];
-
     params = Object.assign(
         {
             batchSize: 1500,
@@ -958,9 +1001,7 @@ async function uploadFiles(params) {
             callback: (from, to) => {
                 log.message(`Uploaded ${from} --> ${to}`);
             },
-            region: region || stagingBuckets.includes(bucket) ?
-                'eu-central-1' :
-                'eu-west-1'
+            region: region || getUploadRegion(bucket)
         },
         params
     );
@@ -986,7 +1027,7 @@ async function uploadFiles(params) {
 
         for (const file of fileChunk) {
             chunkPromises.push(
-                uploadFile(file.from, file.to, session, void 0, s3Params)
+                uploadFile(file.from, file.to, session, void 0, s3Params, file.content)
                     .then(() => params.callback(file.from, file.to))
                     .catch(params.onError)
             );
@@ -1011,6 +1052,7 @@ module.exports = {
     getGitIgnoreMeProperties,
     getS3LastModified,
     getS3Object,
+    getUploadRegion,
     getVersionPaths,
     putS3Object,
     startS3Session,
