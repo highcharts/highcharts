@@ -28,7 +28,7 @@ import MapBubbleSeriesDefaults from './MapBubbleSeriesDefaults.js';
 import MapPointSeries from '../MapPoint/MapPointSeries.js';
 import MapSeries from '../Map/MapSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -54,10 +54,10 @@ class MapBubbleSeries extends BubbleSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: MapBubbleSeriesOptions = merge(
-        BubbleSeries.defaultOptions,
-        MapBubbleSeriesDefaults
-    );
+    public static defaultOptions: MapBubbleSeriesOptions = MapBubbleSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter', 'bubble'];
 
     /* *
      *

@@ -97,10 +97,7 @@ class PieSeries extends Series {
      * */
 
     /** @internal */
-    public static defaultOptions = merge(
-        Series.defaultOptions,
-        PieSeriesDefaults
-    );
+    public static defaultOptions = PieSeriesDefaults;
 
     /* *
      *

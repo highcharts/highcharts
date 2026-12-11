@@ -26,7 +26,7 @@ import type SlowStochasticPoint from './SlowStochasticPoint';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import StochasticIndicator from '../Stochastic/StochasticIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -67,7 +67,7 @@ class SlowStochasticIndicator extends StochasticIndicator {
      * @optionparent plotOptions.slowstochastic
      * @internal
      */
-    public static defaultOptions: SlowStochasticOptions = merge(StochasticIndicator.defaultOptions, {
+    public static defaultOptions: SlowStochasticOptions = {
         params: {
             /**
              * Periods for Slow Stochastic oscillator: [%K, %D, SMA(%D)].
@@ -77,7 +77,10 @@ class SlowStochasticIndicator extends StochasticIndicator {
              */
             periods: [14, 3, 3]
         }
-    } as SlowStochasticOptions);
+    } as SlowStochasticOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'stochastic'];
 
     /* *
      *

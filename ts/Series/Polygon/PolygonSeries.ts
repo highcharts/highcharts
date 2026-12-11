@@ -29,7 +29,7 @@ import AreaSeries from '../Area/AreaSeries.js';
 import LineSeries from '../Line/LineSeries.js';
 import ScatterSeries from '../Scatter/ScatterSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -46,10 +46,10 @@ class PolygonSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: PolygonSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        PolygonSeriesDefaults
-    );
+    public static defaultOptions: PolygonSeriesOptions = PolygonSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

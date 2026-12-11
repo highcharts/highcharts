@@ -26,7 +26,7 @@ import type TrendLinePoint from './TrendLinePoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { extend, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -66,7 +66,7 @@ class TrendLineIndicator extends SMAIndicator {
      * @optionparent plotOptions.trendline
      * @internal
      */
-    public static defaultOptions: TrendLineOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: TrendLineOptions = {
         /**
          * @excluding period
          */
@@ -81,7 +81,10 @@ class TrendLineIndicator extends SMAIndicator {
              */
             index: 3
         }
-    } as TrendLineOptions);
+    } as TrendLineOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

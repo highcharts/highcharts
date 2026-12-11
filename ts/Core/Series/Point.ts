@@ -29,6 +29,7 @@ import type {
     PointShortOptions
 } from './PointOptions';
 import type Series from './Series';
+import type { SeriesTypeOptions } from './SeriesType';
 import type { StatesOptionsKey } from './StatesOptions';
 import type SVGAttributes from '../Renderer/SVG/SVGAttributes';
 import type SVGElement from '../Renderer/SVG/SVGElement';
@@ -1693,8 +1694,21 @@ class Point {
             series = point.series,
             previousState = point.state,
             stateOptions = series.options.states?.[state || 'normal'] || {},
+            // The closest type in the options chain that sets the marker
+            // defaults, for example `null` for column-like series
+            markerTypeOptions = [
+                ...(series.constructor as typeof Series).optionsChain,
+                series.type
+            ]
+                .map((key): SeriesTypeOptions|undefined =>
+                    defaultOptions.plotOptions?.[key]
+                )
+                .filter((typeOptions): boolean =>
+                    !!typeOptions && 'marker' in typeOptions
+                )
+                .pop(),
             markerOptions = (
-                defaultOptions.plotOptions?.[series.type]?.marker &&
+                (!markerTypeOptions || markerTypeOptions.marker) &&
                 series.options.marker
             ),
             normalDisabled = markerOptions?.enabled === false,

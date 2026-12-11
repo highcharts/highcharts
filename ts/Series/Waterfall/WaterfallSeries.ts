@@ -99,10 +99,10 @@ class WaterfallSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: WaterfallSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        WaterfallSeriesDefaults
-    );
+    public static defaultOptions: WaterfallSeriesOptions = WaterfallSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /** @internal */
     public static compose = WaterfallAxis.compose;

@@ -26,7 +26,7 @@ import type SVGAttributes from '../../Core/Renderer/SVG/SVGAttributes';
 import MapLineSeriesDefaults from './MapLineSeriesDefaults.js';
 import MapSeries from '../Map/MapSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -49,10 +49,10 @@ class MapLineSeries extends MapSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: MapLineSeriesOptions = merge(
-        MapSeries.defaultOptions,
-        MapLineSeriesDefaults
-    );
+    public static defaultOptions: MapLineSeriesOptions = MapLineSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter', 'map'];
 
     /* *
      *

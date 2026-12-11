@@ -90,10 +90,7 @@ class ColumnSeries extends Series {
      * */
 
     /** @internal */
-    public static defaultOptions = merge(
-        Series.defaultOptions,
-        ColumnSeriesDefaults
-    );
+    public static defaultOptions = ColumnSeriesDefaults;
 
     /* *
      *

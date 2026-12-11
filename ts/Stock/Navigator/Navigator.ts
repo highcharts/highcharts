@@ -1746,14 +1746,14 @@ class Navigator {
                     baseNavigatorOptions
                 );
 
-                // Once nav series type is resolved, pick correct pointRange
-                mergedNavSeriesOptions.pointRange = (
-                    userNavOptions.pointRange ??
-                    baseNavigatorOptions.pointRange ??
-                    defaultOptions.plotOptions[
-                        mergedNavSeriesOptions.type || 'line'
-                    ]?.pointRange
-                );
+                // Don't inherit the base series pointRange, let the navigator
+                // series type resolve its default in setOptions
+                const pointRange = userNavOptions.pointRange ??
+                    baseNavigatorOptions.pointRange;
+                delete mergedNavSeriesOptions.pointRange;
+                if (defined(pointRange)) {
+                    mergedNavSeriesOptions.pointRange = pointRange;
+                }
 
                 // Merge data separately. Do a slice to avoid mutating the
                 // navigator options from base series (#4923).

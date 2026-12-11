@@ -25,7 +25,7 @@ import ColumnSeries from '../Column/ColumnSeries.js';
 import LineSeries from '../Line/LineSeries.js';
 import ScatterSeriesDefaults from './ScatterSeriesDefaults.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { addEvent, extend, merge } from '../../Shared/Utilities.js';
+import { addEvent, extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -62,10 +62,10 @@ class ScatterSeries extends LineSeries {
      * */
 
     /** @internal */
-    public static defaultOptions = merge(
-        LineSeries.defaultOptions,
-        ScatterSeriesDefaults
-    );
+    public static defaultOptions = ScatterSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line'];
 
     /* *
      *

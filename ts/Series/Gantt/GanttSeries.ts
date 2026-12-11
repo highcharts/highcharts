@@ -34,7 +34,7 @@ import XRangeSeries from '../XRange/XRangeSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import { composeStaticScale } from '../../Extensions/StaticScale.js';
 import TreeGridAxis from '../../Core/Axis/TreeGrid/TreeGridAxis.js';
-import { extend, isNumber, merge } from '../../Shared/Utilities.js';
+import { extend, isNumber } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -57,10 +57,10 @@ class GanttSeries extends XRangeSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: GanttSeriesOptions = merge(
-        XRangeSeries.defaultOptions,
-        GanttSeriesDefaults
-    );
+    public static defaultOptions: GanttSeriesOptions = GanttSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'xrange'];
 
     /* *
      *

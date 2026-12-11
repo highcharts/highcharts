@@ -122,10 +122,10 @@ class XRangeSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: XRangeSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        XRangeSeriesDefaults
-    );
+    public static defaultOptions: XRangeSeriesOptions = XRangeSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

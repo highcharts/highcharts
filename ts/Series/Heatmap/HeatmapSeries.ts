@@ -91,10 +91,10 @@ class HeatmapSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: HeatmapSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        HeatmapSeriesDefaults
-    );
+    public static defaultOptions: HeatmapSeriesOptions = HeatmapSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

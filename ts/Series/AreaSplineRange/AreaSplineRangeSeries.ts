@@ -24,7 +24,7 @@ import type AreaSplineRangeSeriesOptions from './AreaSplineRangeSeriesOptions';
 import AreaRangeSeries from '../AreaRange/AreaRangeSeries.js';
 import SplineSeries from '../Spline/SplineSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -49,9 +49,10 @@ class AreaSplineRangeSeries extends AreaRangeSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: AreaSplineRangeSeriesOptions = merge(
-        AreaRangeSeries.defaultOptions
-    );
+    public static defaultOptions: AreaSplineRangeSeriesOptions = {};
+
+    /** @internal */
+    public static optionsChain = ['line', 'area', 'arearange'];
 
     /* *
      *

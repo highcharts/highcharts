@@ -34,8 +34,7 @@ import {
     correctFloat,
     defined,
     extend,
-    isArray,
-    merge
+    isArray
 } from '../../../Shared/Utilities.js';
 
 /* *
@@ -79,7 +78,7 @@ class DisparityIndexIndicator extends SMAIndicator {
      * @optionparent plotOptions.disparityindex
      * @internal
      */
-    public static defaultOptions: DisparityIndexOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: DisparityIndexOptions = {
         params: {
             /**
              * The average used to calculate the Disparity Index indicator.
@@ -99,7 +98,10 @@ class DisparityIndexIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as DisparityIndexOptions);
+    } as DisparityIndexOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

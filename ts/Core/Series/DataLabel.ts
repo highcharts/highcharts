@@ -36,6 +36,7 @@ import { getDeferredAnimation } from '../Animation/AnimationUtilities.js';
 import F from '../Templating.js';
 const { format } = F;
 import R from '../Renderer/RendererUtilities.js';
+import SeriesDefaults from './SeriesDefaults.js';
 import {
     defined,
     extend,
@@ -1130,9 +1131,14 @@ namespace DataLabel {
 
         return splat(
             mergeArrays(
-                mergeArrays(
-                    plotOptions?.series?.dataLabels,
-                    plotOptions?.[series.type]?.dataLabels
+                [
+                    'series',
+                    ...(series.constructor as typeof Series).optionsChain,
+                    series.type
+                ].reduce(
+                    (dataLabels, key): DataLabelOptions|Array<DataLabelOptions> =>
+                        mergeArrays(dataLabels, plotOptions?.[key]?.dataLabels),
+                    SeriesDefaults.dataLabels
                 ),
                 series.options.dataLabels
             )

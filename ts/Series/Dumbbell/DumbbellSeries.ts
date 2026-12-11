@@ -33,7 +33,7 @@ import H from '../../Core/Globals.js';
 const { noop } = H;
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import SVGRenderer from '../../Core/Renderer/SVG/SVGRenderer.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -70,10 +70,10 @@ class DumbbellSeries extends AreaRangeSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: DumbbellSeriesOptions = merge(
-        AreaRangeSeries.defaultOptions,
-        DumbbellSeriesDefaults
-    );
+    public static defaultOptions: DumbbellSeriesOptions = DumbbellSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'area', 'arearange'];
 
     /* *
      *

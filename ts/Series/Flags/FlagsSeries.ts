@@ -96,10 +96,10 @@ class FlagsSeries extends ColumnSeries {
     public static compose = FlagsSymbols.compose;
 
     /** @internal */
-    public static defaultOptions: FlagsSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        FlagsSeriesDefaults
-    );
+    public static defaultOptions: FlagsSeriesOptions = FlagsSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

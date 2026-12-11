@@ -26,7 +26,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 import MultipleLinesComposition from '../MultipleLinesComposition.js';
 import AroonIndicator from '../Aroon/AroonIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -71,11 +71,14 @@ class AroonOscillatorIndicator extends AroonIndicator {
      * @optionparent plotOptions.aroonoscillator
      * @internal
      */
-    public static defaultOptions: AroonOscillatorOptions = merge(AroonIndicator.defaultOptions, {
+    public static defaultOptions: AroonOscillatorOptions = {
         tooltip: {
             pointFormat: '<span style="color:{point.color}">\u25CF</span><b> {series.name}</b>: {point.y}'
         }
-    } as AroonOscillatorOptions);
+    } as AroonOscillatorOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'aroon'];
 
     /* *
      *

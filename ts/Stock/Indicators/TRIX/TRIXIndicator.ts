@@ -21,7 +21,7 @@ import type TRIXPoint from './TRIXPoint';
 
 import TEMAIndicator from '../TEMA/TEMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, merge } from '../../../Shared/Utilities.js';
+import { correctFloat } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -65,7 +65,10 @@ class TRIXIndicator extends TEMAIndicator {
      * @optionparent plotOptions.trix
      * @internal
      */
-    public static defaultOptions: TRIXOptions = merge(TEMAIndicator.defaultOptions);
+    public static defaultOptions: TRIXOptions = {};
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'ema', 'tema'];
 
     /* *
      *

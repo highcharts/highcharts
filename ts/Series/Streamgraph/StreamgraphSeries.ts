@@ -26,7 +26,7 @@ import type StreamgraphSeriesOptions from './StreamgraphSeriesOptions';
 import AreaSplineSeries from '../AreaSpline/AreaSplineSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import StreamgraphSeriesDefaults from './StreamgraphSeriesDefaults.js';
-import { addEvent, extend, merge } from '../../Shared/Utilities.js';
+import { addEvent, extend } from '../../Shared/Utilities.js';
 
 /**
  * Streamgraph series type
@@ -45,10 +45,10 @@ class StreamgraphSeries extends AreaSplineSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: StreamgraphSeriesOptions = merge(
-        AreaSplineSeries.defaultOptions,
-        StreamgraphSeriesDefaults
-    );
+    public static defaultOptions: StreamgraphSeriesOptions = StreamgraphSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'spline', 'area', 'areaspline'];
 
     /* *
      *

@@ -49,25 +49,22 @@ class LineSeries extends Series {
      * */
 
     /** @internal */
-    public static defaultOptions: LineSeriesOptions = merge(
-        Series.defaultOptions,
-        {
-            /**
-             * What type of legend symbol to render for this series. Can be one
-             * of `areaMarker`, `lineMarker` or `rectangle`. The financial
-             * series of Highcharts Stock add `candlestick`, `hlc` and `ohlc`.
-             *
-             * @sample {highcharts} highcharts/series/legend-symbol/
-             *         Change the legend symbol
-             *
-             * @type      {string}
-             * @default   lineMarker
-             * @since     11.0.1
-             * @apioption plotOptions.line.legendSymbol
-             */
-            legendSymbol: 'lineMarker'
-        }
-    );
+    public static defaultOptions: LineSeriesOptions = {
+        /**
+         * What type of legend symbol to render for this series. Can be one
+         * of `areaMarker`, `lineMarker` or `rectangle`. The financial
+         * series of Highcharts Stock add `candlestick`, `hlc` and `ohlc`.
+         *
+         * @sample {highcharts} highcharts/series/legend-symbol/
+         *         Change the legend symbol
+         *
+         * @type      {string}
+         * @default   lineMarker
+         * @since     11.0.1
+         * @apioption plotOptions.line.legendSymbol
+         */
+        legendSymbol: 'lineMarker'
+    };
 
     /* *
      *

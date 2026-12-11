@@ -31,7 +31,7 @@ import type MFIPoint from './MFIPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { extend, isArray } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -101,7 +101,7 @@ class MFIIndicator extends SMAIndicator {
      * @optionparent plotOptions.mfi
      * @internal
      */
-    public static defaultOptions: MFIOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: MFIOptions = {
         /**
          * @excluding index
          */
@@ -119,7 +119,10 @@ class MFIIndicator extends SMAIndicator {
             decimals: 4
 
         }
-    } as MFIOptions);
+    } as MFIOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

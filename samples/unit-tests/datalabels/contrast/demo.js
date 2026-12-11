@@ -107,6 +107,8 @@ QUnit.test(
             },
             series: [{
                 data: [100],
+                // Bar inherits plotOptions.column
+                colorByPoint: false,
                 dataLabels: {
                     enabled: true,
                     format: 'Some long long long long long long long long text'

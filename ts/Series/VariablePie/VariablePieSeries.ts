@@ -31,8 +31,7 @@ import {
     arrayMin,
     clamp,
     extend,
-    fireEvent,
-    merge
+    fireEvent
 } from '../../Shared/Utilities.js';
 
 /* *
@@ -72,10 +71,10 @@ class VariablePieSeries extends PieSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: VariablePieSeriesOptions = merge(
-        PieSeries.defaultOptions,
-        VariablePieSeriesDefaults
-    );
+    public static defaultOptions: VariablePieSeriesOptions = VariablePieSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['pie'];
 
     /* *
      *

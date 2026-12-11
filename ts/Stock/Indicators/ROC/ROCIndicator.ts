@@ -29,7 +29,7 @@ import type ROCPoint from './ROCPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { extend, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -117,12 +117,15 @@ class ROCIndicator extends SMAIndicator {
      * @optionparent plotOptions.roc
      * @internal
      */
-    public static defaultOptions: ROCOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: ROCOptions = {
         params: {
             index: 3,
             period: 9
         }
-    } as ROCOptions);
+    } as ROCOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

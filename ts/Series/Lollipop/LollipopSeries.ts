@@ -26,7 +26,7 @@ import ColumnSeries from '../Column/ColumnSeries.js';
 import DumbbellSeries from '../Dumbbell/DumbbellSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import Series from '../../Core/Series/Series.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -64,10 +64,7 @@ class LollipopSeries extends Series {
      * */
 
     /** @internal */
-    public static defaultOptions: LollipopSeriesOptions = merge(
-        Series.defaultOptions,
-        LollipopSeriesDefaults
-    );
+    public static defaultOptions: LollipopSeriesOptions = LollipopSeriesDefaults;
 
     /* *
      *

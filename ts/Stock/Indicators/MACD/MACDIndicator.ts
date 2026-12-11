@@ -89,7 +89,7 @@ class MACDIndicator extends SMAIndicator {
      * @optionparent plotOptions.macd
      * @internal
      */
-    public static defaultOptions: MACDOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: MACDOptions = {
         params: {
             /**
              * The short period for indicator calculations.
@@ -177,7 +177,10 @@ class MACDIndicator extends SMAIndicator {
             approximation: 'averages'
         },
         minPointLength: 0
-    } as MACDOptions);
+    } as MACDOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

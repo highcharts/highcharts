@@ -31,8 +31,7 @@ import {
     arrayMax,
     arrayMin,
     correctFloat,
-    isNumber,
-    merge
+    isNumber
 } from '../../Shared/Utilities.js';
 
 /* ************************************************************************** *
@@ -98,10 +97,10 @@ class HistogramSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: HistogramSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        HistogramSeriesDefaults
-    );
+    public static defaultOptions: HistogramSeriesOptions = HistogramSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

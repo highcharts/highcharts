@@ -26,7 +26,7 @@ import { StatesOptionsKey } from '../../Core/Series/StatesOptions.js';
 import SVGAttributes from '../../Core/Renderer/SVG/SVGAttributes.js';
 import Axis from '../../Core/Axis/Axis.js';
 import ColorType from '../../Core/Color/ColorType.js';
-import { addEvent, merge } from '../../Shared/Utilities.js';
+import { addEvent } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -79,7 +79,7 @@ class HollowCandlestickSeries extends CandlestickSeries {
      * @requires     modules/hollowcandlestick
      * @optionparent plotOptions.hollowcandlestick
      */
-    public static defaultOptions: HollowCandlestickSeriesOptions = merge(CandlestickSeries.defaultOptions, {
+    public static defaultOptions: HollowCandlestickSeriesOptions = {
         /**
          * The fill color of the candlestick when the current
          * close is lower than the previous one.
@@ -141,7 +141,10 @@ class HollowCandlestickSeries extends CandlestickSeries {
          */
         upLineColor: 'var(--highcharts-positive-color)'
 
-    } as HollowCandlestickSeriesOptions);
+    } as HollowCandlestickSeriesOptions;
+
+    /** @internal */
+    public static optionsChain = ['column', 'hlc', 'ohlc', 'candlestick'];
 
     /* *
      *

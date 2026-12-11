@@ -34,7 +34,7 @@ import SankeySeries from '../Sankey/SankeySeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import SVGElement from '../../Core/Renderer/SVG/SVGElement.js';
 import { composeTextPath } from '../../Extensions/TextPath.js';
-import { extend, merge, relativeLength } from '../../Shared/Utilities.js';
+import { extend, relativeLength } from '../../Shared/Utilities.js';
 composeTextPath(SVGElement);
 
 /* *
@@ -58,10 +58,10 @@ class DependencyWheelSeries extends SankeySeries {
      * */
 
     /** @internal */
-    public static defaultOptions: DependencyWheelSeriesOptions = merge(
-        SankeySeries.defaultOptions,
-        DependencyWheelSeriesDefaults
-    );
+    public static defaultOptions: DependencyWheelSeriesOptions = DependencyWheelSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'sankey'];
 
     /* *
      *

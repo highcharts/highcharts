@@ -26,7 +26,6 @@ import type Pyramid3DSeriesOptions from './Pyramid3DSeriesOptions';
 import Pyramid3DSeriesDefaults from './Pyramid3DSeriesDefaults.js';
 import Funnel3DSeries from '../Funnel3D/Funnel3DSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -55,10 +54,10 @@ class Pyramid3DSeries extends Funnel3DSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: Pyramid3DSeriesOptions = merge(
-        Funnel3DSeries.defaultOptions,
-        Pyramid3DSeriesDefaults
-    );
+    public static defaultOptions: Pyramid3DSeriesOptions = Pyramid3DSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'funnel3d'];
 
     /* *
      *

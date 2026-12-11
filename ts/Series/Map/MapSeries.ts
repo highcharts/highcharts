@@ -133,10 +133,10 @@ class MapSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    public static defaultOptions = merge(
-        ScatterSeries.defaultOptions,
-        MapSeriesDefaults
-    );
+    public static defaultOptions = MapSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

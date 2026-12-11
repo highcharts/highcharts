@@ -55,10 +55,10 @@ class BulletSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: BulletSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        BulletSeriesDefaults
-    );
+    public static defaultOptions: BulletSeriesOptions = BulletSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

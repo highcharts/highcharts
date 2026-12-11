@@ -40,7 +40,6 @@ import {
     addEvent,
     crisp,
     extend,
-    merge,
     pushUnique
 } from '../../Shared/Utilities.js';
 
@@ -119,10 +118,10 @@ class OHLCSeries extends HLCSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: OHLCSeriesOptions = merge(
-        HLCSeries.defaultOptions,
-        OHLCSeriesDefaults
-    );
+    public static defaultOptions: OHLCSeriesOptions = OHLCSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'hlc'];
 
     /* *
      *

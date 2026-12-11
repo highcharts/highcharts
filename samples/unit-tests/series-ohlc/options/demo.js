@@ -1,6 +1,8 @@
 QUnit.test('defaultOptions', function (assert) {
-    var options = Highcharts.getOptions(),
-        ohlc = options.plotOptions.ohlc;
+    // The type defaults are merged with inherited defaults in setOptions
+    var ohlc = Highcharts.chart('container', {
+        series: [{ type: 'ohlc' }]
+    }).series[0].options;
     assert.strictEqual(
         ohlc.stickyTracking,
         true,

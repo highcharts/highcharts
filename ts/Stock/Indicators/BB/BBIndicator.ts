@@ -97,7 +97,7 @@ class BBIndicator extends SMAIndicator {
      * @optionparent plotOptions.bb
      * @internal
      */
-    public static defaultOptions: BBOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: BBOptions = {
 
         /**
          * Option for fill color between lines in Bollinger Bands Indicator.
@@ -174,7 +174,10 @@ class BBIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as BBOptions);
+    } as BBOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

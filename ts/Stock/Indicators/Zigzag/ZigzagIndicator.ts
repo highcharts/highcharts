@@ -29,7 +29,7 @@ import type ZigzagPoint from './ZigzagPoint';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -70,7 +70,7 @@ class ZigzagIndicator extends SMAIndicator {
      * @optionparent plotOptions.zigzag
      * @internal
      */
-    public static defaultOptions: ZigzagOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: ZigzagOptions = {
         /**
          * @excluding index, period
          */
@@ -102,7 +102,10 @@ class ZigzagIndicator extends SMAIndicator {
              */
             deviation: 1
         }
-    } as ZigzagOptions);
+    } as ZigzagOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

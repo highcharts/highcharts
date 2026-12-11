@@ -43,8 +43,7 @@ import {
     extend,
     isArray,
     isNumber,
-    isObject,
-    merge
+    isObject
 } from '../../Shared/Utilities.js';
 const {
     archimedeanSpiral,
@@ -86,10 +85,10 @@ class WordcloudSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: WordcloudSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        WordcloudSeriesDefaults
-    );
+    public static defaultOptions: WordcloudSeriesOptions = WordcloudSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

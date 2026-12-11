@@ -104,7 +104,10 @@ class GeoHeatmapSeries extends MapSeries {
      * */
 
     public static defaultOptions: GeoHeatmapSeriesOptions =
-        merge(MapSeries.defaultOptions, GeoHeatmapSeriesDefaults);
+        GeoHeatmapSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter', 'map'];
 
     /* *
      *

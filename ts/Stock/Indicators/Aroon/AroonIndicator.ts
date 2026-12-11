@@ -27,7 +27,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 import MultipleLinesComposition from '../MultipleLinesComposition.js';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -98,7 +98,7 @@ class AroonIndicator extends SMAIndicator {
      * @optionparent plotOptions.aroon
      * @internal
      */
-    public static defaultOptions: AroonOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: AroonOptions = {
         /**
          * Parameters used in calculation of aroon series points.
          *
@@ -138,7 +138,10 @@ class AroonIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as AroonOptions);
+    } as AroonOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

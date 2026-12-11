@@ -28,7 +28,7 @@ import CylinderPoint from './CylinderPoint.js';
 import CylinderSeriesDefaults from './CylinderSeriesDefaults.js';
 import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../Shared/Utilities.js';
+import { extend } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -59,10 +59,10 @@ class CylinderSeries extends ColumnSeries {
     public static compose = CylinderComposition.compose;
 
     /** @internal */
-    public static defaultOptions: CylinderSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        CylinderSeriesDefaults
-    );
+    public static defaultOptions: CylinderSeriesOptions = CylinderSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

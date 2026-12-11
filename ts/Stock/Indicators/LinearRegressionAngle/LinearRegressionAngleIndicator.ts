@@ -26,7 +26,7 @@ import type LinearRegressionAnglePoint from './LinearRegressionAnglePoint';
 
 import LinearRegressionIndicator from '../LinearRegression/LinearRegressionIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, merge } from '../../../Shared/Utilities.js';
+import { extend } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -65,15 +65,15 @@ class LinearRegressionAngleIndicator extends LinearRegressionIndicator {
      * @optionparent plotOptions.linearregressionangle
      * @internal
      */
-    public static defaultOptions: LinearRegressionOptions = merge(
-        LinearRegressionIndicator.defaultOptions,
-        {
-            tooltip: { // Add a degree symbol
-                pointFormat: '<span style="color:{point.color}">\u25CF</span>' +
+    public static defaultOptions: LinearRegressionOptions = {
+        tooltip: { // Add a degree symbol
+            pointFormat: '<span style="color:{point.color}">\u25CF</span>' +
                 '{series.name}: <b>{point.y}°</b><br/>'
-            }
-        } as LinearRegressionOptions
-    );
+        }
+    } as LinearRegressionOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma', 'linearregression'];
 
     /* *
      *

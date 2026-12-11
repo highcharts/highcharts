@@ -25,7 +25,6 @@ import type SVGPath from '../../Core/Renderer/SVG/SVGPath';
 import LineSeries from '../Line/LineSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import SplineSeriesDefaults from './SplineSeriesDefaults.js';
-import { merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -45,10 +44,10 @@ class SplineSeries extends LineSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: SplineSeriesOptions = merge(
-        LineSeries.defaultOptions,
-        SplineSeriesDefaults
-    );
+    public static defaultOptions: SplineSeriesOptions = SplineSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line'];
 
     /* *
      *

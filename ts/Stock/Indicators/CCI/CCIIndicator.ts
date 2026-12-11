@@ -25,7 +25,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { isArray, merge } from '../../../Shared/Utilities.js';
+import { isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -91,14 +91,17 @@ class CCIIndicator extends SMAIndicator {
      * @optionparent plotOptions.cci
      * @internal
      */
-    public static defaultOptions: CCIOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: CCIOptions = {
         /**
          * @excluding index
          */
         params: {
             index: void 0 // Unused index, do not inherit (#15362)
         }
-    } as CCIOptions);
+    } as CCIOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

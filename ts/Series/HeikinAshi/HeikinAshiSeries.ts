@@ -28,7 +28,7 @@ import HeikinAshiPoint from './HeikinAshiPoint.js';
 import HeikinAshiSeriesDefaults from './HeikinAshiSeriesDefaults.js';
 import CandlestickSeries from '../Candlestick/CandlestickSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { addEvent, merge, pushUnique } from '../../Shared/Utilities.js';
+import { addEvent, pushUnique } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -125,10 +125,10 @@ class HeikinAshiSeries extends CandlestickSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: HeikinAshiSeriesOptions = merge(
-        CandlestickSeries.defaultOptions,
-        HeikinAshiSeriesDefaults
-    );
+    public static defaultOptions: HeikinAshiSeriesOptions = HeikinAshiSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column', 'hlc', 'ohlc', 'candlestick'];
 
     /* *
      *

@@ -186,10 +186,10 @@ class TreemapSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    static defaultOptions: TreemapSeriesOptions = merge(
-        ScatterSeries.defaultOptions,
-        TreemapSeriesDefaults
-    );
+    static defaultOptions: TreemapSeriesOptions = TreemapSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /* *
      *

@@ -36,7 +36,6 @@ import MapView from '../../Maps/MapView.js';
 import {
     addEvent,
     defined,
-    merge,
     pushUnique
 } from '../../Shared/Utilities.js';
 import { error } from '../../Core/Utilities.js';
@@ -142,10 +141,10 @@ class TiledWebMapSeries extends MapSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: TiledWebMapSeriesOptions = merge(
-        MapSeries.defaultOptions,
-        TiledWebMapSeriesDefaults
-    );
+    public static defaultOptions: TiledWebMapSeriesOptions = TiledWebMapSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter', 'map'];
 
     /* *
      *

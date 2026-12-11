@@ -36,7 +36,7 @@ import type SVGElement from '../../Core/Renderer/SVG/SVGElement';
 import DotPlotSeriesDefaults from './DotPlotSeriesDefaults.js';
 import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { extend, isNumber, merge } from '../../Shared/Utilities.js';
+import { extend, isNumber } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -59,10 +59,10 @@ class DotPlotSeries extends ColumnSeries {
      * */
 
     /** @internal */
-    public static defaultOptions: DotPlotSeriesOptions = merge(
-        ColumnSeries.defaultOptions,
-        DotPlotSeriesDefaults
-    );
+    public static defaultOptions: DotPlotSeriesOptions = DotPlotSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['column'];
 
     /* *
      *

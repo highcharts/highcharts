@@ -299,10 +299,10 @@ class AreaRangeSeries extends AreaSeries {
      * @internal
      */
 
-    public static defaultOptions: AreaRangeSeriesOptions = merge(
-        AreaSeries.defaultOptions,
-        areaRangeSeriesOptions
-    );
+    public static defaultOptions: AreaRangeSeriesOptions = areaRangeSeriesOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'area'];
 
     /* *
      *

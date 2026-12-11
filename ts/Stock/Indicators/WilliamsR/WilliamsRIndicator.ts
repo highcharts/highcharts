@@ -27,7 +27,7 @@ import type WilliamsRPoint from './WilliamsRPoint';
 import AU from '../ArrayUtilities.js';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { extend, isArray, merge } from '../../../Shared/Utilities.js';
+import { extend, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -69,7 +69,7 @@ class WilliamsRIndicator extends SMAIndicator {
      * @optionparent plotOptions.williamsr
      * @internal
      */
-    public static defaultOptions: WilliamsROptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: WilliamsROptions = {
         /**
          * Parameters used in calculation of Williams %R series points.
          * @excluding index
@@ -81,7 +81,10 @@ class WilliamsRIndicator extends SMAIndicator {
              */
             period: 14
         }
-    } as WilliamsROptions);
+    } as WilliamsROptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

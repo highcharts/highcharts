@@ -32,7 +32,6 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { merge } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -71,7 +70,7 @@ class CMFIndicator extends SMAIndicator {
      * @optionparent plotOptions.cmf
      * @internal
      */
-    public static defaultOptions: CMFOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: CMFOptions = {
         /**
          * @excluding index
          */
@@ -83,7 +82,10 @@ class CMFIndicator extends SMAIndicator {
              */
             volumeSeriesID: 'volume'
         }
-    } as CMFOptions);
+    } as CMFOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

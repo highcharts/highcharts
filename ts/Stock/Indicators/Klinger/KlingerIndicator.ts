@@ -31,8 +31,7 @@ import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
 import {
     correctFloat,
     extend,
-    isArray,
-    merge
+    isArray
 } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
@@ -73,7 +72,7 @@ class KlingerIndicator extends SMAIndicator {
      * @optionparent plotOptions.klinger
      * @internal
      */
-    public static defaultOptions: KlingerOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: KlingerOptions = {
         /**
          * Parameters used in calculation of Klinger Oscillator.
          *
@@ -130,7 +129,10 @@ class KlingerIndicator extends SMAIndicator {
                     'Signal</span>' +
                     ': {point.signal}<br/>'
         }
-    } as KlingerOptions);
+    } as KlingerOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

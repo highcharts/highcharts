@@ -78,10 +78,10 @@ export default class ContourSeries extends ScatterSeries {
      * */
 
     /** @internal */
-    public static defaultOptions = merge(
-        ScatterSeries.defaultOptions,
-        ContourSeriesDefaults
-    );
+    public static defaultOptions = ContourSeriesDefaults;
+
+    /** @internal */
+    public static optionsChain = ['line', 'scatter'];
 
     /** @internal */
     public static compose(

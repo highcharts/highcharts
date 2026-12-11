@@ -27,7 +27,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
 import type Series from '../../../Core/Series/Series';
-import { extend, isNumber, merge } from '../../../Shared/Utilities.js';
+import { extend, isNumber } from '../../../Shared/Utilities.js';
 import { error } from '../../../Core/Utilities.js';
 
 /* *
@@ -72,7 +72,7 @@ class OBVIndicator extends SMAIndicator {
      * @optionparent plotOptions.obv
      * @internal
      */
-    public static defaultOptions: OBVOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: OBVOptions = {
         marker: {
             enabled: false
         },
@@ -92,7 +92,10 @@ class OBVIndicator extends SMAIndicator {
         tooltip: {
             valueDecimals: 0
         }
-    } as OBVOptions);
+    } as OBVOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

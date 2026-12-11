@@ -67,7 +67,7 @@ class PriceEnvelopesIndicator extends SMAIndicator {
      * @optionparent plotOptions.priceenvelopes
      * @internal
      */
-    public static defaultOptions: PriceEnvelopesOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: PriceEnvelopesOptions = {
         marker: {
             enabled: false
         },
@@ -132,7 +132,10 @@ class PriceEnvelopesIndicator extends SMAIndicator {
         dataGrouping: {
             approximation: 'averages'
         }
-    } as PriceEnvelopesOptions);
+    } as PriceEnvelopesOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *

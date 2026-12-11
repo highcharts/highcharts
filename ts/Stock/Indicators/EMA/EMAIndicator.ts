@@ -26,7 +26,7 @@ import type LineSeries from '../../../Series/Line/LineSeries';
 
 import SMAIndicator from '../SMA/SMAIndicator.js';
 import SeriesRegistry from '../../../Core/Series/SeriesRegistry.js';
-import { correctFloat, isArray, merge } from '../../../Shared/Utilities.js';
+import { correctFloat, isArray } from '../../../Shared/Utilities.js';
 
 /* *
  *
@@ -64,7 +64,7 @@ class EMAIndicator extends SMAIndicator {
      * @optionparent plotOptions.ema
      * @internal
      */
-    public static defaultOptions: EMAOptions = merge(SMAIndicator.defaultOptions, {
+    public static defaultOptions: EMAOptions = {
         params: {
             /**
              * The point index which indicator calculations will base. For
@@ -79,7 +79,10 @@ class EMAIndicator extends SMAIndicator {
             index: 3,
             period: 9 // @merge 14 in v6.2
         }
-    } as EMAOptions);
+    } as EMAOptions;
+
+    /** @internal */
+    public static optionsChain = ['line', 'sma'];
 
     /* *
      *
