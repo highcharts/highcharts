@@ -553,71 +553,94 @@ class ReingoldFruchtermanLayout {
     /** @internal */
     barnesHutApproximation(
         node: Point,
-        quadNode: QuadTreeNode
-    ): (boolean|undefined) {
-        const distanceXY = this.getDistXY(node, quadNode),
-            distanceR = this.vectorLength(distanceXY);
+        quadNode: QuadTreeNode,
+        distanceXY: Record<string, number>
+    ): void {
+        let distanceR = this.vectorLength(
+            this.getDistXY(node, quadNode, distanceXY)
+        );
 
-        let goDeeper,
-            force;
+        if (
+            distanceR !== 0 &&
+            quadNode.boxSize / distanceR < (this.options.theta as number)
+        ) {
+            // Far enough, treat as one body:
+            this.applyRepulsiveForce(node, quadNode, distanceXY, distanceR);
+            return;
+        }
 
-        if ((node as any) !== quadNode && distanceR !== 0) {
-            if (quadNode.isInternal) {
-                // Internal node:
-                if (
-                    quadNode.boxSize / distanceR <
-                    (this.options.theta as any) &&
-                    distanceR !== 0
-                ) {
-                    // Treat as an external node:
-                    force = this.repulsiveForce(distanceR, this.k);
+        // Go deeper:
+        for (const qtNode of quadNode.nodes) {
+            const body = qtNode.body;
 
-                    this.force(
-                        'repulsive',
+            if (qtNode.isInternal) {
+                this.barnesHutApproximation(node, qtNode, distanceXY);
+            } else if (typeof body === 'object' && body !== node) {
+                distanceR = this.vectorLength(
+                    this.getDistXY(node, body, distanceXY)
+                );
+                if (distanceR !== 0) {
+                    this.applyRepulsiveForce(
                         node,
-                        force * (quadNode.mass as any),
+                        body,
                         distanceXY,
                         distanceR
                     );
-                    goDeeper = false;
-                } else {
-                    // Go deeper:
-                    goDeeper = true;
                 }
-            } else {
-                // External node, direct force:
-                force = this.repulsiveForce(distanceR, this.k);
-
-                this.force(
-                    'repulsive',
-                    node,
-                    force * (quadNode.mass as any),
-                    distanceXY,
-                    distanceR
-                );
             }
         }
-
-        return goDeeper;
     }
+
+    /**
+     * Apply the repulsive force of `repNode` on `node`, with the distance
+     * between them already calculated.
+     *
+     * @internal
+     * @param {Highcharts.Point} node
+     *        Node that is repulsed
+     * @param {Highcharts.Point|Highcharts.QuadTreeNode} repNode
+     *        Node, or quad tree node as one body, that repulses
+     * @param {Highcharts.Dictionary<number>} distanceXY
+     *        Distance between the nodes, `{x, y}`
+     * @param {number} distanceR
+     *        Distance between the nodes
+     */
+    public applyRepulsiveForce(
+        node: Point,
+        repNode: (Point|QuadTreeNode),
+        distanceXY: Record<string, number>,
+        distanceR: number
+    ): void {
+        const force = this.repulsiveForce(distanceR, this.k) *
+            (repNode.mass as number);
+
+        // No force, no move. The default Verlet force is 0 from `k` on:
+        if (force !== 0) {
+            this.integration.repulsive.call(
+                this,
+                node,
+                force,
+                distanceXY,
+                distanceR
+            );
+        }
+    }
+
     /** @internal */
-    repulsiveForces(): void {
+    public repulsiveForces(): void {
+        // One object for all pairs, the integrations don't keep it:
+        const distanceXY = { x: 0, y: 0 };
+
         if (this.approximation === 'barnes-hut') {
             for (const node of this.nodes) {
-                this.quadTree.visitNodeRecursive(
-                    null,
-                    (quadNode: QuadTreeNode): (boolean|undefined) => (
-                        this.barnesHutApproximation(
-                            node,
-                            quadNode
-                        )
-                    )
+                this.barnesHutApproximation(
+                    node,
+                    this.quadTree.root,
+                    distanceXY
                 );
             }
         } else {
-            let force,
-                distanceR,
-                distanceXY;
+            let distanceR;
 
             for (const node of this.nodes) {
                 for (const repNode of this.nodes) {
@@ -629,18 +652,13 @@ class ReingoldFruchtermanLayout {
                         // Not dragged:
                         !(node as any).fixedPosition
                     ) {
-                        distanceXY = this.getDistXY(node, repNode);
-                        distanceR = this.vectorLength(distanceXY);
+                        distanceR = this.vectorLength(
+                            this.getDistXY(node, repNode, distanceXY)
+                        );
                         if (distanceR !== 0) {
-                            force = this.repulsiveForce(
-                                distanceR,
-                                this.k
-                            );
-
-                            this.force(
-                                'repulsive',
+                            this.applyRepulsiveForce(
                                 node,
-                                force * (repNode.mass as any),
+                                repNode,
                                 distanceXY,
                                 distanceR
                             );
@@ -819,17 +837,12 @@ class ReingoldFruchtermanLayout {
     /** @internal */
     public getDistXY(
         nodeA: Point,
-        nodeB: (Point|QuadTreeNode)
+        nodeB: (Point|QuadTreeNode),
+        distanceXY: Record<string, number> = { x: 0, y: 0 }
     ): Record<string, number> {
-        const xDist = (nodeA.plotX as any) - (nodeB.plotX as any),
-            yDist = (nodeA.plotY as any) - (nodeB.plotY as any);
-
-        return {
-            x: xDist,
-            y: yDist,
-            absX: Math.abs(xDist),
-            absY: Math.abs(yDist)
-        };
+        distanceXY.x = (nodeA.plotX as any) - (nodeB.plotX as any);
+        distanceXY.y = (nodeA.plotY as any) - (nodeB.plotY as any);
+        return distanceXY;
     }
 }
 
@@ -847,7 +860,7 @@ namespace ReingoldFruchtermanLayout {
     export interface Options {
 
         /**
-         * Approximation used to calculate repulsive forces affecting nodes.
+         * The approximation used to calculate repulsive forces affecting nodes.
          * By default, when calculating net force, nodes are compared
          * against each other, which gives O(N^2) complexity. Using
          * Barnes-Hut approximation, we decrease this to O(N log N), but the
@@ -1016,11 +1029,12 @@ namespace ReingoldFruchtermanLayout {
 
         /**
          * Barnes-Hut approximation only.
-         * Determines when distance between cell and node is small enough
-         * to calculate forces. Value of `theta` is compared directly with
-         * quotient `s / d`, where `s` is the size of the cell, and `d` is
-         * distance between center of cell's mass and currently compared
-         * node.
+         * The threshold for a quad tree cell to act as one node in its
+         * center of mass. A cell acts as one node when `s / d` is less
+         * than `theta`, where `s` is the shorter side of the cell and `d`
+         * is the distance between the cell's center of mass and the node
+         * it repulses. A lower value gives more accurate forces and a
+         * slower layout.
          *
          * @see [layoutAlgorithm.approximation](#series.networkgraph.layoutAlgorithm.approximation)
          *

@@ -106,7 +106,6 @@ class QuadTree {
     public calculateMassAndCenter(): void {
         this.visitNodeRecursive(
             null,
-            null,
             function (node: QuadTreeNode): void {
                 node.updateMassAndCenter();
             }
@@ -129,8 +128,8 @@ class QuadTree {
     }
 
     /**
-     * Depth first traversal (DFS). Using `before` and `after` callbacks,
-     * we can get two results: preorder and postorder traversals, reminder:
+     * Depth first traversal (DFS) in postorder: the callback runs for each
+     * node after its children, reminder:
      *
      * ```
      *     (a)
@@ -140,61 +139,30 @@ class QuadTree {
      * (d) (e)
      * ```
      *
-     * DFS (preorder): `a -> b -> d -> e -> c`
-     *
      * DFS (postorder): `d -> e -> b -> c -> a`
      *
      * @param {Highcharts.QuadTreeNode|null} node
      *        QuadTree node
-     * @param {Function} [beforeCallback]
-     *        Function to be called before visiting children nodes.
-     * @param {Function} [afterCallback]
+     * @param {Function} afterCallback
      *        Function to be called after visiting children nodes.
      * @internal
      */
     public visitNodeRecursive(
         node: (QuadTreeNode|null),
-        beforeCallback?: (Function|null),
-        afterCallback?: (Function|null)
+        afterCallback: (node: QuadTreeNode) => void
     ): void {
-        let goFurther: (boolean|undefined);
-
         if (!node) {
             node = this.root;
         }
 
-        if (node === this.root && beforeCallback) {
-            goFurther = beforeCallback(node);
-        }
-
-        if (goFurther === false) {
-            return;
-        }
-
         for (const qtNode of node.nodes) {
             if (qtNode.isInternal) {
-                if (beforeCallback) {
-                    goFurther = beforeCallback(qtNode);
-                }
-                if (goFurther === false) {
-                    continue;
-                }
-                this.visitNodeRecursive(
-                    qtNode,
-                    beforeCallback,
-                    afterCallback
-                );
-            } else if (qtNode.body) {
-                if (beforeCallback) {
-                    beforeCallback(qtNode.body);
-                }
+                this.visitNodeRecursive(qtNode, afterCallback);
             }
-            if (afterCallback) {
-                afterCallback(qtNode);
-            }
+            afterCallback(qtNode);
         }
 
-        if (node === this.root && afterCallback) {
+        if (node === this.root) {
             afterCallback(node);
         }
     }
