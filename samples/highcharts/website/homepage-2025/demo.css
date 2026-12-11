@@ -513,6 +513,12 @@ body {
     width: 100%;
 }
 
+/* The grid scrolls itself, so the outer box needs no always-on scrollbar
+   track (it showed as a white strip beside the table in dark mode) */
+#grid-container {
+    overflow-y: auto;
+}
+
 .demo-body {
     text-align: center;
     padding: 0;
@@ -892,6 +898,9 @@ button.dot {
 
 .events-annotations .highcharts-annotation-label span {
     background-color: light-dark(#fffc, transparent);
+
+    /* Without this the text stays black, invisible on the dark chart */
+    color: var(--text-primary);
     font-size: 0.9em;
 }
 
