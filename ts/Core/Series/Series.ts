@@ -1156,6 +1156,34 @@ class Series {
     }
 
     /**
+     * Get the inherited series options based on the plot options chain.
+     *
+     * @internal
+     */
+    getInheritedOptions(
+        plotOptions: DeepPartial<SeriesTypePlotOptions>
+    ): SeriesTypeOptions {
+        const parents: Array<Series> = [Object.getPrototypeOf(this)];
+        while (parents[0].constructor !== Series) {
+            parents.unshift(Object.getPrototypeOf(parents[0]));
+        }
+        return merge(
+            ...parents.map((p): SeriesTypeOptions =>
+                (plotOptions?.[p.type || 'series'] || {}) as SeriesTypeOptions
+            )
+        );
+        //*
+        let options: SeriesTypeOptions = {},
+            parent: Series = Object.getPrototypeOf(this);
+        while (parent.constructor !== Series) {
+            options = merge(plotOptions?.[parent.type] || {}, options);
+            parent = Object.getPrototypeOf(parent);
+        }
+        return options;
+        // */
+    }
+
+    /**
      * Set the series options by merging from the options tree. Called
      * internally on initializing and updating series. This function will
      * not redraw the series. For API usage, use {@link Series#update}.
@@ -1170,51 +1198,51 @@ class Series {
         const chart = this.chart,
             chartOptions = chart.options,
             plotOptions = chartOptions.plotOptions,
+            /// plotOptions = defaultOptions.plotOptions,
             userOptions = chart.userOptions || {},
             seriesUserOptions = merge(itemOptions),
             styledMode = chart.styledMode,
             e = {
-                plotOptions: plotOptions,
+                plotOptions,
                 userOptions: seriesUserOptions
             };
         let zone;
 
+        e.plotOptions[this.type] ||= merge(
+            defaultOptions.plotOptions[this.type]
+        ); // #24254
+
         fireEvent(this, 'setOptions', e);
 
         // These may be modified by the event
-        const typeOptions: SeriesTypeOptions =
-                e.plotOptions[this.type] ||
-                merge(defaultOptions.plotOptions[this.type]), // #24254
+        const typeOptions: SeriesTypeOptions = e.plotOptions[this.type] || {},
             userPlotOptions = (
                 userOptions.plotOptions || {} as SeriesTypePlotOptions
             ),
             userPlotOptionsSeries = userPlotOptions.series || {},
-            defaultPlotOptionsType = (
+            defaultPlotOptionsType_ = (
                 defaultOptions.plotOptions[this.type] || {}
             ),
-            userPlotOptionsType = userPlotOptions[this.type] || {},
-            optionsChain = (this.constructor as typeof Series).optionsChain;
+            userPlotOptionsType = userPlotOptions[this.type] || {};
 
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 
-        const inheritedPlotOptions: SeriesTypeOptions = merge(
-            ...['series'].concat(optionsChain).map(
-                (key): SeriesTypeOptions => plotOptions[key] || {}
-            )
+        const chartPlotOptionsType = this.getInheritedOptions(
+            e.plotOptions
         );
 
-        // Merge in multiple data label options from the plot option. (#21928)
+        // Merge in multiple data label options from the plot option. This
+        // is picked up from the mergedDataLabelOptions function (#21928)
         typeOptions.dataLabels = [
-            inheritedPlotOptions.dataLabels,
-            defaultPlotOptionsType.dataLabels,
+            chartPlotOptionsType.dataLabels,
+            defaultPlotOptionsType_.dataLabels,
+            userPlotOptionsType.dataLabels,
             typeOptions.dataLabels
         ].reduce(this.mergeArrays, Series.defaultOptions.dataLabels);
 
         const options: SeriesTypeOptions = merge(
-                Series.defaultOptions,
-                inheritedPlotOptions,
-                typeOptions,
+                chartPlotOptionsType,
                 userPlotOptionsSeries,
                 // #3881, chart instance plotOptions[type] should trump
                 // plotOptions.series
@@ -1239,13 +1267,17 @@ class Series {
         // (3)plotOptions of the optionsChain and this.type
         // init userOptions with possible later updates: 4-6 like 1-3 and
         // (7)this series options
+        const defaultPlotOptionsType = this.getInheritedOptions(
+            defaultOptions.plotOptions
+        );
         this.tooltipOptions = merge(
             defaultOptions.tooltip, // 1
-            defaultOptions.plotOptions.series?.tooltip, // 2
-            ...optionsChain.map(
-                (key): Partial<TooltipOptions>|undefined =>
-                    defaultOptions.plotOptions[key]?.tooltip
-            ), // 3
+            // defaultOptions.plotOptions.series?.tooltip, // 2
+            // ...optionsChain.map(
+            //     (key): Partial<TooltipOptions>|undefined =>
+            //         defaultOptions.plotOptions[key]?.tooltip
+            // ), // 3
+            // defaultPlotOptionsType?.tooltip, // 3
             defaultPlotOptionsType?.tooltip, // 3
             chart.userOptions.tooltip, // 4
             userPlotOptions.series?.tooltip, // 5

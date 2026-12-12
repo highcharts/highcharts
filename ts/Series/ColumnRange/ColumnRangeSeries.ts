@@ -36,6 +36,8 @@ import {
     isNumber,
     merge
 } from '../../Shared/Utilities.js';
+import { SeriesTypePlotOptions, SeriesTypeOptions } from '../../Core/Series/SeriesType';
+import { DeepPartial } from '../../Shared/Types';
 
 /* *
  *
@@ -78,6 +80,22 @@ class ColumnRangeSeries extends AreaRangeSeries {
      *  Functions
      *
      * */
+
+    /**
+     * Column range has a non-linear options inheritance chain.
+     * @internal
+     */
+    public getInheritedOptions(
+        plotOptions: DeepPartial<SeriesTypePlotOptions>
+    ): SeriesTypeOptions {
+        return merge(
+            plotOptions.series,
+            plotOptions.column,
+            plotOptions.area,
+            plotOptions.arearange,
+            plotOptions.columnrange
+        ) as SeriesTypeOptions;
+    }
 
     /** @internal */
     public setOptions(): ColumnRangeSeriesOptions {

@@ -29,6 +29,7 @@ const {
 } = H;
 import langDefaults from './LangDefaults.js';
 import PaletteDefaults from './Color/PaletteDefaults.js';
+import SeriesDefaults from './Series/SeriesDefaults.js';
 import timeDefaults, { defaultTime } from './TimeDefaults.js';
 import { fireEvent, merge } from '../Shared/Utilities.js';
 
@@ -731,7 +732,9 @@ const defaultOptions: DefaultOptions = {
      * `plotOptions.line`. Next, options for one single series are given in
      * [the series array](#series).
      */
-    plotOptions: {},
+    plotOptions: {
+        series: SeriesDefaults
+    },
 
     /**
      * The loading options control the appearance of the loading screen
