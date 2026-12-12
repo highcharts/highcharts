@@ -210,8 +210,10 @@ function getMenuChartData(
     let columns = selection ? selection.columns : [columnId];
 
     if (columns.every(isNumeric)) {
+        // Skips columns not bound to data, like the row selection column.
         const dimension = columnIds.find(
-            (id): boolean => !isNumeric(id)
+            (id): boolean => !isNumeric(id) &&
+                !!grid.viewport?.getColumn(id)?.data
         );
 
         if (dimension) {
