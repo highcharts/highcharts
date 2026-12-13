@@ -1163,7 +1163,7 @@ class Series {
     getInheritedOptions(
         plotOptions: DeepPartial<SeriesTypePlotOptions>
     ): SeriesTypeOptions {
-        const parents: Array<Series> = [Object.getPrototypeOf(this)];
+        const parents: Array<Series> = [Series.types[this.type].prototype];
         while (parents[0].constructor !== Series) {
             parents.unshift(Object.getPrototypeOf(parents[0]));
         }
@@ -1174,7 +1174,7 @@ class Series {
         );
         //*
         let options: SeriesTypeOptions = {},
-            parent: Series = Object.getPrototypeOf(this);
+            parent: Series = Series.types[this.type].prototype;
         while (parent.constructor !== Series) {
             options = merge(plotOptions?.[parent.type] || {}, options);
             parent = Object.getPrototypeOf(parent);
