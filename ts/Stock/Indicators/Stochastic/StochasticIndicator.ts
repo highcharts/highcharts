@@ -119,9 +119,6 @@ class StochasticIndicator extends SMAIndicator {
         }
     } as StochasticOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

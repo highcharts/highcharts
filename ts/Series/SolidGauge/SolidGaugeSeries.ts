@@ -63,9 +63,6 @@ class SolidGaugeSeries extends GaugeSeries {
     /** @internal */
     public static defaultOptions: SolidGaugeSeriesOptions = SolidGaugeSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['gauge'];
-
     /* *
      *
      *  Properties

@@ -110,9 +110,6 @@ class FunnelSeries extends PieSeries {
     /** @internal */
     public static defaultOptions: FunnelSeriesOptions = FunnelSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['pie'];
-
     /* *
      *
      *  Properties

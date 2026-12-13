@@ -72,9 +72,6 @@ class DEMAIndicator extends EMAIndicator {
      */
     public static defaultOptions: DEMAOptions = {};
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'ema'];
-
     /* *
      *
      *  Properties

@@ -72,9 +72,6 @@ class DumbbellSeries extends AreaRangeSeries {
     /** @internal */
     public static defaultOptions: DumbbellSeriesOptions = DumbbellSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'area', 'arearange'];
-
     /* *
      *
      *  Properties

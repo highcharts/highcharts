@@ -120,9 +120,6 @@ class OHLCSeries extends HLCSeries {
     /** @internal */
     public static defaultOptions: OHLCSeriesOptions = OHLCSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'hlc'];
-
     /* *
      *
      *  Static Functions

@@ -143,9 +143,6 @@ class HollowCandlestickSeries extends CandlestickSeries {
 
     } as HollowCandlestickSeriesOptions;
 
-    /** @internal */
-    public static optionsChain = ['column', 'hlc', 'ohlc', 'candlestick'];
-
     /* *
      *
      * Properties

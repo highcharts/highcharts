@@ -89,9 +89,6 @@ class VWAPIndicator extends SMAIndicator {
         }
     } as VWAPOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

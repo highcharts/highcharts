@@ -67,9 +67,6 @@ class TRIXIndicator extends TEMAIndicator {
      */
     public static defaultOptions: TRIXOptions = {};
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'ema', 'tema'];
-
     /* *
      *
      *  Properties

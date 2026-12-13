@@ -82,9 +82,6 @@ class ADIndicator extends SMAIndicator {
         }
     } as ADOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Static Functions

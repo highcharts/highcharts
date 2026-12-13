@@ -59,9 +59,6 @@ class VectorSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: VectorSeriesOptions = VectorSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Properties

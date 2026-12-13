@@ -84,9 +84,6 @@ class CMFIndicator extends SMAIndicator {
         }
     } as CMFOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

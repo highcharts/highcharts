@@ -66,9 +66,6 @@ class ColumnRangeSeries extends AreaRangeSeries {
     public static defaultOptions: ColumnRangeSeriesOptions =
         ColumnRangeSeriesDefaults as ColumnRangeSeriesOptions;
 
-    /** @internal */
-    public static optionsChain = ['column', 'line', 'area', 'arearange'];
-
     /* *
      *
      *  Properties

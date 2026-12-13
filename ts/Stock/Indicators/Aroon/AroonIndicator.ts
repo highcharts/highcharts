@@ -140,9 +140,6 @@ class AroonIndicator extends SMAIndicator {
         }
     } as AroonOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

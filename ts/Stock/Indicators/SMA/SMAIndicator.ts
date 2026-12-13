@@ -179,9 +179,6 @@ class SMAIndicator extends LineSeries {
 
     } as SMAOptions;
 
-    /** @internal */
-    public static optionsChain = ['line'];
-
     /* *
      *
      *  Properties

@@ -134,9 +134,6 @@ class PriceEnvelopesIndicator extends SMAIndicator {
         }
     } as PriceEnvelopesOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

@@ -126,9 +126,6 @@ class ATRIndicator extends SMAIndicator {
         }
     } as ATROptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

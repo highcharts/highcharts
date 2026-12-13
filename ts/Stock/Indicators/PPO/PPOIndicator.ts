@@ -88,9 +88,6 @@ class PPOIndicator extends EMAIndicator {
         }
     } as PPOOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'ema'];
-
     /* *
      *
      *   Properties

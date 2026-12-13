@@ -121,9 +121,6 @@ class MFIIndicator extends SMAIndicator {
         }
     } as MFIOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

@@ -114,9 +114,6 @@ class AOIndicator extends SMAIndicator {
         }
     } as AOOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

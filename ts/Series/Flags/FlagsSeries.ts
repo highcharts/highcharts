@@ -98,9 +98,6 @@ class FlagsSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: FlagsSeriesOptions = FlagsSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

@@ -51,9 +51,6 @@ class ColumnPyramidSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: ColumnPyramidSeriesOptions = ColumnPyramidSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

@@ -67,9 +67,6 @@ class Funnel3DSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: Funnel3DSeriesOptions = Funnel3DSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

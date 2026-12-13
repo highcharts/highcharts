@@ -100,9 +100,6 @@ class CCIIndicator extends SMAIndicator {
         }
     } as CCIOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

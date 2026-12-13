@@ -79,9 +79,6 @@ class SlowStochasticIndicator extends StochasticIndicator {
         }
     } as SlowStochasticOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'stochastic'];
-
     /* *
      *
      *  Properties

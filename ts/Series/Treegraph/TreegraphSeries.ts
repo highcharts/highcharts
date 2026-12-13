@@ -92,9 +92,6 @@ class TreegraphSeries extends TreemapSeries {
     /** @internal */
     public static defaultOptions: TreegraphSeriesOptions = TreegraphSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'treemap'];
-
     /* *
      *
      *  Properties

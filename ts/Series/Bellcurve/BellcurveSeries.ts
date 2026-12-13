@@ -54,9 +54,6 @@ class BellcurveSeries extends AreaSplineSeries {
     /** @internal */
     public static defaultOptions: BellcurveSeriesOptions = BellcurveSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'spline', 'area', 'areaspline'];
-
     /* *
      *
      *  Static Functions

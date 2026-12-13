@@ -179,9 +179,6 @@ class MACDIndicator extends SMAIndicator {
         minPointLength: 0
     } as MACDOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

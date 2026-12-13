@@ -125,9 +125,6 @@ class LinearRegressionIndicator extends SMAIndicator {
         }
     } as LinearRegressionOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

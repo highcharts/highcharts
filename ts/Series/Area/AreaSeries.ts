@@ -84,9 +84,6 @@ class AreaSeries extends LineSeries {
     /** @internal */
     public static defaultOptions: AreaSeriesOptions = AreaSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line'];
-
     /* *
      *
      *  Properties

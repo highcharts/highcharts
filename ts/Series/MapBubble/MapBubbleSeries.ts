@@ -56,9 +56,6 @@ class MapBubbleSeries extends BubbleSeries {
     /** @internal */
     public static defaultOptions: MapBubbleSeriesOptions = MapBubbleSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'bubble'];
-
     /* *
      *
      *  Properties

@@ -68,9 +68,6 @@ class HLCSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: HLCSeriesOptions = HLCSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

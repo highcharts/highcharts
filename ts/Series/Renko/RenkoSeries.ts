@@ -198,9 +198,6 @@ class RenkoSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: RenkoSeriesOptions = RenkoSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

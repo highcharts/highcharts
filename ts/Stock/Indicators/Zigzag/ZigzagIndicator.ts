@@ -104,9 +104,6 @@ class ZigzagIndicator extends SMAIndicator {
         }
     } as ZigzagOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

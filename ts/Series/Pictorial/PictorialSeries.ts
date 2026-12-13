@@ -114,9 +114,6 @@ class PictorialSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: PictorialSeriesOptions = PictorialSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      * Properties

@@ -83,9 +83,6 @@ class TrendLineIndicator extends SMAIndicator {
         }
     } as TrendLineOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *   Properties

@@ -65,9 +65,6 @@ class VariwideSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: VariwideSeriesOptions = VariwideSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

@@ -140,9 +140,6 @@ class ABandsIndicator extends SMAIndicator {
         }
     } as ABandsOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

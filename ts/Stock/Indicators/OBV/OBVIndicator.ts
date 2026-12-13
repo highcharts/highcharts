@@ -94,9 +94,6 @@ class OBVIndicator extends SMAIndicator {
         }
     } as OBVOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

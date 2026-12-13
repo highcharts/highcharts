@@ -56,9 +56,6 @@ class Pyramid3DSeries extends Funnel3DSeries {
     /** @internal */
     public static defaultOptions: Pyramid3DSeriesOptions = Pyramid3DSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'funnel3d'];
-
     /* *
      *
      *  Properties

@@ -143,9 +143,6 @@ class TiledWebMapSeries extends MapSeries {
     /** @internal */
     public static defaultOptions: TiledWebMapSeriesOptions = TiledWebMapSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'map'];
-
     /* *
      *
      *  Static Functions

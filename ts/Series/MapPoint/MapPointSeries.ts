@@ -62,9 +62,6 @@ class MapPointSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: MapPointSeriesOptions = MapPointSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Properties

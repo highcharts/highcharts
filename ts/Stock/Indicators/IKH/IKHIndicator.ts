@@ -367,9 +367,6 @@ class IKHIndicator extends SMAIndicator {
         }
     } as IKHOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

@@ -136,9 +136,6 @@ class TilemapSeries extends HeatmapSeries {
     /** @internal */
     public static defaultOptions: TilemapSeriesOptions = TilemapSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'heatmap'];
-
     /* *
      *
      *  Static Functions

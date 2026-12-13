@@ -61,9 +61,6 @@ class CylinderSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: CylinderSeriesOptions = CylinderSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

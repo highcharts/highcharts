@@ -244,9 +244,6 @@ class PSARIndicator extends SMAIndicator {
         }
     } as PSAROptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

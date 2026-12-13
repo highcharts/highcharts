@@ -81,9 +81,6 @@ export default class ContourSeries extends ScatterSeries {
     public static defaultOptions = ContourSeriesDefaults;
 
     /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
-    /** @internal */
     public static compose(
         SVGRendererClass: typeof SVGRenderer
     ): void {

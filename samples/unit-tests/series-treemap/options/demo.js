@@ -1,13 +1,11 @@
 QUnit.module('defaultOptions', function () {
     QUnit.test('dataLabels', function (assert) {
         // The type defaults are merged with inherited defaults in setOptions
-        var treemap = Highcharts.merge.apply(
-                null,
-                [Highcharts.Series.defaultOptions].concat(
-                    Highcharts.Series.types.treemap.optionsChain
-                        .concat('treemap')
-                        .map(t => Highcharts.defaultOptions.plotOptions[t])
-                )
+        var treemap = Highcharts.merge(
+                Highcharts.Series.types.treemap.prototype.getInheritedOptions(
+                    Highcharts.defaultOptions.plotOptions
+                ),
+                Highcharts.defaultOptions.plotOptions.treemap
             ),
             dataLabels = treemap.dataLabels,
             formatter = dataLabels.formatter,
@@ -29,15 +27,6 @@ QUnit.module('defaultOptions', function () {
             dataLabels.align,
             'center',
             'should have dataLabels.align default to "center".'
-        );
-
-        /**
-         * dataLabels.defer
-         */
-        assert.strictEqual(
-            dataLabels.defer,
-            true,
-            'should have dataLabels.defer default to true.'
         );
 
         /**

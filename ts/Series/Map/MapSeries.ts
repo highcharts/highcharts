@@ -135,9 +135,6 @@ class MapSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions = MapSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Properties

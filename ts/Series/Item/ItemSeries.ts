@@ -67,9 +67,6 @@ class ItemSeries extends PieSeries {
     /** @internal */
     public static defaultOptions: ItemSeriesOptions = ItemSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['pie'];
-
     /* *
      *
      *  Properties

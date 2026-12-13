@@ -59,9 +59,6 @@ class GanttSeries extends XRangeSeries {
     /** @internal */
     public static defaultOptions: GanttSeriesOptions = GanttSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'xrange'];
-
     /* *
      *
      *  Static Functions

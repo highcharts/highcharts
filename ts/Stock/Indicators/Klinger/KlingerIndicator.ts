@@ -131,9 +131,6 @@ class KlingerIndicator extends SMAIndicator {
         }
     } as KlingerOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

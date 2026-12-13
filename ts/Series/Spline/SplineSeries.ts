@@ -46,9 +46,6 @@ class SplineSeries extends LineSeries {
     /** @internal */
     public static defaultOptions: SplineSeriesOptions = SplineSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line'];
-
     /* *
      *
      *  Properties

@@ -72,9 +72,6 @@ class OrganizationSeries extends SankeySeries {
     /** @internal */
     public static defaultOptions = OrganizationSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'sankey'];
-
     /* *
      *
      *  Properties

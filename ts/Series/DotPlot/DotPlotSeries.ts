@@ -61,9 +61,6 @@ class DotPlotSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: DotPlotSeriesOptions = DotPlotSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

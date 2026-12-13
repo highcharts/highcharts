@@ -144,9 +144,6 @@ class KeltnerChannelsIndicator extends SMAIndicator {
         lineWidth: 1
     } as KeltnerChannelsOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

@@ -124,9 +124,6 @@ class ROCIndicator extends SMAIndicator {
         }
     } as ROCOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

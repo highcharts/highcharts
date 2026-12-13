@@ -124,9 +124,6 @@ class PCIndicator extends SMAIndicator {
         }
     } as PCOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

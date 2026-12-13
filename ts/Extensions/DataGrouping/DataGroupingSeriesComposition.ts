@@ -979,19 +979,8 @@ function onAfterSetOptions(
         ),
         seriesSpecific = DataGroupingDefaults.seriesSpecific;
 
-    const inheritedDataGrouping = [
-        ...(this.constructor as typeof Series).optionsChain,
-        type
-    ]
-        .map((key): DataGroupingOptions|undefined =>
-            (D.defaultOptions.plotOptions as any)[key]?.dataGrouping
-        )
-        .filter(defined);
-
-    let defaultOptions: DataGroupingOptions|undefined =
-        inheritedDataGrouping.length ?
-            merge(...inheritedDataGrouping) :
-            void 0;
+    let defaultOptions: DataGroupingOptions|undefined = this
+        .getInheritedOptions(D.defaultOptions.plotOptions).dataGrouping;
 
     if (plotOptions && (seriesSpecific[type] || baseOptions)) { // #1284
         const rangeSelector = this.chart.rangeSelector;

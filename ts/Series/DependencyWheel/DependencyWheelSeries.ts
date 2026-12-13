@@ -60,9 +60,6 @@ class DependencyWheelSeries extends SankeySeries {
     /** @internal */
     public static defaultOptions: DependencyWheelSeriesOptions = DependencyWheelSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'sankey'];
-
     /* *
      *
      *  Properties

@@ -87,9 +87,6 @@ class MomentumIndicator extends SMAIndicator {
         }
     } as MomentumOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

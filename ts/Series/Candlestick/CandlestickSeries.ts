@@ -55,9 +55,6 @@ class CandlestickSeries extends OHLCSeries {
     /** @internal */
     public static defaultOptions: CandlestickSeriesOptions = CandlestickSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'hlc', 'ohlc'];
-
     /* *
      *
      *  Properties

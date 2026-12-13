@@ -86,9 +86,6 @@ class PackedBubbleSeries extends BubbleSeries {
     /** @internal */
     public static defaultOptions: PackedBubbleSeriesOptions = PackedBubbleSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'bubble'];
-
     /* *
      *
      *  Static Functions

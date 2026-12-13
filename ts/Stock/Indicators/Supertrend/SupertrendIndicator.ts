@@ -181,9 +181,6 @@ class SupertrendIndicator extends SMAIndicator {
         }
     } as SupertrendOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

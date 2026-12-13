@@ -53,9 +53,6 @@ class ParetoSeries extends LineSeries {
     /** @internal */
     public static defaultOptions: ParetoSeriesOptions = ParetoSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line'];
-
     /* *
      *
      *  Properties

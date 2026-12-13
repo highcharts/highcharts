@@ -73,9 +73,6 @@ class TimelineSeries extends LineSeries {
     /** @internal */
     public static defaultOptions: TimelineSeriesOptions = TimelineSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line'];
-
     /* *
      *
      *  Properties

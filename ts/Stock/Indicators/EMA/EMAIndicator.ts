@@ -81,9 +81,6 @@ class EMAIndicator extends SMAIndicator {
         }
     } as EMAOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

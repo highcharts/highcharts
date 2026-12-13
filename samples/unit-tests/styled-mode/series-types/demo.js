@@ -52,11 +52,15 @@ QUnit.module('Styled mode for series types', function () {
     }
 
     Object.keys(Highcharts.Series.types).forEach(function (type) {
+        const defaultOptions = Highcharts.merge(
+            Highcharts.Series.types[type].prototype.getInheritedOptions(
+                Highcharts.defaultOptions.plotOptions
+            ),
+            Highcharts.defaultOptions.plotOptions[type]
+        );
         if (
             // Don't test indicator series (yet), they have more complex setup
-            !Highcharts.Series.types[type].optionsChain.concat(type).some(
-                t => 'linkedTo' in Highcharts.defaultOptions.plotOptions[t]
-            ) &&
+            !('linkedTo' in defaultOptions) &&
             // In solid gauge, the fill conveys magnitude
             type !== 'solidgauge' &&
             // Complains about a missing axis

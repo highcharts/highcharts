@@ -72,9 +72,6 @@ export class FlowMapSeries extends MapLineSeries {
     /** @internal */
     public static defaultOptions: FlowMapSeriesOptions = FlowMapSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'map', 'mapline'];
-
     /* *
      *
      *  Static Function

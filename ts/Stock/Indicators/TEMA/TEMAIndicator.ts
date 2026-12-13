@@ -72,9 +72,6 @@ class TEMAIndicator extends EMAIndicator {
      */
     public static defaultOptions: TEMAOptions = {};
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'ema'];
-
     /* *
      *
      *  Properties

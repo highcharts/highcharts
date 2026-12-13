@@ -466,9 +466,6 @@ class SunburstSeries extends TreemapSeries {
     /** @internal */
     public static defaultOptions: SunburstSeriesOptions = SunburstSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'treemap'];
-
     /* *
      *
      *  Properties

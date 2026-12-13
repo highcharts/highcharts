@@ -100,9 +100,6 @@ class ChaikinIndicator extends EMAIndicator {
         }
     } as ChaikinOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'ema'];
-
     /* *
      *
      *  Properties

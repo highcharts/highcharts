@@ -631,9 +631,6 @@ class BubbleSeries extends ScatterSeries {
 
     } as BubbleSeriesOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Static Functions

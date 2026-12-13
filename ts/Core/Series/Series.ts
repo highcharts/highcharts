@@ -293,16 +293,6 @@ class Series {
     public static readonly registerType = SeriesRegistry.registerSeriesType;
 
     /**
-     * Chain of series types to inherit default plot options from, ordered
-     * from the most generic to the closest parent. For example, area options
-     * inherit from line series options. If empty, the series inherits directly
-     * from Series options.
-     *
-     * @internal
-     */
-    public static optionsChain: Array<string> = [];
-
-    /**
      * Properties to keep after update.
      *
      * @internal
@@ -1263,8 +1253,8 @@ class Series {
 
         // The tooltip options are merged between global and series specific
         // options. Importance in ascending order:
-        // globals: (1)tooltip, (2)plotOptions.series,
-        // (3)plotOptions of the optionsChain and this.type
+        // globals: (1)tooltip,
+        // (3)plotOptions of the options chain and this.type
         // init userOptions with possible later updates: 4-6 like 1-3 and
         // (7)this series options
         const defaultPlotOptionsType = this.getInheritedOptions(
@@ -1272,12 +1262,6 @@ class Series {
         );
         this.tooltipOptions = merge(
             defaultOptions.tooltip, // 1
-            // defaultOptions.plotOptions.series?.tooltip, // 2
-            // ...optionsChain.map(
-            //     (key): Partial<TooltipOptions>|undefined =>
-            //         defaultOptions.plotOptions[key]?.tooltip
-            // ), // 3
-            // defaultPlotOptionsType?.tooltip, // 3
             defaultPlotOptionsType?.tooltip, // 3
             chart.userOptions.tooltip, // 4
             userPlotOptions.series?.tooltip, // 5

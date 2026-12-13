@@ -95,9 +95,6 @@ class VennSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: VennSeriesOptions = VennSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Static Functions

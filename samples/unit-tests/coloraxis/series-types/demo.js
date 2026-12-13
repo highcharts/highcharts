@@ -2,10 +2,14 @@ QUnit.module('Color axis for series types', function () {
     Object.keys(Highcharts.Series.types)
         .sort()
         .forEach(function (type) {
+            const defaultOptions = Highcharts.merge(
+                Highcharts.Series.types[type].prototype.getInheritedOptions(
+                    Highcharts.defaultOptions.plotOptions
+                ),
+                Highcharts.defaultOptions.plotOptions[type]
+            );
             if (
-                !Highcharts.Series.types[type].optionsChain.concat(type).some(
-                    t => 'linkedTo' in Highcharts.defaultOptions.plotOptions[t]
-                ) &&
+                !('linkedTo' in defaultOptions) &&
                 ![
                     'gauge',
                     'solidgauge',

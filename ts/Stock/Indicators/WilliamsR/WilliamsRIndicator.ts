@@ -83,9 +83,6 @@ class WilliamsRIndicator extends SMAIndicator {
         }
     } as WilliamsROptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

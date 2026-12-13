@@ -77,9 +77,6 @@ class AroonOscillatorIndicator extends AroonIndicator {
         }
     } as AroonOscillatorOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'aroon'];
-
     /* *
      *
      *  Properties

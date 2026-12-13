@@ -100,9 +100,6 @@ class DisparityIndexIndicator extends SMAIndicator {
         }
     } as DisparityIndexOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

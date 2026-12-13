@@ -59,9 +59,6 @@ class ErrorBarSeries extends BoxPlotSeries {
         { dataLabels: { formatter: RangeDataLabel.formatter } }
     );
 
-    /** @internal */
-    public static optionsChain = ['column', 'boxplot'];
-
     /* *
      *
      *  Properties

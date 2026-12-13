@@ -65,9 +65,6 @@ class BoxPlotSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: BoxPlotSeriesOptions = BoxPlotSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

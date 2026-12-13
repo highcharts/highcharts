@@ -48,9 +48,6 @@ class PolygonSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: PolygonSeriesOptions = PolygonSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Properties

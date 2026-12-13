@@ -81,9 +81,6 @@ class SankeySeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions = SankeySeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /**
      * Largest fraction of either plot axis circular geometry may claim.
      * @internal

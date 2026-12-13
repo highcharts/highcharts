@@ -99,9 +99,6 @@ class HistogramSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: HistogramSeriesOptions = HistogramSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

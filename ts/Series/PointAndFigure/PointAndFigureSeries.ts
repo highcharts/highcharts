@@ -80,9 +80,6 @@ class PointAndFigureSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: PointAndFigureSeriesOptions = PointAndFigureSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Static Functions

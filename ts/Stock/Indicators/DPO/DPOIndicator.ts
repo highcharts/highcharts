@@ -111,9 +111,6 @@ class DPOIndicator extends SMAIndicator {
         }
     } as DPOOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *   Properties

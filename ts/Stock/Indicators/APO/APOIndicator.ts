@@ -88,9 +88,6 @@ class APOIndicator extends EMAIndicator {
         }
     } as APOOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'ema'];
-
     /* *
      *
      *  Properties

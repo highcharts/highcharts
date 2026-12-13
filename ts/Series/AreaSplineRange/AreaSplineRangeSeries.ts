@@ -51,9 +51,6 @@ class AreaSplineRangeSeries extends AreaRangeSeries {
     /** @internal */
     public static defaultOptions: AreaSplineRangeSeriesOptions = {};
 
-    /** @internal */
-    public static optionsChain = ['line', 'area', 'arearange'];
-
     /* *
      *
      *  Properties

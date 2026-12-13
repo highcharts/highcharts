@@ -64,9 +64,6 @@ class ScatterSeries extends LineSeries {
     /** @internal */
     public static defaultOptions = ScatterSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line'];
-
     /* *
      *
      *  Properties

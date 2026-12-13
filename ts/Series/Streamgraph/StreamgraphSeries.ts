@@ -47,9 +47,6 @@ class StreamgraphSeries extends AreaSplineSeries {
     /** @internal */
     public static defaultOptions: StreamgraphSeriesOptions = StreamgraphSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'spline', 'area', 'areaspline'];
-
     /* *
      *
      *  Properties

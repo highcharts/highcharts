@@ -144,9 +144,6 @@ class DMIIndicator extends SMAIndicator {
         }
     } as DMIOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

@@ -64,9 +64,6 @@ class PyramidSeries extends FunnelSeries {
      */
     public static defaultOptions: PyramidSeriesOptions = PyramidSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['pie', 'funnel'];
-
     /* *
      *
      *  Properties

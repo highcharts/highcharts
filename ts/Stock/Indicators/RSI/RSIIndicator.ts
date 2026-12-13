@@ -85,9 +85,6 @@ class RSIIndicator extends SMAIndicator {
         }
     } as RSIOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

@@ -106,9 +106,6 @@ class WindbarbSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: WindbarbSeriesOptions = WindbarbSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties

@@ -93,9 +93,6 @@ class HeatmapSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: HeatmapSeriesOptions = HeatmapSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Properties

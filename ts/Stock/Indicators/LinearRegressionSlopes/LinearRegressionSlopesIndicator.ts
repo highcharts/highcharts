@@ -67,9 +67,6 @@ class LinearRegressionSlopesIndicator extends LinearRegressionIndicator {
      */
     public static defaultOptions: LinearRegressionOptions = {};
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'linearregression'];
-
     /* *
      *
      *  Properties

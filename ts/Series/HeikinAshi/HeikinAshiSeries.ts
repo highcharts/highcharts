@@ -127,9 +127,6 @@ class HeikinAshiSeries extends CandlestickSeries {
     /** @internal */
     public static defaultOptions: HeikinAshiSeriesOptions = HeikinAshiSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column', 'hlc', 'ohlc', 'candlestick'];
-
     /* *
      *
      *  Static Functions

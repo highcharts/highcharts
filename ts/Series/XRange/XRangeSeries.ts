@@ -124,9 +124,6 @@ class XRangeSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: XRangeSeriesOptions = XRangeSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Static Functions

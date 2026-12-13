@@ -72,9 +72,6 @@ class NATRIndicator extends ATRIndicator {
         }
     } as NATROptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma', 'atr'];
-
     /* *
      *
      *  Properties

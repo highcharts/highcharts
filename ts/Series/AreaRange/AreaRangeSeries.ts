@@ -301,9 +301,6 @@ class AreaRangeSeries extends AreaSeries {
 
     public static defaultOptions: AreaRangeSeriesOptions = areaRangeSeriesOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'area'];
-
     /* *
      *
      *  Properties

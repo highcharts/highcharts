@@ -102,9 +102,6 @@ class WaterfallSeries extends ColumnSeries {
     public static defaultOptions: WaterfallSeriesOptions = WaterfallSeriesDefaults;
 
     /** @internal */
-    public static optionsChain = ['column'];
-
-    /** @internal */
     public static compose = WaterfallAxis.compose;
 
     /* *

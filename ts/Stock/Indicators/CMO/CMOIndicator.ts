@@ -69,9 +69,6 @@ class CMOIndicator extends SMAIndicator {
         }
     } as CMOOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

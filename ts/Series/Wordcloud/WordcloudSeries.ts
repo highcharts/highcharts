@@ -87,9 +87,6 @@ class WordcloudSeries extends ColumnSeries {
     /** @internal */
     public static defaultOptions: WordcloudSeriesOptions = WordcloudSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      * Properties

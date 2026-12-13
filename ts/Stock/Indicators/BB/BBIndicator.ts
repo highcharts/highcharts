@@ -176,9 +176,6 @@ class BBIndicator extends SMAIndicator {
         }
     } as BBOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

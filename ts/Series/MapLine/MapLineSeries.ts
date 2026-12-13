@@ -51,9 +51,6 @@ class MapLineSeries extends MapSeries {
     /** @internal */
     public static defaultOptions: MapLineSeriesOptions = MapLineSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter', 'map'];
-
     /* *
      *
      *  Properties

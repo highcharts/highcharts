@@ -95,9 +95,6 @@ class PivotPointsIndicator extends SMAIndicator {
         }
     } as PivotPointsOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

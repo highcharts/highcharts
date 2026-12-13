@@ -73,9 +73,6 @@ class VariablePieSeries extends PieSeries {
     /** @internal */
     public static defaultOptions: VariablePieSeriesOptions = VariablePieSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['pie'];
-
     /* *
      *
      *  Properties

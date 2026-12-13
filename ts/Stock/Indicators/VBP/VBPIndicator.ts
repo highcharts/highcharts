@@ -228,9 +228,6 @@ class VBPIndicator extends SMAIndicator {
         }
     } as VBPOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

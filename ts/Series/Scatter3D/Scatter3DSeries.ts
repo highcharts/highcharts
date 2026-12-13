@@ -53,9 +53,6 @@ class Scatter3DSeries extends ScatterSeries {
     /** @internal */
     public static defaultOptions: Scatter3DSeriesOptions = Scatter3DSeriesDefaults;
 
-    /** @internal */
-    public static optionsChain = ['line', 'scatter'];
-
     /* *
      *
      *  Properties

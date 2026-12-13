@@ -133,9 +133,6 @@ class WMAIndicator extends SMAIndicator {
         }
     } as WMAOptions;
 
-    /** @internal */
-    public static optionsChain = ['line', 'sma'];
-
     /* *
      *
      *  Properties

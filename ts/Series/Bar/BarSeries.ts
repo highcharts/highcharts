@@ -63,9 +63,6 @@ class BarSeries extends ColumnSeries {
         // Nothing here yet
     };
 
-    /** @internal */
-    public static optionsChain = ['column'];
-
     /* *
      *
      *  Properties
