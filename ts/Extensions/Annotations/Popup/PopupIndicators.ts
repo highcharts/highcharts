@@ -23,13 +23,13 @@
 import type AnnotationChart from '../AnnotationChart';
 import type AnnotationOptions from '../AnnotationOptions';
 import type Chart from '../../../Core/Chart/Chart';
-import type { AnyRecord } from '../../../Shared/Types';
 import type { HTMLDOMElement } from '../../../Core/Renderer/DOMElementType';
 import type {
     default as Popup,
     PopupFieldsTree
 } from './Popup';
 import type Series from '../../../Core/Series/Series';
+import type { SeriesTypePlotOptions } from '../../../Core/Series/SeriesType';
 import type SMAIndicator from '../../../Stock/Indicators/SMA/SMAIndicator';
 
 import AST from '../../../Core/Renderer/HTML/AST.js';
@@ -43,7 +43,6 @@ import {
     defined,
     isArray,
     isObject,
-    merge,
     objectEach,
     stableSort
 } from '../../../Shared/Utilities.js';
@@ -397,17 +396,13 @@ function addIndicatorList(
                 // options chain, like params from the SMA indicator
                 Object.keys(plotOptions).reduce(
                     (
-                        typeOptions: Record<string, AnyRecord>,
+                        typeOptions: SeriesTypePlotOptions,
                         type
-                    ): Record<string, AnyRecord> => {
-                        typeOptions[type] = merge(
-                            ...[
-                                ...(seriesTypes[type]?.optionsChain || []),
-                                type
-                            ].map((key): AnyRecord|undefined =>
-                                (plotOptions as AnyRecord)[key]
-                            )
-                        );
+                    ): SeriesTypePlotOptions => {
+                        if (seriesTypes[type]) {
+                            typeOptions[type] = seriesTypes[type].prototype
+                                .getInheritedOptions(plotOptions);
+                        }
                         return typeOptions;
                     },
                     {}
@@ -426,7 +421,7 @@ function addIndicatorList(
         // Apply filters only for the 'add' indicator list.
         filteredSeriesArray = filterSeries.call(
             this,
-            series as any,
+            series,
             filter
         );
     } else if (isArray(series)) {
@@ -868,7 +863,7 @@ function addSelectionOptions(
  */
 function filterSeries(
     this: Popup,
-    series: Record<string, Series>,
+    series: SeriesTypePlotOptions|Record<string, Series>,
     filter?: string
 ): Array<FilteredSeries> {
     const popup = this,
@@ -882,7 +877,7 @@ function filterSeries(
     let filteredSeries: FilteredSeries;
 
     objectEach(series, (series, value): void => {
-        const seriesOptions = series && series.options;
+        const seriesOptions = (series as Series).options;
         // Allow only indicators.
         if (
             (series as any).params || seriesOptions &&
