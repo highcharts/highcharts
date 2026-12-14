@@ -82,9 +82,6 @@ export interface WordcloudSeriesOptions extends ColumnSeriesOptions {
      */
     allowExtendPlayingField?: boolean;
 
-    /** @default { duration: 500 } */
-    animation?: ColumnSeriesOptions['animation'];
-
     /**
      * The width of the border surrounding each word.
      *

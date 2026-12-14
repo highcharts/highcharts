@@ -63,10 +63,6 @@ const WordcloudSeriesDefaults: WordcloudSeriesOptions = {
      */
     allowExtendPlayingField: true,
 
-    animation: {
-        duration: 500
-    },
-
     borderWidth: 0,
 
     /**
