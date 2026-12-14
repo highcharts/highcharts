@@ -164,6 +164,36 @@ columnDefaults: {
 
 See also: [Minimum filter input length](https://www.highcharts.com/samples/grid/options/filtering-min-length).
 
+## Validation rules __grid_pro__
+
+`filtering.validationRules` sets rules the filter input has to pass before the
+filter is applied, for APIs that only accept values in a given format. Input
+that fails a rule clears the column filter, like input shorter than
+`filtering.minLength`, and the input is marked with `aria-invalid`.
+
+The rules use the same format as
+[cell editing validation](https://www.highcharts.com/docs/grid/editing/validation):
+a built-in rule key or an object with a custom `validate` callback. The
+callback gets the column as `this`, and an object with `value` (parsed by the
+column data type), `rawValue` and `operator`. The `unique` and
+`ignoreCaseUnique` rules are not supported for filters.
+
+```js
+columns: [{
+    id: 'sku',
+    filtering: {
+        validationRules: [{
+            validate: ({ rawValue }) => /^[A-Z]{3}-\d{3}$/.test(rawValue)
+        }]
+    }
+}]
+```
+
+Rules run on values typed in the filter input, not on filters set through
+options or the API.
+
+See also: [Filtering validation rules](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/grid-pro/options/filtering-validation-rules/).
+
 ## Filter operators by data type
 
 Available filter operators depend on the column’s `dataType`.
