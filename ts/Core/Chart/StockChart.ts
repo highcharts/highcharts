@@ -860,7 +860,7 @@ namespace StockChart {
     }
 
     /**
-     * Handle som Stock-specific series defaults, override the plotOptions
+     * Handle some Stock-specific series defaults, override the plotOptions
      * before series options are handled.
      * @internal
      */
@@ -875,15 +875,22 @@ namespace StockChart {
 
             if (series.is('column') || series.is('columnrange')) {
                 overrides = {
-                    borderWidth: 0,
-                    shadow: false
+                    borderWidth: 0
                 };
 
-            } else if (!series.is('scatter') && !series.is('sma')) {
+            } else if (series.is('line')) {
                 overrides = {
                     marker: {
                         enabled: false,
                         radius: 2
+                    }
+                };
+
+            } else if (series.is('scatter') || series.is('sma')) {
+                overrides = {
+                    marker: {
+                        enabled: void 0,
+                        radius: 4
                     }
                 };
             }
