@@ -1178,11 +1178,13 @@ class Series {
             chain.unshift(parent.type || 'series');
         }
 
-        return merge(
+        const options = merge(
             ...chain.map((type): SeriesTypeOptions =>
                 (plotOptions?.[type] || {}) as SeriesTypeOptions
             )
         );
+
+        return options;
     }
 
     /**
