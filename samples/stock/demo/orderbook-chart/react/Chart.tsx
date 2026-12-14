@@ -53,7 +53,7 @@ export default function OrderbookChart() {
                     Order book live chart
                 </Title>
                 <Tooltip
-                    headerFormat="Price: <b>${point.point.price:,.1f}</b></br>"
+                    headerFormat="Price: <b>${point.point.price:,.1f}</b><br>"
                     pointFormat="{series.name}: <b>{point.y:,.0f}</b>"
                     shape="rect"
                     positioner={function (labelWidth, _, point) {
@@ -154,7 +154,7 @@ export default function OrderbookChart() {
                     enabled={!running}
                     point={{
                         descriptionFormat:
-                            'Price: {price:.1f}USD, ' + '{series.name}: {y}'
+                            'Price: {price:.1f} USD, ' + '{series.name}: {y}'
                     }}
                 />
                 <BarSeries

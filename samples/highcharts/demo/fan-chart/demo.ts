@@ -11,7 +11,7 @@ Highcharts.chart('container', {
     },
     subtitle: {
         text: 'Shaded areas representing 1, 2, and 3 ' +
-              'standard deviance confidence intervals.'
+              'standard deviation confidence intervals.'
     },
     xAxis: {
         type: 'category',
@@ -111,7 +111,7 @@ Highcharts.chart('container', {
     }, {
         name: '1σ',
         data: [
-            ['Q1.2025', 18.4, 18.4],
+            ['Q1.2025', 18.3, 18.3],
             ['Q2.2025', 21.258, 21.942],
             ['Q3.2025', 20.842, 22.358],
             ['Q4.2025', 24.026, 26.174],
@@ -124,7 +124,7 @@ Highcharts.chart('container', {
     }, {
         name: '2σ',
         data: [
-            ['Q1.2025', 18.4, 18.4],
+            ['Q1.2025', 18.3, 18.3],
             ['Q2.2025', 20.917, 22.283],
             ['Q3.2025', 20.083, 23.117],
             ['Q4.2025', 22.951, 27.249],
@@ -137,7 +137,7 @@ Highcharts.chart('container', {
     }, {
         name: '3σ',
         data: [
-            ['Q1.2025', 18.4, 18.4],
+            ['Q1.2025', 18.3, 18.3],
             ['Q2.2025', 20.575, 22.625],
             ['Q3.2025', 19.325, 23.875],
             ['Q4.2025', 21.877, 28.323],

@@ -88,7 +88,7 @@ export default function PackedBubbleSplitChart() {
                     { name: 'Slovenia', value: 13.9 },
                     { name: 'Lithuania', value: 13.3 },
                     { name: 'Luxembourg', value: 7.6 },
-                    { name: 'Macedonia', value: 8.3 },
+                    { name: 'North Macedonia', value: 8.3 },
                     { name: 'Moldova', value: 8.7 },
                     { name: 'Latvia', value: 6.7 },
                     { name: 'Cyprus', value: 7.5 }
@@ -127,6 +127,7 @@ export default function PackedBubbleSplitChart() {
             <PackedBubbleSeries
                 name="North America"
                 data={[
+                    { name: 'El Salvador', value: 8.0 },
                     { name: 'Costa Rica', value: 8.6 },
                     { name: 'Honduras', value: 10.6 },
                     { name: 'Jamaica', value: 6.1 },
@@ -142,7 +143,6 @@ export default function PackedBubbleSplitChart() {
             <PackedBubbleSeries
                 name="South America"
                 data={[
-                    { name: 'El Salvador', value: 8.0 },
                     { name: 'Uruguay', value: 8.5 },
                     { name: 'Bolivia', value: 22.0 },
                     { name: 'Trinidad and Tobago', value: 29.2 },
@@ -197,7 +197,7 @@ export default function PackedBubbleSplitChart() {
                     { name: 'India', value: 2693.0 },
                     { name: 'Russia', value: 1909.0 },
                     { name: 'Iran', value: 686.4 },
-                    { name: 'Korea', value: 635.5 }
+                    { name: 'South Korea', value: 635.5 }
                 ]}
             />
         </Chart>

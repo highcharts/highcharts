@@ -46,7 +46,7 @@ Highcharts.chart('container', {
                 sliced: true,
                 selected: true
             },
-            ['Oppo*', 9],
+            ['OPPO*', 9],
             ['Vivo', 8],
             ['Others', 30]
         ]

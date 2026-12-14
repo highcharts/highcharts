@@ -167,7 +167,7 @@ Highcharts.chart('container', {
             value: 7.6
         },
         {
-            name: 'Macedonia',
+            name: 'North Macedonia',
             value: 8.3
         },
         {
@@ -267,6 +267,9 @@ Highcharts.chart('container', {
     }, {
         name: 'North America',
         data: [{
+            name: 'El Salvador',
+            value: 8.0
+        }, {
             name: 'Costa Rica',
             value: 8.6
         },
@@ -307,10 +310,6 @@ Highcharts.chart('container', {
     }, {
         name: 'South America',
         data: [{
-            name: 'El Salvador',
-            value: 8.0
-        },
-        {
             name: 'Uruguay',
             value: 8.5
         },
@@ -508,7 +507,7 @@ Highcharts.chart('container', {
             value: 686.4
         },
         {
-            name: 'Korea',
+            name: 'South Korea',
             value: 635.5
         }]
     }]

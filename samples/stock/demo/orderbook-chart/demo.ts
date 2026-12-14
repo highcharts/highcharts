@@ -89,7 +89,7 @@ Highcharts.chart('container', {
 
     accessibility: {
         point: {
-            descriptionFormat: 'Price: {price:.1f}USD, ' +
+            descriptionFormat: 'Price: {price:.1f} USD, ' +
                 '{series.name}: {y}'
         }
     },
@@ -102,7 +102,7 @@ Highcharts.chart('container', {
     },
 
     tooltip: {
-        headerFormat: 'Price: <b>${point.point.price:,.1f}</b></br>',
+        headerFormat: 'Price: <b>${point.point.price:,.1f}</b><br>',
         pointFormat: '{series.name}: <b>{point.y:,.0f}</b>',
         shape: 'rect',
         positioner(labelWidth, _, point) {

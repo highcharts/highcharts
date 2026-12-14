@@ -8,7 +8,7 @@ export default function OrganizationHangingChart() {
     const colors = Highcharts.getOptions().colors!;
 
     const leaves: OrganizationNodes = [
-        'Bastarnisch',
+        'Bastarnian',
         'Brabantian',
         'Burgundian',
         'Crimean Gothic',
@@ -18,9 +18,9 @@ export default function OrganizationHangingChart() {
         'Faroese',
         'Flemish',
         'Frisian',
-        'Gepidisch',
+        'Gepidic',
         'Gothic',
-        'Herulisch',
+        'Herulian',
         '(High) German',
         'Hollandic',
         'Icelandic',
@@ -28,8 +28,8 @@ export default function OrganizationHangingChart() {
         'Low German',
         'Norwegian',
         'Rhinelandic',
-        'Rugisch',
-        'Skirisch',
+        'Rugian',
+        'Scirian',
         'Swedish',
         'Vandalic',
         'Yiddish'
@@ -130,11 +130,11 @@ export default function OrganizationHangingChart() {
                     { from: 'East Germanic', to: 'Gothic' },
                     { from: 'East Germanic', to: 'Vandalic' },
                     { from: 'East Germanic', to: 'Burgundian' },
-                    { from: 'East Germanic', to: 'Bastarnisch' },
-                    { from: 'East Germanic', to: 'Gepidisch' },
-                    { from: 'East Germanic', to: 'Herulisch' },
-                    { from: 'East Germanic', to: 'Rugisch' },
-                    { from: 'East Germanic', to: 'Skirisch' },
+                    { from: 'East Germanic', to: 'Bastarnian' },
+                    { from: 'East Germanic', to: 'Gepidic' },
+                    { from: 'East Germanic', to: 'Herulian' },
+                    { from: 'East Germanic', to: 'Rugian' },
+                    { from: 'East Germanic', to: 'Scirian' },
                     { from: 'East Germanic', to: 'Crimean Gothic' },
 
                     // North Germanic branch

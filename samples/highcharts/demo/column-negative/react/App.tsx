@@ -7,7 +7,7 @@ export default function App() {
             <Chart />
             <p className="highcharts-description">
                 Chart showing column comparisons with negative values. Column
-                charts are commonly used to compare values, and remains one of
+                charts are commonly used to compare values, and remain one of
                 the most popular and readable types of charts.
             </p>
         </figure>

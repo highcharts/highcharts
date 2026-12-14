@@ -7,7 +7,7 @@ export default function App() {
             <Chart />
             <p className="highcharts-description">
                 A violin plot showing the height distribution of female athletes
-                at the 2024 Olympics across seven sports. The plot features a
+                at the 2024 Olympics across six sports. The plot features a
                 density shape for each sport, overlaid with statistical markers
                 indicating the minimum, first quartile, median, third quartile,
                 and maximum heights. The demo also includes the math required to

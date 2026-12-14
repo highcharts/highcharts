@@ -29,7 +29,7 @@ export default function MapDrilldownPreloadedChart() {
             <Title>Highcharts Maps drilldown with preloaded maps</Title>
             <Subtitle>
                 Source map:{' '}
-                <a href="https://code.highcharts.com/mapdata/custom/nordic-countries.topo.json">
+                <a href="https://code.highcharts.com/mapdata/custom/nordic-countries-core.topo.json">
                     Nordic Countries
                 </a>
             </Subtitle>
