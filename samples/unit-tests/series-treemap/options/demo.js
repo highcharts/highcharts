@@ -2,7 +2,7 @@ QUnit.module('defaultOptions', function () {
     QUnit.test('dataLabels', function (assert) {
         // The type defaults are merged with inherited defaults in setOptions
         var treemap = Highcharts.merge(
-                Highcharts.Series.types.treemap.prototype.getInheritedOptions(
+                Highcharts.Series.types.treemap.prototype.getDefaults(
                     Highcharts.defaultOptions.plotOptions
                 ),
                 Highcharts.defaultOptions.plotOptions.treemap

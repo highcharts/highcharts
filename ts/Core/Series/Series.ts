@@ -1150,7 +1150,7 @@ class Series {
      *
      * @internal
      */
-    getInheritedOptions(
+    getDefaults(
         plotOptions: DeepPartial<SeriesTypePlotOptions>
     ): SeriesTypeOptions {
         const parents: Array<Series> = [Series.types[this.type].prototype];
@@ -1218,7 +1218,7 @@ class Series {
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 
-        const chartPlotOptionsType = this.getInheritedOptions(
+        const chartPlotOptionsType = this.getDefaults(
             e.plotOptions
         );
 
@@ -1257,7 +1257,7 @@ class Series {
         // (3)plotOptions of the options chain and this.type
         // init userOptions with possible later updates: 4-6 like 1-3 and
         // (7)this series options
-        const defaultPlotOptionsType = this.getInheritedOptions(
+        const defaultPlotOptionsType = this.getDefaults(
             defaultOptions.plotOptions
         );
         this.tooltipOptions = merge(

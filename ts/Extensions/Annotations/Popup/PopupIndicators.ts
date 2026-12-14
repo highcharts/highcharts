@@ -401,7 +401,7 @@ function addIndicatorList(
                     ): SeriesTypePlotOptions => {
                         if (seriesTypes[type]) {
                             typeOptions[type] = seriesTypes[type].prototype
-                                .getInheritedOptions(plotOptions);
+                                .getDefaults(plotOptions);
                         }
                         return typeOptions;
                     },

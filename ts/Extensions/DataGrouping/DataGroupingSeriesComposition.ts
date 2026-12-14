@@ -980,7 +980,7 @@ function onAfterSetOptions(
         seriesSpecific = DataGroupingDefaults.seriesSpecific;
 
     let defaultOptions: DataGroupingOptions|undefined = this
-        .getInheritedOptions(D.defaultOptions.plotOptions).dataGrouping;
+        .getDefaults(D.defaultOptions.plotOptions).dataGrouping;
 
     if (plotOptions && (seriesSpecific[type] || baseOptions)) { // #1284
         const rangeSelector = this.chart.rangeSelector;

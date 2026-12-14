@@ -82,7 +82,7 @@ class ColumnRangeSeries extends AreaRangeSeries {
      * Column range has a non-linear options inheritance chain.
      * @internal
      */
-    public getInheritedOptions(
+    public getDefaults(
         plotOptions: DeepPartial<SeriesTypePlotOptions>
     ): SeriesTypeOptions {
         return merge(

@@ -3,7 +3,7 @@ QUnit.module('Color axis for series types', function () {
         .sort()
         .forEach(function (type) {
             const defaultOptions = Highcharts.merge(
-                Highcharts.Series.types[type].prototype.getInheritedOptions(
+                Highcharts.Series.types[type].prototype.getDefaults(
                     Highcharts.defaultOptions.plotOptions
                 ),
                 Highcharts.defaultOptions.plotOptions[type]
