@@ -33,6 +33,7 @@ import type SVGElement from '../../Renderer/SVG/SVGElement';
 import type SVGPath from '../../Renderer/SVG/SVGPath';
 
 import Axis from '../Axis.js';
+import HTMLElement from '../../Renderer/HTML/HTMLElement.js';
 import PlotLineOrBandAxis from './PlotLineOrBandAxis.js';
 import {
     addEvent,
@@ -461,7 +462,11 @@ class PlotLineOrBand {
             height: horiz ? arrayMax(yBounds) - y : high - low
         });
 
-        label.alignAttr.y -= renderer.fontMetrics(label).b;
+        const labelTop = label.alignAttr.y - renderer.fontMetrics(label).b;
+        // Keep the target anchor for rotated HTML collision geometry.
+        if (!(label instanceof HTMLElement && label.rotation)) {
+            label.alignAttr.y = labelTop;
+        }
 
         if (
             !label.alignValue ||
@@ -477,7 +482,7 @@ class PlotLineOrBand {
                         ) ? (
                                 label.rotation === 90 ?
                                     axis.height - (
-                                        label.alignAttr.y -
+                                        labelTop -
                                         axis.top
                                     ) : (
                                         optionsLabel.clip ?

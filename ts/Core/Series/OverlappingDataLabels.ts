@@ -29,6 +29,7 @@ import { stop } from '../Animation/AnimationUtilities.js';
 import Chart from '../Chart/Chart.js';
 import GeometryUtilities from '../Geometry/GeometryUtilities.js';
 const { pointInPolygon } = GeometryUtilities;
+import HTMLElement from '../Renderer/HTML/HTMLElement.js';
 import {
     addEvent,
     fireEvent,
@@ -114,9 +115,52 @@ function chartHideOverlappingLabels(
                 { height, polygon, width } = label.getBBox(),
                 alignOffset = getAlignFactor(label.alignValue) * width;
 
-
             label.width = width;
             label.height = height;
+
+            // A rotated HTML label's getBBox polygon is local to its
+            // foreignObject. Compare its corners in chart coordinates (#25767).
+            if (polygon && label instanceof HTMLElement) {
+                const { foreignObject } = label,
+                    element = foreignObject.element as SVGForeignObjectElement,
+                    matrix = element.getCTM();
+
+                if (matrix) {
+                    const text = label.htmlGetBBox(),
+                        x = element.x.baseVal.value + text.x,
+                        y = element.y.baseVal.value + text.y,
+                        right = x + text.width,
+                        bottom = y + text.height,
+                        // Evaluate the destination during an animated redraw.
+                        dx = (pos.x ?? label.x ?? 0) - (label.x ?? 0),
+                        dy = (pos.y ?? label.y ?? 0) - (label.y ?? 0),
+                        parent = element.parentNode as SVGGraphicsElement,
+                        parentMatrix = (dx || dy) && parent.getCTM(),
+                        shiftX = parentMatrix ?
+                            parentMatrix.a * dx + parentMatrix.c * dy : dx,
+                        shiftY = parentMatrix ?
+                            parentMatrix.b * dx + parentMatrix.d * dy : dy,
+                        corners = [
+                            [x, y], [right, y], [right, bottom], [x, bottom]
+                        ].map(([x, y]): [number, number] => [
+                            matrix.a * x + matrix.c * y + matrix.e + shiftX,
+                            matrix.b * x + matrix.d * y + matrix.f + shiftY
+                        ]),
+                        xs = corners.map(([x]): number => x),
+                        ys = corners.map(([, y]): number => y),
+                        left = Math.min(...xs),
+                        top = Math.min(...ys);
+
+                    return {
+                        x: left,
+                        y: top,
+                        width: Math.max(...xs) - left,
+                        height: Math.max(...ys) - top,
+                        polygon: corners
+                    };
+                }
+                return;
+            }
 
             return {
                 x: pos.x + (
