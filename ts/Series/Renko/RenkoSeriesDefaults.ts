@@ -63,7 +63,6 @@ const RenkoDefaults: RenkoSeriesOptions = {
         type: 'renko'
     },
     fillColor: 'transparent',
-    borderWidth: 2,
     lineWidth: 0,
     stickyTracking: true,
     borderRadius: {

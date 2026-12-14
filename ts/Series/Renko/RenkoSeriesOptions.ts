@@ -60,8 +60,6 @@ export interface RenkoSeriesOptions extends ColumnSeriesOptions {
      * In styled mode, the stroke width can be set with the
      * `.highcharts-point` rule.
      *
-     * @default 2
-     *
      * @product highstock
      */
     borderWidth?: number;
