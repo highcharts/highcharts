@@ -29,6 +29,7 @@ import type Grid from '../../../Grid.js';
 import Menu from '../../../UI/Menu.js';
 import FilterMenuButton from './MenuButtons/FilterMenuButton.js';
 import SortMenuButton from './MenuButtons/SortMenuButton.js';
+import { fireEvent } from '../../../../../Shared/Utilities.js';
 
 
 /* *
@@ -96,6 +97,8 @@ class MenuPopup extends Menu {
         if (filteringEnabled) {
             new FilterMenuButton(lang || {}).add(this);
         }
+
+        fireEvent(this, 'afterRenderContent');
     }
 }
 

@@ -142,7 +142,7 @@ export abstract class Menu extends Popup {
      * @returns
      * The divider element.
      */
-    protected addDivider(): HTMLElement | undefined {
+    public addDivider(): HTMLElement | undefined {
         if (!this.ensureItemsContainer()) {
             return;
         }

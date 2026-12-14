@@ -127,6 +127,7 @@ module.exports = {
                     'grid/columns/header',
                     'grid/columns/grouping',
                     'grid/columns/resizing-and-width',
+                    'grid/columns/moving',
                     'grid/columns/sorting',
                     'grid/columns/filtering',
                     'grid/columns/virtualization'
