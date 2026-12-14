@@ -53,7 +53,10 @@ import ResponsiveComposition from '../Grid/Core/Responsive/ResponsiveComposition
 import AdvancedFilteringComposition from '../Grid/Pro/AdvancedFiltering/AdvancedFilteringComposition.js';
 import GridEvents from '../Grid/Pro/GridEvents.js';
 import CellEditingComposition from '../Grid/Pro/CellEditing/CellEditingComposition.js';
+import CellSelectionComposition from '../Grid/Pro/CellSelection/CellSelectionComposition.js';
 import CreditsProComposition from '../Grid/Pro/Credits/CreditsProComposition.js';
+import Charting from '../Grid/Pro/Charting/Charting.js';
+import ChartingComposition from '../Grid/Pro/Charting/ChartingComposition.js';
 import ExportingComposition from '../Grid/Pro/Export/ExportingComposition.js';
 import ValidatorComposition from '../Grid/Pro/ColumnTypes/ValidatorComposition.js';
 import CellRenderersComposition from '../Grid/Pro/CellRendering/CellRenderersComposition.js';
@@ -98,6 +101,7 @@ import '../Grid/Pro/RowPinning/RowPinningComposition.js';
 import '../Grid/Pro/RowSelection/RowSelectionComposition.js';
 import '../Grid/Pro/GridEvents.js';
 import '../Grid/Pro/CellEditing/CellEditingComposition.js';
+import '../Grid/Pro/CellSelection/CellSelectionComposition.js';
 import '../Grid/Pro/ColumnTypes/ValidatorComposition.js';
 import '../Grid/Pro/Credits/CreditsProComposition.js';
 import '../Grid/Pro/Export/ExportingComposition.js';
@@ -140,6 +144,7 @@ const G = {
     CellContentPro,
     CellRenderer,
     CellRendererRegistry,
+    Charting,
     classNamePrefix: Globals.classNamePrefix,
     Column,
     ColumnResizing,
@@ -175,6 +180,7 @@ AdvancedFilteringComposition.compose(G.Grid);
 CellEditingComposition.compose(G.Table, G.TableCell, G.Column);
 CreditsProComposition.compose(G.Grid);
 ExportingComposition.compose(G.Grid);
+ChartingComposition.compose(G.Grid);
 ValidatorComposition.compose(G.Table);
 CellRenderersComposition.compose(G.Column);
 PaginationComposition.compose(G.Pagination);
@@ -184,6 +190,9 @@ RowPinningComposition.compose(
     G.TableRow, G.TableCell
 );
 RowSelectionComposition.compose(G.Grid, G.Table, G.TableCell);
+CellSelectionComposition.compose(
+    G.Grid, G.Table, G.TableCell, G.HeaderCell
+);
 TableEditingComposition.compose(G.Grid);
 TreeViewComposition.compose(G.Grid, G.Table, G.TableCell, G.HeaderCell);
 SummaryRowsComposition.compose(G.Grid, G.Table, G.TableCell);
@@ -204,6 +213,7 @@ export {
     CellContentPro,
     CellRenderer,
     CellRendererRegistry,
+    Charting,
     Column,
     ColumnResizing,
     DataConnector,
@@ -246,6 +256,7 @@ export const {
 const wnd = G.win as { Highcharts?: unknown };
 if (wnd.Highcharts) {
     G.CellRendererRegistry.types.sparkline.useHighcharts(wnd.Highcharts);
+    G.Charting.useHighcharts(wnd.Highcharts);
 }
 
 
