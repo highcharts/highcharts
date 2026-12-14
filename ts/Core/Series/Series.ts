@@ -346,6 +346,17 @@ class Series {
         'transformGroups' // #18857
     ];
 
+    /**
+     * Most series types' options are inherited along the same ancestry path as
+     * the series' prototype chain, starting from the series type itself and
+     * moving up the prototype chain until it reaches the base `Series` class.
+     * However, some series types may have additional options that are not part
+     * of this standard inheritance chain, in which case we need the
+     * `optionsChain` property to intervene with the order.
+     * @internal
+     * */
+    public static optionsChain: Array<string>;
+
     /* *
      *
      *  Properties
@@ -1146,31 +1157,32 @@ class Series {
     }
 
     /**
-     * Get the inherited series options based on the plot options chain.
+     * Get the default inherited series options based on the plot options chain,
+     * optionally intervened by the `optionsChain` defined on the series class.
      *
      * @internal
      */
     getDefaults(
         plotOptions: DeepPartial<SeriesTypePlotOptions>
     ): SeriesTypeOptions {
-        const parents: Array<Series> = [Series.types[this.type].prototype];
-        while (parents[0].constructor !== Series) {
-            parents.unshift(Object.getPrototypeOf(parents[0]));
+        const seriesClass = Series.types[this.type],
+            optionsChain = seriesClass.optionsChain || [],
+            chain = [this.type];
+
+        let parent: Series = Series.types[this.type].prototype;
+        while (parent.constructor !== Series) {
+            const customChainIndex = optionsChain.indexOf(parent.type);
+            parent = customChainIndex > 0 ?
+                Series.types[optionsChain[customChainIndex - 1]].prototype :
+                Object.getPrototypeOf(parent);
+            chain.unshift(parent.type || 'series');
         }
+
         return merge(
-            ...parents.map((p): SeriesTypeOptions =>
-                (plotOptions?.[p.type || 'series'] || {}) as SeriesTypeOptions
+            ...chain.map((type): SeriesTypeOptions =>
+                (plotOptions?.[type] || {}) as SeriesTypeOptions
             )
         );
-        //*
-        let options: SeriesTypeOptions = {},
-            parent: Series = Series.types[this.type].prototype;
-        while (parent.constructor !== Series) {
-            options = merge(plotOptions?.[parent.type] || {}, options);
-            parent = Object.getPrototypeOf(parent);
-        }
-        return options;
-        // */
     }
 
     /**

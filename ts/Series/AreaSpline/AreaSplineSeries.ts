@@ -51,6 +51,9 @@ class AreaSplineSeries extends SplineSeries {
     /** @internal */
     public static defaultOptions: AreaSplineSeriesOptions = {};
 
+    /** @internal */
+    public static optionsChain = ['spline', 'area', 'areaspline'];
+
     /* *
      *
      *  Properties
