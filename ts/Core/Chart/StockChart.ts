@@ -31,10 +31,7 @@ import type { HTMLDOMElement } from '../Renderer/DOMElementType';
 import type Options from '../Options';
 import type PointerEvent from '../PointerEvent';
 import type Series from '../Series/Series';
-import type {
-    SeriesTypeOptions,
-    SeriesTypePlotOptions
-} from '../Series/SeriesType';
+import type { SeriesTypePlotOptions } from '../Series/SeriesType';
 import type SVGElement from '../Renderer/SVG/SVGElement';
 import type SVGPath from '../Renderer/SVG/SVGPath';
 import type SVGRenderer from '../Renderer/SVG/SVGRenderer';
@@ -866,41 +863,39 @@ namespace StockChart {
      */
     function onSeriesSetOptions(
         this: Series,
-        e: { plotOptions: SeriesTypePlotOptions }
+        { plotOptions }: { plotOptions: SeriesTypePlotOptions }
     ): void {
-        const series = this;
-
-        if (series.chart.options.isStock) {
-            let overrides: (SeriesTypeOptions|undefined);
-
-            if (series.is('column') || series.is('columnrange')) {
-                overrides = {
+        if (this.chart.options.isStock) {
+            plotOptions.column = merge(
+                plotOptions.column,
+                {
                     borderWidth: 0
-                };
-
-            } else if (series.is('line')) {
-                overrides = {
+                }
+            );
+            plotOptions.columnrange = merge(
+                plotOptions.columnrange,
+                {
+                    borderWidth: 0
+                }
+            );
+            plotOptions.line = merge(
+                plotOptions.line,
+                {
                     marker: {
                         enabled: false,
                         radius: 2
                     }
-                };
-
-            } else if (series.is('scatter') || series.is('sma')) {
-                overrides = {
+                }
+            );
+            plotOptions.scatter = merge(
+                plotOptions.scatter,
+                {
                     marker: {
                         enabled: void 0,
                         radius: 4
                     }
-                };
-            }
-
-            if (overrides) {
-                e.plotOptions[series.type] = merge(
-                    e.plotOptions[series.type],
-                    overrides
-                );
-            }
+                }
+            );
         }
     }
 

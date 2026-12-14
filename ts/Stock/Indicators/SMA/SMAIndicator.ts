@@ -175,6 +175,11 @@ class SMAIndicator extends LineSeries {
              */
             period: 14
 
+        },
+
+        marker: {
+            enabled: void 0,
+            radius: 4
         }
 
     } as SMAOptions;
