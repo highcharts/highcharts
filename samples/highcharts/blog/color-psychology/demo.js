@@ -71,7 +71,7 @@ Highcharts.chart('container', {
     },
 
     plotOptions: {
-        line: {
+        spline: {
             lineWidth: 3,
             marker: {
                 enabled: true,
