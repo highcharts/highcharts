@@ -891,7 +891,7 @@ namespace StockChart {
                 plotOptions.scatter,
                 {
                     marker: {
-                        enabled: void 0,
+                        enabled: true,
                         radius: 4
                     }
                 }
