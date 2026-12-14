@@ -25,7 +25,7 @@ import type Series from './Series.js';
 import H from '../Globals.js';
 import { defaultOptions } from '../Defaults.js';
 import Point from './Point.js';
-import { extend, extendClass, merge } from '../../Shared/Utilities.js';
+import { extend, extendClass } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -125,20 +125,14 @@ namespace SeriesRegistry {
      */
     export function seriesType<T extends typeof Series>(
         type: Extract<keyof SeriesTypeRegistry, string>,
-        parent: (keyof SeriesTypeRegistry|undefined),
+        parent: (keyof SeriesTypeRegistry|undefined) = '',
         options: T['prototype']['options'],
         seriesProto?: DeepPartial<T['prototype']>,
         pointProto?: DeepPartial<T['prototype']['pointClass']['prototype']>
     ): T {
-        const defaultPlotOptions = defaultOptions.plotOptions || {};
 
-        parent = parent || '';
-
-        // Merge the options
-        defaultPlotOptions[type] = merge(
-            defaultPlotOptions[parent],
-            options
-        );
+        // Register the general options in plotOptoins
+        (defaultOptions.plotOptions || {})[type] = options;
 
         // Create the class
         delete seriesTypes[type];
@@ -147,6 +141,7 @@ namespace SeriesRegistry {
                 (H as unknown as { Series: typeof Series }).Series
             ),
             childClass = extendClass(parentClass, seriesProto) as typeof Series;
+        childClass.optionsChain = parentClass.optionsChain;
 
         registerSeriesType(type, childClass);
         seriesTypes[type].prototype.type = type;
