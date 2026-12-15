@@ -148,9 +148,10 @@ interface LiveChart {
     columns: Array<string>;
 
     /**
-     * The ids of the charted rows, or `undefined` for every row.
+     * The ids of the charted rows, `'selected'` for the selected rows, or
+     * `undefined` for every row.
      */
-    rows?: Array<RowId>;
+    rows?: Array<RowId> | 'selected';
 
     /**
      * The number of generated series, updated in order.
@@ -285,18 +286,20 @@ class Charting {
      * The ids of the columns to chart. Defaults to every enabled column bound
      * to data.
      *
-     * @param rowIds
-     * The ids of the rows to chart. Defaults to every row after sorting and
-     * filtering.
+     * @param rows
+     * The ids of the rows to chart, or `'selected'` for the selected rows.
+     * Defaults to every row after sorting and filtering.
      *
      * @return
      * The recommended chart types.
      */
     public getRecommendations(
         columnIds?: Array<string>,
-        rowIds?: Array<RowId>
+        rows?: Array<RowId> | 'selected'
     ): Array<ChartingChartType> {
-        return this.recommend(this.getChartColumns(columnIds, rowIds));
+        return this.recommend(
+            this.getChartColumns(columnIds, this.resolveRows(rows))
+        );
     }
 
     /**
@@ -324,7 +327,10 @@ class Charting {
             return;
         }
 
-        const columns = this.getChartColumns(options.columns, options.rows);
+        const columns = this.getChartColumns(
+            options.columns,
+            this.resolveRows(options.rows)
+        );
         const type = options.type ?? this.recommend(columns)[0];
         const generated = type && buildChartOptions(columns, type);
 
@@ -365,7 +371,9 @@ class Charting {
                 this.liveCharts.push({
                     chart,
                     columns: columnIds,
-                    rows: options.rows?.slice(),
+                    rows: options.rows === 'selected' ?
+                        options.rows :
+                        options.rows?.slice(),
                     seriesCount: generated.series.length,
                     type
                 });
@@ -411,7 +419,10 @@ class Charting {
 
         for (const live of this.liveCharts) {
             const { chart } = live;
-            const columns = this.getChartColumns(live.columns, live.rows);
+            const columns = this.getChartColumns(
+                live.columns,
+                this.resolveRows(live.rows)
+            );
             const generated = columns.length === live.columns.length ?
                 buildChartOptions(columns, live.type) :
                 void 0;
@@ -431,6 +442,17 @@ class Charting {
             });
 
             chart.redraw();
+        }
+    }
+
+    /**
+     * Updates the live charts that follow the row selection.
+     *
+     * @internal
+     */
+    public onRowSelectionChange(): void {
+        if (this.liveCharts.some((live): boolean => live.rows === 'selected')) {
+            this.updateLiveCharts();
         }
     }
 
@@ -491,6 +513,27 @@ class Charting {
             allowed.includes(type) &&
             (!seriesTypes || !!seriesTypes[getSeriesType(type)])
         ));
+    }
+
+    /**
+     * Resolves the rows to chart to their ids.
+     *
+     * @param rows
+     * The ids of the rows, `'selected'` for the selected rows, or `undefined`
+     * for every row.
+     *
+     * @return
+     * The ids of the rows, or `undefined` for every row.
+     */
+    private resolveRows(
+        rows?: Array<RowId> | 'selected'
+    ): Array<RowId> | undefined {
+        if (rows !== 'selected') {
+            return rows;
+        }
+
+        const selected = this.grid.rowSelection?.getSelectedRowIds();
+        return selected?.length ? selected : void 0;
     }
 
     /**

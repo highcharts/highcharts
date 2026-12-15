@@ -138,6 +138,7 @@ export function compose(
     addEvent(HeaderCell, 'afterRender', attachHeaderMenu);
     addEvent(GridClass, 'beforeChartCreate', onBeforeChartCreate);
     addEvent(GridClass, 'afterChartCreate', onAfterChartCreate);
+    addEvent(GridClass, 'afterRowSelectionChange', onRowSelectionChange);
     addEvent(TableClass, 'beforeInit', onTableBeforeInit);
     addEvent(TableClass, 'afterInit', updateLiveCharts);
     addEvent(TableCellClass, 'afterDataMutation', onCellAfterDataMutation);
@@ -238,8 +239,9 @@ function getMenuChartData(
 
     return {
         columns,
+        // A cell range charts its own rows, while ticked rows are followed.
         rows: selection?.rows ||
-            (selectedRows?.length ? selectedRows : void 0)
+            (selectedRows?.length ? 'selected' : void 0)
     };
 }
 
@@ -347,6 +349,13 @@ function onTableBeforeInit(this: Table): void {
         this.grid.charting?.updateLiveCharts();
         return Promise.resolve();
     });
+}
+
+/**
+ * Updates the live charts that follow the row selection.
+ */
+function onRowSelectionChange(this: Grid): void {
+    this.charting?.onRowSelectionChange();
 }
 
 /**

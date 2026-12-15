@@ -116,12 +116,16 @@ export interface CreateChartOptions {
     renderTo?: string | HTMLElement;
 
     /**
-     * The ids of the rows to chart, such as the ids returned by
-     * `grid.rowSelection.getSelectedRowIds()`. The rows are charted in the
-     * order the Grid presents them, and rows filtered out are left out.
-     * Defaults to every row after sorting and filtering.
+     * The rows to chart. The rows are charted in the order the Grid presents
+     * them, and rows filtered out are left out. Defaults to every row after
+     * sorting and filtering.
+     *
+     * Set to `'selected'` to chart the rows selected with row selection, or
+     * every row when none is selected. A live chart then follows the row
+     * selection. An array of row ids charts those rows only, whatever the
+     * user selects.
      */
-    rows?: Array<RowId>;
+    rows?: Array<RowId> | 'selected';
 
     /**
      * The chart type. Defaults to the first recommended type for the columns.

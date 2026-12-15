@@ -464,6 +464,73 @@ test.describe('Live charts', () => {
             .toEqual(['North', 'South', 'East']);
     });
 
+    test('Follows the row selection when charting the selected rows', async ({ page }) => {
+        await page.evaluate(() => {
+            const grid = (window as any).Grid.grids[0];
+            grid.rowSelection.select([0, 1]);
+            grid.charting.createChart({
+                columns: ['region', 'sales'],
+                type: 'column',
+                renderTo: 'chart',
+                rows: 'selected'
+            });
+        });
+
+        expect((await getChart(page)).categories).toEqual(['North', 'South']);
+
+        await page.evaluate(() => (window as any).Grid.grids[0].rowSelection
+            .select(2));
+        await expect.poll(async () => (await getChart(page)).categories)
+            .toEqual(['North', 'South', 'East']);
+
+        await page.evaluate(() => (window as any).Grid.grids[0].rowSelection
+            .deselect([0, 2]));
+        await expect.poll(async () => (await getChart(page)).categories)
+            .toEqual(['South']);
+
+        // No selected rows charts every row
+        await page.evaluate(() => (window as any).Grid.grids[0].rowSelection
+            .clear());
+        await expect.poll(async () => (await getChart(page)).categories)
+            .toEqual(['North', 'South', 'East']);
+    });
+
+    test('Keeps the given row ids whatever rows are selected', async ({ page }) => {
+        await page.evaluate(() => {
+            const grid = (window as any).Grid.grids[0];
+            grid.charting.createChart({
+                columns: ['region', 'sales'],
+                type: 'column',
+                renderTo: 'chart',
+                rows: [0, 1]
+            });
+            grid.rowSelection.select(2);
+        });
+
+        expect((await getChart(page)).categories).toEqual(['North', 'South']);
+    });
+
+    test('Charts from the menu follow the ticked rows', async ({ page }) => {
+        const menus = page.locator('.hcg-popup:not(.hcg-chart-popup)');
+
+        await page.evaluate(() => (window as any).Grid.grids[0].rowSelection
+            .select([0, 1]));
+        await page.locator('th[data-column-id="sales"]')
+            .click({ button: 'right' });
+        await menus.locator('.hcg-menu-item', { hasText: 'Chart this column' })
+            .click();
+        await menus.locator('.hcg-menu-item', { hasText: 'Column chart' })
+            .first().click();
+
+        // Charted against the date column, in time order
+        expect((await getChart(page)).data).toEqual([10, 30]);
+
+        await page.evaluate(() => (window as any).Grid.grids[0].rowSelection
+            .select(2));
+        await expect.poll(async () => (await getChart(page)).data)
+            .toEqual([10, 20, 30]);
+    });
+
     test('Stops following once the popup chart is closed', async ({ page }) => {
         const errors: Array<Error> = [];
         page.on('pageerror', (error: Error) => errors.push(error));
