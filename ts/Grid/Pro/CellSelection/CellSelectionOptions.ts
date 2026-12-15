@@ -37,6 +37,8 @@ import type { RowId } from '../../Core/Data/DataProvider';
 
 /**
  * Options for selecting cell ranges and columns.
+ *
+ * @sample grid-pro/studies/create-chart Charts from selected cells
  */
 export interface CellSelectionOptions {
     /**

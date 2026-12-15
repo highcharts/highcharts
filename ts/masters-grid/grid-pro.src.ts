@@ -55,6 +55,8 @@ import GridEvents from '../Grid/Pro/GridEvents.js';
 import CellEditingComposition from '../Grid/Pro/CellEditing/CellEditingComposition.js';
 import CellSelectionComposition from '../Grid/Pro/CellSelection/CellSelectionComposition.js';
 import CreditsProComposition from '../Grid/Pro/Credits/CreditsProComposition.js';
+import Charting from '../Grid/Pro/Charting/Charting.js';
+import ChartingComposition from '../Grid/Pro/Charting/ChartingComposition.js';
 import ExportingComposition from '../Grid/Pro/Export/ExportingComposition.js';
 import ValidatorComposition from '../Grid/Pro/ColumnTypes/ValidatorComposition.js';
 import CellRenderersComposition from '../Grid/Pro/CellRendering/CellRenderersComposition.js';
@@ -144,6 +146,7 @@ const G = {
     CellContentPro,
     CellRenderer,
     CellRendererRegistry,
+    Charting,
     classNamePrefix: Globals.classNamePrefix,
     Column,
     ColumnResizing,
@@ -180,6 +183,7 @@ SearchComposition.compose(G.Grid);
 CellEditingComposition.compose(G.Table, G.TableCell, G.Column);
 CreditsProComposition.compose(G.Grid);
 ExportingComposition.compose(G.Grid);
+ChartingComposition.compose(G.Grid);
 ValidatorComposition.compose(G.Table);
 CellRenderersComposition.compose(G.Column);
 PaginationComposition.compose(G.Pagination);
@@ -212,6 +216,7 @@ export {
     CellContentPro,
     CellRenderer,
     CellRendererRegistry,
+    Charting,
     Column,
     ColumnResizing,
     DataConnector,
@@ -254,6 +259,7 @@ export const {
 const wnd = G.win as { Highcharts?: unknown };
 if (wnd.Highcharts) {
     G.CellRendererRegistry.types.sparkline.useHighcharts(wnd.Highcharts);
+    G.Charting.useHighcharts(wnd.Highcharts);
 }
 
 
