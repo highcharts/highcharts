@@ -368,3 +368,113 @@ test.describe('Creating charts from selected cells and columns', () => {
         expect(chart.xAxisType).toBe('datetime');
     });
 });
+
+test.describe('Live charts', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/grid-pro/e2e/create-chart/');
+        await page.waitForFunction(
+            () => !!(window as any).Grid?.grids?.[0]?.viewport
+        );
+    });
+
+    const getChart = (page: any): Promise<any> => page.evaluate(() => {
+        const chart = (window as any).Highcharts.charts.filter(Boolean).pop();
+        return {
+            title: chart.title?.textStr,
+            categories: chart.xAxis[0].categories,
+            data: chart.series[0].points.map((p: any) => p.y)
+        };
+    });
+
+    test('Follows sorting, and keeps the chart options', async ({ page }) => {
+        await page.evaluate(() => (window as any).Grid.grids[0].charting
+            .createChart({
+                columns: ['region', 'sales'],
+                type: 'column',
+                renderTo: 'chart',
+                chartOptions: { title: { text: 'Custom' } }
+            }));
+
+        expect(await getChart(page)).toEqual({
+            title: 'Custom',
+            categories: ['North', 'South', 'East'],
+            data: [30, 10, 20]
+        });
+
+        await page.evaluate(() => (window as any).Grid.grids[0].viewport
+            .getColumn('sales').sorting.setOrder('asc'));
+
+        await expect.poll(() => getChart(page)).toEqual({
+            title: 'Custom',
+            categories: ['South', 'East', 'North'],
+            data: [10, 20, 30]
+        });
+    });
+
+    test('Follows filtering', async ({ page }) => {
+        await page.evaluate(async () => {
+            const grid = (window as any).Grid.grids[0];
+            await grid.update({
+                columnDefaults: { filtering: { enabled: true } }
+            });
+            grid.charting.createChart({
+                columns: ['region', 'sales'],
+                type: 'column',
+                renderTo: 'chart'
+            });
+            await grid.viewport.getColumn('sales').filtering
+                .set('15', 'greaterThan');
+        });
+
+        await expect.poll(async () => (await getChart(page)).categories)
+            .toEqual(['North', 'East']);
+        expect((await getChart(page)).data).toEqual([30, 20]);
+    });
+
+    test('Follows cell edits when not sorted or filtered', async ({ page }) => {
+        await page.evaluate(async () => {
+            const grid = (window as any).Grid.grids[0];
+            grid.charting.createChart({
+                columns: ['region', 'sales'],
+                type: 'column',
+                renderTo: 'chart'
+            });
+            await grid.viewport.rows[1].cells
+                .find((c: any) => c.column.id === 'sales')
+                .setValue(50, true);
+        });
+
+        await expect.poll(async () => (await getChart(page)).data)
+            .toEqual([30, 50, 20]);
+    });
+
+    test('Keeps a snapshot when live is off', async ({ page }) => {
+        await page.evaluate(async () => {
+            const grid = (window as any).Grid.grids[0];
+            grid.charting.createChart({
+                columns: ['region', 'sales'],
+                type: 'column',
+                renderTo: 'chart',
+                live: false
+            });
+            await grid.viewport.getColumn('sales').sorting.setOrder('asc');
+        });
+
+        expect((await getChart(page)).categories)
+            .toEqual(['North', 'South', 'East']);
+    });
+
+    test('Stops following once the popup chart is closed', async ({ page }) => {
+        const errors: Array<Error> = [];
+        page.on('pageerror', (error: Error) => errors.push(error));
+
+        await page.evaluate(async () => {
+            const grid = (window as any).Grid.grids[0];
+            grid.charting.createChart({ columns: ['region', 'sales'] });
+            grid.charting.popup.hide();
+            await grid.viewport.getColumn('sales').sorting.setOrder('asc');
+        });
+
+        expect(errors).toEqual([]);
+    });
+});

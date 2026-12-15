@@ -183,7 +183,7 @@ SearchComposition.compose(G.Grid);
 CellEditingComposition.compose(G.Table, G.TableCell, G.Column);
 CreditsProComposition.compose(G.Grid);
 ExportingComposition.compose(G.Grid);
-ChartingComposition.compose(G.Grid);
+ChartingComposition.compose(G.Grid, G.Table, G.TableCell);
 ValidatorComposition.compose(G.Table);
 CellRenderersComposition.compose(G.Column);
 PaginationComposition.compose(G.Pagination);

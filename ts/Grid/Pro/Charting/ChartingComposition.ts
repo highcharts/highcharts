@@ -31,6 +31,8 @@ import type {
 } from '../../Core/ContextMenu/ContextMenuTarget';
 import type { MenuItemOptions } from '../../Core/ContextMenu/ContextMenuOptions';
 import type { RowId } from '../../Core/Data/DataProvider';
+import type Table from '../../Core/Table/Table';
+import type TableCell from '../../Core/Table/Body/TableCell';
 import type {
     AfterChartCreateEvent,
     BeforeChartCreateEvent,
@@ -55,10 +57,18 @@ import { addEvent, merge, pushUnique } from '../../../Shared/Utilities.js';
  * Extends the Grid with creating charts from its data.
  *
  * @param GridClass
- * The class to extend.
+ * The Grid class to extend.
+ *
+ * @param TableClass
+ * The Table class, whose row updates update the live charts.
+ *
+ * @param TableCellClass
+ * The TableCell class, whose edits update the live charts.
  */
 export function compose(
-    GridClass: typeof Grid
+    GridClass: typeof Grid,
+    TableClass: typeof Table,
+    TableCellClass: typeof TableCell
 ): void {
     if (!pushUnique(Globals.composed, 'Charting')) {
         return;
@@ -128,6 +138,9 @@ export function compose(
     addEvent(HeaderCell, 'afterRender', attachHeaderMenu);
     addEvent(GridClass, 'beforeChartCreate', onBeforeChartCreate);
     addEvent(GridClass, 'afterChartCreate', onAfterChartCreate);
+    addEvent(TableClass, 'beforeInit', onTableBeforeInit);
+    addEvent(TableClass, 'afterInit', updateLiveCharts);
+    addEvent(TableCellClass, 'afterDataMutation', onCellAfterDataMutation);
 }
 
 /**
@@ -323,6 +336,33 @@ function initCharting(this: Grid): void {
  */
 function destroyCharting(this: Grid): void {
     this.charting?.destroy();
+}
+
+/**
+ * Updates the live charts after every update of the table rows, which
+ * follows sorting, filtering and changes in the data table.
+ */
+function onTableBeforeInit(this: Table): void {
+    this.afterUpdateRowsHooks.push((): Promise<void> => {
+        this.grid.charting?.updateLiveCharts();
+        return Promise.resolve();
+    });
+}
+
+/**
+ * Updates the live charts when the table is rendered anew, such as after
+ * `grid.update()`.
+ */
+function updateLiveCharts(this: Table): void {
+    this.grid.charting?.updateLiveCharts();
+}
+
+/**
+ * Updates the live charts after a cell edit, which does not update the table
+ * rows when the Grid is neither sorted nor filtered.
+ */
+function onCellAfterDataMutation(this: TableCell): void {
+    this.column.viewport.grid.charting?.scheduleLiveChartsUpdate();
 }
 
 /**

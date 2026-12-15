@@ -70,6 +70,16 @@ export interface ChartingOptions {
     enabled?: boolean;
 
     /**
+     * Whether charts follow the Grid data. A live chart updates when rows are
+     * sorted, filtered, edited or changed in the data table, and keeps
+     * charting the same columns and rows. Options set on the chart, such as
+     * in the `beforeChartCreate` event, are kept.
+     *
+     * @default true
+     */
+    live?: boolean;
+
+    /**
      * The chart types to offer, in order of preference. Types that do not fit
      * the selected data are left out.
      *
@@ -93,6 +103,11 @@ export interface CreateChartOptions {
      * to data.
      */
     columns?: Array<string>;
+
+    /**
+     * Whether the chart follows the Grid data. Defaults to `charting.live`.
+     */
+    live?: boolean;
 
     /**
      * The element, or its id, to render the chart in. When not set, the chart

@@ -129,6 +129,43 @@ function getRowIndexes(
 
 /* *
  *
+ *  Declarations
+ *
+ * */
+
+/**
+ * A chart that follows the Grid data.
+ */
+interface LiveChart {
+    /**
+     * The chart.
+     */
+    chart: AnyRecord;
+
+    /**
+     * The ids of the charted columns.
+     */
+    columns: Array<string>;
+
+    /**
+     * The ids of the charted rows, or `undefined` for every row.
+     */
+    rows?: Array<RowId>;
+
+    /**
+     * The number of generated series, updated in order.
+     */
+    seriesCount: number;
+
+    /**
+     * The chart type.
+     */
+    type: ChartingChartType;
+}
+
+
+/* *
+ *
  *  Class
  *
  * */
@@ -149,6 +186,7 @@ class Charting {
      */
     public static defaultOptions: ChartingOptions = {
         enabled: false,
+        live: true,
         types: [
             'line', 'area', 'column', 'stackedColumn', 'bar', 'pie',
             'scatter', 'bubble'
@@ -204,6 +242,16 @@ class Charting {
      * @internal
      */
     public headerMenus: Map<HeaderCell, () => void> = new Map();
+
+    /**
+     * The charts that follow the Grid data.
+     */
+    private liveCharts: Array<LiveChart> = [];
+
+    /**
+     * The timer of a scheduled live chart update.
+     */
+    private updateTimer?: number;
 
 
     /* *
@@ -304,11 +352,24 @@ class Charting {
             return;
         }
 
+        const live = options.live ?? grid.options?.charting?.live ??
+            Charting.defaultOptions.live;
+
         const create = (container: string | HTMLElement): AnyRecord => {
             const chart: AnyRecord = H.chart(
                 container,
                 beforeEvent.chartOptions
             );
+
+            if (live) {
+                this.liveCharts.push({
+                    chart,
+                    columns: columnIds,
+                    rows: options.rows?.slice(),
+                    seriesCount: generated.series.length,
+                    type
+                });
+            }
 
             fireEvent(grid, 'afterChartCreate', {
                 chart,
@@ -332,6 +393,62 @@ class Charting {
     }
 
     /**
+     * Updates the live charts with the Grid data, as it is presented after
+     * sorting and filtering. Charts that were destroyed stop following the
+     * Grid.
+     *
+     * A chart is left as it is when its columns no longer give the same
+     * series, for example when one of them was removed from the Grid.
+     */
+    public updateLiveCharts(): void {
+        clearTimeout(this.updateTimer);
+        delete this.updateTimer;
+
+        // A destroyed chart has its properties deleted.
+        this.liveCharts = this.liveCharts.filter(
+            (live): boolean => !!live.chart.options
+        );
+
+        for (const live of this.liveCharts) {
+            const { chart } = live;
+            const columns = this.getChartColumns(live.columns, live.rows);
+            const generated = columns.length === live.columns.length ?
+                buildChartOptions(columns, live.type) :
+                void 0;
+            const series: Array<AnyRecord> = generated?.series || [];
+
+            if (series.length !== live.seriesCount) {
+                continue;
+            }
+
+            const categories = generated?.xAxis?.categories;
+            if (categories) {
+                chart.xAxis[0]?.setCategories(categories, false);
+            }
+
+            series.forEach((options, i): void => {
+                chart.series[i]?.setData(options.data, false);
+            });
+
+            chart.redraw();
+        }
+    }
+
+    /**
+     * Updates the live charts once the current task is done, so that several
+     * changes in a row update them once.
+     *
+     * @internal
+     */
+    public scheduleLiveChartsUpdate(): void {
+        if (this.liveCharts.length && this.updateTimer === void 0) {
+            this.updateTimer = setTimeout(
+                (): void => this.updateLiveCharts()
+            ) as unknown as number;
+        }
+    }
+
+    /**
      * Detaches the context menus of the column headers.
      *
      * @internal
@@ -345,6 +462,9 @@ class Charting {
      * Destroys the charting controller and the chart popup.
      */
     public destroy(): void {
+        clearTimeout(this.updateTimer);
+        delete this.updateTimer;
+        this.liveCharts.length = 0;
         this.detachHeaderMenus();
         this.popup?.hide();
         delete this.popup;
