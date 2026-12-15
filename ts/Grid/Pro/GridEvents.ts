@@ -97,7 +97,8 @@ function compose(
         'beforeUpdate',
         'afterUpdate',
         'beforeRedraw',
-        'afterRedraw'
+        'afterRedraw',
+        'afterCellSelectionChange'
     ] as const).forEach((name): void => {
         addEvent(GridClass, name, (e: GridEvent<Grid>): void => {
             const grid = e.target;

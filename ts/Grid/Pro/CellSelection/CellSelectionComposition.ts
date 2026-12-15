@@ -26,13 +26,14 @@
 import type Grid from '../../Core/Grid';
 import type HeaderCell from '../../Core/Table/Header/HeaderCell';
 import type Table from '../../Core/Table/Table';
-import type { CellPosition, CellSelectionChangeEvent } from './CellSelectionOptions';
+import type { CellPosition } from './CellSelectionOptions';
 import type { GridEvent } from '../../Core/GridUtils';
 
 import CellSelectionController, {
     classNames
 } from './CellSelectionController.js';
 import { defaultOptions } from '../../Core/Defaults.js';
+import { changeFocusKeys } from '../../Core/Table/Cell.js';
 import TableCell from '../../Core/Table/Body/TableCell.js';
 import Globals, { isMac } from '../../Core/Globals.js';
 import { addEvent, merge, pushUnique } from '../../../Shared/Utilities.js';
@@ -49,16 +50,6 @@ import { addEvent, merge, pushUnique } from '../../../Shared/Utilities.js';
  * start a range.
  */
 const interactiveSelector = 'input, select, button, a, textarea';
-
-/**
- * The rows and columns each arrow key moves the end of a range by.
- */
-const arrowKeys: Record<string, [number, number]> = {
-    ArrowDown: [1, 0],
-    ArrowUp: [-1, 0],
-    ArrowLeft: [0, -1],
-    ArrowRight: [0, 1]
-};
 
 /**
  * The header elements already listening for column selection clicks.
@@ -103,37 +94,32 @@ export function compose(
         }
     });
 
-    addEvent(GridClass, 'beforeLoad', initCellSelection);
-    addEvent(GridClass, 'afterCellSelectionChange', onSelectionChange);
+    addEvent(GridClass, 'beforeLoad', function (): void {
+        this.cellSelection = new CellSelectionController(this);
+    });
     addEvent(TableClass, 'afterInit', initTable);
     addEvent(TableCellClass, 'mouseDown', onCellMouseDown);
     addEvent(TableCellClass, 'mouseOver', onCellMouseOver);
-    addEvent(TableCellClass, 'afterRender', onCellRender);
+    addEvent(TableCellClass, 'afterRender', function (): void {
+        getController(this)?.syncCell(this, this.row.id);
+    });
     addEvent(HeaderCellClass, 'afterRender', onHeaderRender);
 }
 
 /**
- * Returns the position of a cell, or `undefined` for cells that cannot be
- * part of a range: cells of mirror rows in pinned sections, which carry their
- * section index instead of the presentation index.
+ * Return a cell's position outside pinned and summary sections.
  *
  * @param cell
  * The cell.
  *
  * @return
- * The cell position.
+ * The position in the presentation table, if any.
  */
 function getPosition(cell: TableCell): CellPosition | undefined {
-    const row = cell.row;
-
-    if ((row as { bodySectionId?: string }).bodySectionId !== void 0) {
-        return;
+    const { row, column } = cell;
+    if (row.bodySectionId === void 0) {
+        return { rowIndex: row.index, columnId: column.id };
     }
-
-    return {
-        rowIndex: row.index,
-        columnId: cell.column.id
-    };
 }
 
 /**
@@ -152,23 +138,6 @@ function getController(
     const controller = cell.row.viewport.grid.cellSelection;
 
     return controller?.isEnabled() ? controller : void 0;
-}
-
-/**
- * Creates the cell selection controller of the Grid.
- */
-function initCellSelection(this: Grid): void {
-    this.cellSelection = new CellSelectionController(this);
-}
-
-/**
- * Calls the `afterCellSelectionChange` event callback from the options.
- *
- * @param e
- * The event payload.
- */
-function onSelectionChange(this: Grid, e: CellSelectionChangeEvent): void {
-    this.options?.events?.afterCellSelectionChange?.call(this, e);
 }
 
 /**
@@ -207,14 +176,12 @@ function onCellMouseDown(
 ): void {
     const controller = getController(this);
     const originalEvent = e.originalEvent;
-    const position = getPosition(this);
+    const position = controller && getPosition(this);
     const target = originalEvent?.target;
 
     if (
-        !controller ||
         !position ||
-        !originalEvent ||
-        originalEvent.button !== 0 ||
+        originalEvent?.button !== 0 ||
         (target instanceof Element && target.closest(interactiveSelector))
     ) {
         return;
@@ -237,9 +204,9 @@ function onCellMouseDown(
  */
 function onCellMouseOver(this: TableCell): void {
     const controller = getController(this);
-    const position = getPosition(this);
+    const position = controller?.dragging && getPosition(this);
 
-    if (controller?.dragging && position) {
+    if (position) {
         controller.extendRange(position);
     }
 }
@@ -256,10 +223,10 @@ function onCellMouseOver(this: TableCell): void {
  */
 function onCellKeyDown(cell: TableCell, e: KeyboardEvent): void {
     const controller = getController(cell);
-    const position = getPosition(cell);
-    const direction = arrowKeys[e.key];
+    const position = controller && getPosition(cell);
+    const direction = changeFocusKeys[e.key];
 
-    if (!controller || !position) {
+    if (!position) {
         return;
     }
 
@@ -268,13 +235,6 @@ function onCellKeyDown(cell: TableCell, e: KeyboardEvent): void {
     } else if (direction && e.shiftKey) {
         controller.moveRangeEnd(position, direction[0], direction[1]);
     }
-}
-
-/**
- * Applies the selected state to a cell rendered or reused for another row.
- */
-function onCellRender(this: TableCell): void {
-    getController(this)?.syncCell(this, this.row.id);
 }
 
 /**

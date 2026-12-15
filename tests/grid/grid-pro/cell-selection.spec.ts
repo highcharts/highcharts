@@ -6,9 +6,7 @@ const cell = (row: number, column: string): string =>
 test.describe('Selecting cell ranges and columns', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/grid-pro/e2e/cell-selection/');
-        await page.waitForFunction(
-            () => !!(window as any).Grid?.grids?.[0]?.viewport
-        );
+        await page.waitForFunction(() => !!window.Grid?.grids?.[0]?.viewport);
     });
 
     const getSelection = (page: any): Promise<any> => page.evaluate(
@@ -16,21 +14,38 @@ test.describe('Selecting cell ranges and columns', () => {
     );
 
     test('Selects a range by dragging, and clears it on a click', async ({ page }) => {
+        const changes = await page.evaluateHandle(async () => {
+            const grid = (window as any).Grid.grids[0];
+            const events: unknown[] = [];
+            await grid.update({
+                events: {
+                    afterCellSelectionChange(e: { selection?: unknown }) {
+                        events.push([this === grid, e.selection]);
+                    }
+                }
+            });
+            return events;
+        });
+
         await page.locator(cell(0, 'sales')).hover();
         await page.mouse.down();
         await page.locator(cell(1, 'cost')).hover();
         await page.mouse.up();
 
-        await expect.poll(() => getSelection(page)).toEqual({
+        const range = {
             columns: ['sales', 'cost'],
             rows: [0, 1]
-        });
+        };
+        await expect.poll(() => getSelection(page)).toEqual(range);
         await expect(page.locator('td.hcg-cell-selected')).toHaveCount(4);
 
         await page.locator(cell(2, 'region')).click();
 
         await expect.poll(() => getSelection(page)).toBeUndefined();
         await expect(page.locator('td.hcg-cell-selected')).toHaveCount(0);
+        expect(await changes.jsonValue()).toEqual([
+            [true, range], [true, void 0]
+        ]);
     });
 
     test('Extends a range with Shift and the arrow keys', async ({ page }) => {
