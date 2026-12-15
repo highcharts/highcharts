@@ -70,9 +70,7 @@ function warn(message: string): void {
 
 
 /**
- * Returns the display name of a column, resolved from its header options the
- * way the header cell renders it, as plain text. Unlike the header element,
- * it is there for columns that column virtualization has not rendered.
+ * Resolve a plain-text name from header options, including offscreen columns.
  *
  * @param column
  * The column.
@@ -112,7 +110,7 @@ function getRowIndexes(
     idColumn?: string
 ): Array<number> {
     const ids = new Set(rowIds);
-    const idValues = idColumn ? dataTable.getColumn(idColumn) : void 0;
+    const idValues = idColumn ? dataTable.getColumn(idColumn, true) : void 0;
     const indexes: Array<number> = [];
 
     for (let i = 0, iEnd = dataTable.getRowCount(); i < iEnd; ++i) {
@@ -297,9 +295,7 @@ class Charting {
         columnIds?: Array<string>,
         rows?: Array<RowId> | 'selected'
     ): Array<ChartingChartType> {
-        return this.recommend(
-            this.getChartColumns(columnIds, this.resolveRows(rows))
-        );
+        return this.recommend(this.getChartColumns(columnIds, rows));
     }
 
     /**
@@ -327,17 +323,12 @@ class Charting {
             return;
         }
 
-        const columns = this.getChartColumns(
-            options.columns,
-            this.resolveRows(options.rows)
-        );
+        const columns = this.getChartColumns(options.columns, options.rows);
         const type = options.type ?? this.recommend(columns)[0];
         const generated = type && buildChartOptions(columns, type);
 
-        if (!type || !generated) {
-            warn(
-                'The columns hold no numbers to chart.'
-            );
+        if (!generated) {
+            warn('The columns hold no numbers to chart.');
             return;
         }
 
@@ -401,12 +392,8 @@ class Charting {
     }
 
     /**
-     * Updates the live charts with the Grid data, as it is presented after
-     * sorting and filtering. Charts that were destroyed stop following the
-     * Grid.
-     *
-     * A chart is left as it is when its columns no longer give the same
-     * series, for example when one of them was removed from the Grid.
+     * Update live series data and categories. Skip charts with missing columns
+     * or a different series count. Stop tracking destroyed charts.
      */
     public updateLiveCharts(): void {
         clearTimeout(this.updateTimer);
@@ -419,10 +406,7 @@ class Charting {
 
         for (const live of this.liveCharts) {
             const { chart } = live;
-            const columns = this.getChartColumns(
-                live.columns,
-                this.resolveRows(live.rows)
-            );
+            const columns = this.getChartColumns(live.columns, live.rows);
             const generated = columns.length === live.columns.length ?
                 buildChartOptions(columns, live.type) :
                 void 0;
@@ -493,9 +477,8 @@ class Charting {
     }
 
     /**
-     * Returns the chart types that fit the columns, limited to the types in
-     * `charting.types` and, once Highcharts is loaded, to the types its loaded
-     * modules can draw, such as `bubble`, which needs `highcharts-more.js`.
+     * Limit recommendations to allowed types and, when Highcharts is loaded,
+     * types supported by its loaded modules.
      *
      * @param columns
      * The columns prepared for charting.
@@ -516,51 +499,35 @@ class Charting {
     }
 
     /**
-     * Resolves the rows to chart to their ids.
-     *
-     * @param rows
-     * The ids of the rows, `'selected'` for the selected rows, or `undefined`
-     * for every row.
-     *
-     * @return
-     * The ids of the rows, or `undefined` for every row.
-     */
-    private resolveRows(
-        rows?: Array<RowId> | 'selected'
-    ): Array<RowId> | undefined {
-        if (rows !== 'selected') {
-            return rows;
-        }
-
-        const selected = this.grid.rowSelection?.getSelectedRowIds();
-        return selected?.length ? selected : void 0;
-    }
-
-    /**
      * Collects the values of the columns as the Grid presents them, after
      * sorting and filtering.
      *
      * @param columnIds
      * The ids of the columns. Defaults to every enabled column bound to data.
      *
-     * @param rowIds
-     * The ids of the rows. Defaults to every row after sorting and filtering.
+     * @param rows
+     * Row IDs, `'selected'` to follow selection, or `undefined` for all rows.
      *
      * @return
      * The columns prepared for charting.
      */
     private getChartColumns(
         columnIds?: Array<string>,
-        rowIds?: Array<RowId>
+        rows?: CreateChartOptions['rows']
     ): Array<ChartColumn> {
         const { grid } = this;
+        if (rows === 'selected') {
+            const selected = grid.rowSelection?.getSelectedRowIds();
+            rows = selected?.length ? selected : void 0;
+        }
+
         const { columnPolicy, dataProvider, viewport } = grid;
-        const dataTable = dataProvider instanceof LocalDataProvider ?
-            dataProvider.getDataTable(true) :
-            void 0;
+        const local = dataProvider instanceof LocalDataProvider ?
+            dataProvider : void 0;
+        const dataTable = local?.getDataTable(true);
         const result: Array<ChartColumn> = [];
 
-        if (!dataTable || !(dataProvider instanceof LocalDataProvider)) {
+        if (!dataTable || !local) {
             warn(
                 'Charts can only be created from a local ' +
                 'data provider.'
@@ -568,29 +535,29 @@ class Charting {
             return result;
         }
 
-        const rowIndexes = rowIds && getRowIndexes(
-            dataTable,
-            rowIds,
-            dataProvider.options.idColumn
+        const rowIndexes = rows && getRowIndexes(
+            dataTable, rows, local.options.idColumn
         );
 
         for (const columnId of columnIds ?? grid.enabledColumns ?? []) {
             const sourceId = columnPolicy.getColumnSourceId(columnId);
-            const values = sourceId && dataTable.getColumn(sourceId);
+            const values = sourceId && dataTable.getColumn(sourceId, true);
             const column = viewport?.getColumn(columnId);
 
             if (!values || !column) {
                 continue;
             }
 
+            const data = rowIndexes ?
+                rowIndexes.map((i): DataTableCellType => values[i]) :
+                Array.from(values);
+
             result.push({
                 id: columnId,
                 name: getColumnName(column),
                 dataType: column.dataType,
                 format: column.options.cells?.format,
-                values: rowIndexes ?
-                    rowIndexes.map((i): DataTableCellType => values[i]) :
-                    Array.from(values)
+                values: data
             });
         }
 

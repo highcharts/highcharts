@@ -148,10 +148,13 @@ export function recommend(
     }
 
     if (dimension) {
-        if (measureCount === 1 && isPieFriendly(measures[0])) {
-            return ['column', 'pie', 'bar', 'line'];
-        }
-        return ['column', 'stackedColumn', 'bar', 'line', 'area'];
+        const { values } = measures[0];
+        const pie = measureCount === 1 && values.length <= maxPieSlices &&
+            !values.some((v): boolean => typeof v === 'number' && v < 0);
+
+        return pie ?
+            ['column', 'pie', 'bar', 'line'] :
+            ['column', 'stackedColumn', 'bar', 'line', 'area'];
     }
 
     // Numbers only
@@ -165,31 +168,6 @@ export function recommend(
         default:
             return ['line', 'column', 'area'];
     }
-}
-
-/**
- * Whether the column values fit a pie chart: a few values, none negative.
- *
- * @param column
- * The numeric column.
- *
- * @return
- * Whether to recommend a pie chart.
- */
-function isPieFriendly(column: ChartColumn): boolean {
-    const { values } = column;
-
-    if (values.length > maxPieSlices) {
-        return false;
-    }
-
-    for (const value of values) {
-        if (typeof value === 'number' && value < 0) {
-            return false;
-        }
-    }
-
-    return true;
 }
 
 

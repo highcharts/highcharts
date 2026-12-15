@@ -29,6 +29,7 @@ import type { ChartColumn } from './ChartRecommender';
 import type { ChartingChartType } from './ChartingOptions';
 
 import { getColumnRoles } from './ChartRecommender.js';
+import { isNumber, isString } from '../../../Shared/Utilities.js';
 
 
 /* *
@@ -56,26 +57,11 @@ export function getSeriesType(type: ChartingChartType): string {
  * @param value
  * The cell value.
  *
- * @param datetime
- * Whether the value is a date, so that date strings are parsed.
- *
  * @return
  * The number, or `null` when the value is not a number.
  */
-function toNumber(
-    value: DataTableCellType,
-    datetime?: boolean
-): number | null {
-    if (typeof value === 'number') {
-        return isFinite(value) ? value : null;
-    }
-
-    if (datetime && typeof value === 'string') {
-        const time = Date.parse(value);
-        return isNaN(time) ? null : time;
-    }
-
-    return null;
+function toNumber(value: DataTableCellType): number | null {
+    return isNumber(value) ? value : null;
 }
 
 /**
@@ -91,9 +77,7 @@ function toNumber(
  * The category name.
  */
 function toCategory(value: DataTableCellType, index: number): string {
-    return value === null || value === void 0 || value === '' ?
-        `#${index + 1}` :
-        String(value);
+    return String(value ?? '') || `#${index + 1}`;
 }
 
 /**
@@ -156,41 +140,35 @@ function buildCartesian(
     measures: Array<ChartColumn>,
     dimension?: ChartColumn
 ): AnyRecord {
-    if (dimension?.dataType === 'datetime') {
-        const times = dimension.values.map(
-            (value): number | null => toNumber(value, true)
-        );
+    const xAxis: AnyRecord = dimension ?
+        { title: { text: dimension.name } } : {};
+    let times: Array<[number, number]> | undefined;
 
-        return {
-            xAxis: { type: 'datetime', title: { text: dimension.name } },
-            series: measures.map((measure): AnyRecord => ({
-                type,
-                name: measure.name,
-                ...seriesTooltip(measure),
-                data: times
-                    .map((time, i): Array<number | null> => [
-                        time,
-                        toNumber(measure.values[i])
-                    ])
-                    .filter((point): boolean => point[0] !== null)
-                    // Time series read left to right, whatever the Grid sort.
-                    .sort((a, b): number => (a[0] || 0) - (b[0] || 0))
-            }))
-        };
+    if (dimension?.dataType === 'datetime') {
+        xAxis.type = 'datetime';
+        times = [];
+        const { values } = dimension;
+        for (let i = 0; i < values.length; ++i) {
+            const value = values[i];
+            const time = isString(value) ? Date.parse(value) : value;
+            if (isNumber(time)) {
+                times.push([time, i]);
+            }
+        }
+        times.sort(([a], [b]): number => a - b);
+    } else if (dimension) {
+        xAxis.categories = dimension.values.map(toCategory);
     }
 
     return {
-        xAxis: dimension ? {
-            categories: dimension.values.map(toCategory),
-            title: { text: dimension.name }
-        } : {},
+        xAxis,
         series: measures.map((measure): AnyRecord => ({
             type,
             name: measure.name,
             ...seriesTooltip(measure),
-            data: measure.values.map(
-                (value): number | null => toNumber(value)
-            )
+            data: times ? times.map(([time, i]): Array<number | null> => [
+                time, toNumber(measure.values[i])
+            ]) : measure.values.map(toNumber)
         }))
     };
 }
@@ -306,7 +284,7 @@ export function buildChartOptions(
     }
 
     const series: Array<AnyRecord> = config.series;
-    const singleMeasure = type === 'pie' || series.length === 1;
+    const singleMeasure = series.length === 1;
 
     const options: AnyRecord = {
         chart: { type: seriesType },

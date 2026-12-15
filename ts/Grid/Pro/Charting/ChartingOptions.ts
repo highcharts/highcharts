@@ -56,14 +56,12 @@ export interface ChartingOptions {
     chartOptions?: AnyRecord;
 
     /**
-     * Whether to offer charts in the context menus. Right-clicking a cell
-     * charts its column against the first non-numeric column, and
-     * right-clicking a column header charts that column. Both chart the
-     * selected rows if any, otherwise all rows. Requires Highcharts to be
-     * loaded.
+     * Enable charts in cell and header menus. Requires Highcharts. A cell
+     * range takes precedence over selected rows. With neither, the chart
+     * includes all rows. Numeric columns pair with the first non-numeric
+     * data column.
      *
-     * The `createChart` menu item can also be placed in
-     * `cells.contextMenu.items` like any other registered item.
+     * Custom cell menus can include `createChart` in `cells.contextMenu.items`.
      *
      * @default false
      */
@@ -116,14 +114,9 @@ export interface CreateChartOptions {
     renderTo?: string | HTMLElement;
 
     /**
-     * The rows to chart. The rows are charted in the order the Grid presents
-     * them, and rows filtered out are left out. Defaults to every row after
-     * sorting and filtering.
-     *
-     * Set to `'selected'` to chart the rows selected with row selection, or
-     * every row when none is selected. A live chart then follows the row
-     * selection. An array of row ids charts those rows only, whatever the
-     * user selects.
+     * Rows to chart in Grid order after filtering. Defaults to all rows.
+     * An array of row IDs fixes the set. With `'selected'`, live charts follow
+     * row selection and include all rows when the selection is empty.
      */
     rows?: Array<RowId> | 'selected';
 
@@ -203,17 +196,14 @@ declare module '../../Core/Options' {
          */
         charting?: {
             /**
-             * The label of the column header menu item that charts the
-             * column.
+             * The header menu label for charting a column.
              *
              * @default 'Chart this column'
              */
             chartColumn?: string;
 
             /**
-             * The label of the context menu item that charts the selected
-             * cells, shown instead of `chartColumn` or `createChart` when the
-             * menu is opened inside the selection.
+             * Replaces `chartColumn` or `createChart` inside the selection.
              *
              * @default 'Chart selection'
              */
@@ -232,8 +222,7 @@ declare module '../../Core/Options' {
             closeChart?: string;
 
             /**
-             * The label of the cell context menu item that opens the chart
-             * types.
+             * The cell menu label for choosing a chart type.
              *
              * @default 'Create chart'
              */
@@ -245,15 +234,13 @@ declare module '../../Core/Options' {
 declare module '../GridEvents' {
     interface GridEvents {
         /**
-         * Callback function to be called before a chart is created from the
-         * Grid data. Change `event.chartOptions` to customize the chart, or
-         * call `event.preventDefault()` to cancel it.
+         * Fires before chart creation. Edit `event.chartOptions` to customize
+         * the chart or call `event.preventDefault()` to cancel.
          */
         beforeChartCreate?: (this: Grid, e: BeforeChartCreateEvent) => void;
 
         /**
-         * Callback function to be called after a chart was created from the
-         * Grid data.
+         * Fires after chart creation.
          */
         afterChartCreate?: (this: Grid, e: AfterChartCreateEvent) => void;
     }

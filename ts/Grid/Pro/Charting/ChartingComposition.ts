@@ -33,10 +33,10 @@ import type { MenuItemOptions } from '../../Core/ContextMenu/ContextMenuOptions'
 import type { RowId } from '../../Core/Data/DataProvider';
 import type Table from '../../Core/Table/Table';
 import type TableCell from '../../Core/Table/Body/TableCell';
+import type { CellSelection } from '../CellSelection/CellSelectionOptions';
 import type {
     AfterChartCreateEvent,
-    BeforeChartCreateEvent,
-    CreateChartOptions
+    BeforeChartCreateEvent
 } from './ChartingOptions';
 
 import Charting from './Charting.js';
@@ -118,30 +118,49 @@ export function compose(
                 context.target.column.id,
                 context.target.cell.row.id
             ),
-        label: (context): string => {
-            const { grid, target } = context;
+        label: ({ grid, target }): string => {
             const lang = grid.options?.lang?.charting;
 
             return (
-                isInSelection(grid, target.column.id, target.cell.row.id) ?
+                getMenuSelection(grid, target.column.id, target.cell.row.id) ?
                     lang?.chartSelection :
                     lang?.createChart
             ) || '';
         },
-        targets: ['cell'],
         visible: (context): boolean => isMenuEnabled(context.grid)
     });
 
-    addEvent(GridClass, 'beforeLoad', initCharting);
-    addEvent(GridClass, 'beforeDestroy', destroyCharting);
-    addEvent(GridClass, 'beforeRenderViewport', detachHeaderMenus);
+    addEvent(GridClass, 'beforeLoad', function (): void {
+        this.charting = new Charting(this);
+    });
+    addEvent(GridClass, 'beforeDestroy', function (): void {
+        this.charting?.destroy();
+    });
+    addEvent(GridClass, 'beforeRenderViewport', function (): void {
+        this.charting?.detachHeaderMenus();
+    });
     addEvent(HeaderCell, 'afterRender', attachHeaderMenu);
-    addEvent(GridClass, 'beforeChartCreate', onBeforeChartCreate);
-    addEvent(GridClass, 'afterChartCreate', onAfterChartCreate);
-    addEvent(GridClass, 'afterRowSelectionChange', onRowSelectionChange);
+    addEvent(GridClass, 'beforeChartCreate', function (
+        this: Grid, e: BeforeChartCreateEvent
+    ): void {
+        this.options?.events?.beforeChartCreate?.call(this, e);
+    });
+    addEvent(GridClass, 'afterChartCreate', function (
+        this: Grid, e: AfterChartCreateEvent
+    ): void {
+        this.options?.events?.afterChartCreate?.call(this, e);
+    });
+    addEvent(GridClass, 'afterRowSelectionChange', function (): void {
+        this.charting?.onRowSelectionChange();
+    });
     addEvent(TableClass, 'beforeInit', onTableBeforeInit);
-    addEvent(TableClass, 'afterInit', updateLiveCharts);
-    addEvent(TableCellClass, 'afterDataMutation', onCellAfterDataMutation);
+    addEvent(TableClass, 'afterInit', function (): void {
+        this.grid.charting?.updateLiveCharts();
+    });
+    // Edits can bypass the table's row update hooks.
+    addEvent(TableCellClass, 'afterDataMutation', function (): void {
+        this.column.viewport.grid.charting?.scheduleLiveChartsUpdate();
+    });
 }
 
 /**
@@ -158,76 +177,68 @@ function isMenuEnabled(grid: Grid): boolean {
 }
 
 /**
- * Returns whether a context menu opened on a cell or column header charts the
- * selected cells: when the cell, or the column, is part of them.
+ * Return the selection if the target cell or header belongs to it.
  *
  * @param grid
  * The Grid.
  *
  * @param columnId
- * The id of the column the menu was opened on.
+ * The target column id.
  *
  * @param rowId
- * The id of the row the menu was opened on. Not set for column headers.
+ * The target row id, omitted for column headers.
  *
  * @return
- * Whether the menu charts the selection.
+ * The matching selection, if any.
  */
-function isInSelection(
+function getMenuSelection(
     grid: Grid,
     columnId: string,
     rowId?: RowId
-): boolean {
-    const cellSelection = grid.cellSelection;
-    const selection = cellSelection?.getSelection();
+): CellSelection | undefined {
+    const { cellSelection } = grid;
 
-    return !!selection && (
-        rowId === void 0 ?
-            selection.columns.includes(columnId) :
-            !!cellSelection?.isCellSelected(rowId, columnId)
-    );
+    if (rowId !== void 0) {
+        return cellSelection?.isCellSelected(rowId, columnId) ?
+            cellSelection.getSelection() : void 0;
+    }
+
+    const selection = cellSelection?.getSelection();
+    return selection?.columns.includes(columnId) ? selection : void 0;
 }
 
 /**
- * Returns what a context menu opened on a cell or column header charts.
- *
- * When the cell or column is part of the selected cells, the selection is
- * charted, otherwise the column. Columns holding only numbers get the first
- * non-numeric column as their dimension, and columns holding no numbers get
- * every numeric column. Unless a cell range is selected, the selected rows
- * are charted if any, otherwise all rows.
+ * Return chart types for the selection or target column. Pair numeric columns
+ * with the first bound non-numeric column and non-numeric columns with all
+ * numeric columns. A cell range takes precedence over selected rows.
  *
  * @param grid
  * The Grid.
  *
  * @param columnId
- * The id of the column the menu was opened on.
+ * The target column id.
  *
  * @param rowId
- * The id of the row the menu was opened on. Not set for column headers.
+ * The target row id, omitted for column headers.
  *
  * @return
- * The columns and rows to chart.
+ * The menu items in recommendation order.
  */
-function getMenuChartData(
+function getChartTypeItems<T extends MenuTarget>(
     grid: Grid,
     columnId: string,
     rowId?: RowId
-): CreateChartOptions {
+): Array<MenuItemOptions<T>> {
+    const { charting, viewport } = grid;
     const columnIds = grid.enabledColumns || [];
     const isNumeric = (id: string): boolean =>
-        grid.viewport?.getColumn(id)?.dataType === 'number';
-    const selection = isInSelection(grid, columnId, rowId) ?
-        grid.cellSelection?.getSelection() :
-        void 0;
-    const selectedRows = grid.rowSelection?.getSelectedRowIds();
-    let columns = selection ? selection.columns : [columnId];
+        viewport?.getColumn(id)?.dataType === 'number';
+    const selection = getMenuSelection(grid, columnId, rowId);
+    let columns = selection?.columns || [columnId];
 
     if (columns.every(isNumeric)) {
-        // Skips columns not bound to data, like the row selection column.
         const dimension = columnIds.find(
-            (id): boolean => !isNumeric(id) &&
-                !!grid.viewport?.getColumn(id)?.data
+            (id): boolean => !isNumeric(id) && !!viewport?.getColumn(id)?.data
         );
 
         if (dimension) {
@@ -237,44 +248,15 @@ function getMenuChartData(
         columns = [...columns, ...columnIds.filter(isNumeric)];
     }
 
-    return {
-        columns,
-        // A cell range charts its own rows, while ticked rows are followed.
-        rows: selection?.rows ||
-            (selectedRows?.length ? 'selected' : void 0)
-    };
-}
-
-/**
- * Returns the menu items creating a chart from a column, one per recommended
- * chart type, best match first.
- *
- * @param grid
- * The Grid.
- *
- * @param columnId
- * The id of the column the menu was opened on.
- *
- * @param rowId
- * The id of the row the menu was opened on. Not set for column headers.
- *
- * @return
- * The menu items, empty when no chart type fits.
- */
-function getChartTypeItems<T extends MenuTarget>(
-    grid: Grid,
-    columnId: string,
-    rowId?: RowId
-): Array<MenuItemOptions<T>> {
-    const { charting } = grid;
-    const data = getMenuChartData(grid, columnId, rowId);
+    const rows = selection?.rows ||
+        (grid.rowSelection?.getSelectedRowIds().length ? 'selected' : void 0);
     const labels = grid.options?.lang?.charting?.chartTypes;
 
-    return (charting?.getRecommendations(data.columns, data.rows) || []).map(
+    return (charting?.getRecommendations(columns, rows) || []).map(
         (type): MenuItemOptions<T> => ({
             label: labels?.[type] || type,
             onClick: (): void => {
-                charting?.createChart({ ...data, type });
+                charting?.createChart({ columns, rows, type });
             }
         })
     );
@@ -304,7 +286,7 @@ function attachHeaderMenu(this: HeaderCell): void {
                 const lang = grid.options?.lang?.charting;
 
                 return (
-                    this.column && isInSelection(grid, this.column.id) ?
+                    this.column && getMenuSelection(grid, this.column.id) ?
                         lang?.chartSelection :
                         lang?.chartColumn
                 ) || '';
@@ -319,28 +301,6 @@ function attachHeaderMenu(this: HeaderCell): void {
 }
 
 /**
- * Detaches the context menus of the column headers before the viewport is
- * rendered again with new header cells.
- */
-function detachHeaderMenus(this: Grid): void {
-    this.charting?.detachHeaderMenus();
-}
-
-/**
- * Creates the charting controller of the Grid.
- */
-function initCharting(this: Grid): void {
-    this.charting = new Charting(this);
-}
-
-/**
- * Destroys the charting controller of the Grid.
- */
-function destroyCharting(this: Grid): void {
-    this.charting?.destroy();
-}
-
-/**
  * Updates the live charts after every update of the table rows, which
  * follows sorting, filtering and changes in the data table.
  */
@@ -349,49 +309,6 @@ function onTableBeforeInit(this: Table): void {
         this.grid.charting?.updateLiveCharts();
         return Promise.resolve();
     });
-}
-
-/**
- * Updates the live charts that follow the row selection.
- */
-function onRowSelectionChange(this: Grid): void {
-    this.charting?.onRowSelectionChange();
-}
-
-/**
- * Updates the live charts when the table is rendered anew, such as after
- * `grid.update()`.
- */
-function updateLiveCharts(this: Table): void {
-    this.grid.charting?.updateLiveCharts();
-}
-
-/**
- * Updates the live charts after a cell edit, which does not update the table
- * rows when the Grid is neither sorted nor filtered.
- */
-function onCellAfterDataMutation(this: TableCell): void {
-    this.column.viewport.grid.charting?.scheduleLiveChartsUpdate();
-}
-
-/**
- * Calls the `beforeChartCreate` event callback from the options.
- *
- * @param e
- * The event payload.
- */
-function onBeforeChartCreate(this: Grid, e: BeforeChartCreateEvent): void {
-    this.options?.events?.beforeChartCreate?.call(this, e);
-}
-
-/**
- * Calls the `afterChartCreate` event callback from the options.
- *
- * @param e
- * The event payload.
- */
-function onAfterChartCreate(this: Grid, e: AfterChartCreateEvent): void {
-    this.options?.events?.afterChartCreate?.call(this, e);
 }
 
 

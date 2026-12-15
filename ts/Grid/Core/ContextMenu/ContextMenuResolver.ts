@@ -225,11 +225,7 @@ function resolveItem(
             (
                 resolveValue(referenced.visible, context) === false ?
                     void 0 :
-                    resolveItems(
-                        resolveValue(referenced.items, context) || [],
-                        context,
-                        seen
-                    )
+                    resolveItems(referenced.items, context, seen)
             ) :
             resolveItem(referenced, context, seen);
 
@@ -249,11 +245,7 @@ function resolveItem(
     };
 
     if (options.items) {
-        const children = resolveItems(
-            resolveValue(options.items, context) || [],
-            context,
-            seen
-        );
+        const children = resolveItems(options.items, context, seen);
 
         // A branch nobody can reach is not worth a line in the menu.
         if (!children.length) {
@@ -298,13 +290,13 @@ function resolveItem(
  * divide, which is what a list filtered by visibility tends to leave behind.
  */
 function resolveItems(
-    items: Array<MenuItemOptions | MenuItemId>,
+    items: MenuItemOptions['items'],
     context: MenuContext,
     seen: Set<string> = new Set()
 ): ResolvedMenuItem[] {
     const resolved: ResolvedMenuItem[] = [];
 
-    for (const item of items) {
+    for (const item of resolveValue(items, context) || []) {
         const result = resolveItem(item, context, seen);
         const entries = Array.isArray(result) ?
             result :

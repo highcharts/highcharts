@@ -1,13 +1,27 @@
 import { test, expect } from '~/fixtures.ts';
+import type { Page } from '@playwright/test';
+
+const cell = (row: number, column: string): string =>
+    `tbody tr[data-row-index="${row}"] td[data-column-id="${column}"]`;
+
+const getPopupChart = (page: Page) => page.evaluate(() => {
+    const chart = (window as any).Grid.grids[0].charting.popup.chart;
+    return {
+        names: chart.series.map((s: { name: string }) => s.name),
+        types: chart.series.map((s: { type: string }) => s.type),
+        stacking: chart.series[0].options.stacking,
+        categories: chart.xAxis[0].categories,
+        xAxisType: chart.xAxis[0].options.type,
+        points: chart.series[0].points.length
+    };
+});
+
+test.beforeEach(async ({ page }) => {
+    await page.goto('/grid-pro/e2e/create-chart/');
+    await page.waitForFunction(() => !!window.Grid?.grids?.[0]?.viewport);
+});
 
 test.describe('Creating charts from Grid data', () => {
-    test.beforeEach(async ({ page }) => {
-        await page.goto('/grid-pro/e2e/create-chart/');
-        await page.waitForFunction(
-            () => !!(window as any).Grid?.grids?.[0]?.viewport
-        );
-    });
-
     test('Recommends chart types from the column data types', async ({ page }) => {
         const recommendations = await page.evaluate(() => {
             const { charting } = (window as any).Grid.grids[0];
@@ -107,20 +121,23 @@ test.describe('Creating charts from Grid data', () => {
         expect(result.tooltip).toContain('Sales: $30k');
     });
 
-    test('Sorts time series by time', async ({ page }) => {
-        const xValues = await page.evaluate(() => {
+    test('Sorts all time series with their values', async ({ page }) => {
+        const series = await page.evaluate(() => {
             const chart = (window as any).Grid.grids[0].charting.createChart({
-                columns: ['date', 'sales'],
+                columns: ['date', 'sales', 'cost'],
                 renderTo: 'chart'
             });
 
-            return chart.series[0].points.map((p: any) => p.x);
+            type Point = { x: number; y: number };
+            return chart.series.map((s: { points: Point[] }) =>
+                s.points.map(p => [p.x, p.y])
+            );
         });
 
-        expect(xValues).toEqual([
-            Date.UTC(2025, 0, 1),
-            Date.UTC(2025, 1, 1),
-            Date.UTC(2025, 2, 1)
+        const dates = [0, 1, 2].map(month => Date.UTC(2025, month, 1));
+        expect(series).toEqual([
+            [[dates[0], 10], [dates[1], 20], [dates[2], 30]],
+            [[dates[0], 4], [dates[1], 8], [dates[2], 12]]
         ]);
     });
 
@@ -242,16 +259,6 @@ test.describe('Creating charts from Grid data', () => {
         const menuLabels = (): Promise<string[]> => menus.last()
             .locator('.hcg-menu-item').allInnerTexts()
             .then((labels): string[] => labels.map((l): string => l.trim()));
-        const getChart = (): Promise<any> => page.evaluate(() => {
-            const chart = (window as any).Grid.grids[0].charting.popup.chart;
-            return {
-                names: chart.series.map((s: any) => s.name),
-                types: chart.series.map((s: any) => s.type),
-                stacking: chart.series[0].options.stacking,
-                categories: chart.xAxis[0].categories,
-                points: chart.series[0].points.length
-            };
-        });
 
         // A text cell charts every numeric column, for the selected rows,
         // with the recommended types first. Charting is the only feature in
@@ -259,9 +266,7 @@ test.describe('Creating charts from Grid data', () => {
         await page.evaluate(() => {
             (window as any).Grid.grids[0].rowSelection.select([0, 2]);
         });
-        await page.locator(
-            'tbody tr[data-row-index="0"] td[data-column-id="region"]'
-        ).click({ button: 'right' });
+        await page.locator(cell(0, 'region')).click({ button: 'right' });
 
         expect(await menuLabels()).toEqual([
             'Column chart', 'Stacked column chart', 'Bar chart',
@@ -271,7 +276,7 @@ test.describe('Creating charts from Grid data', () => {
             hasText: 'Stacked column chart'
         }).click();
 
-        let chart = await getChart();
+        let chart = await getPopupChart(page);
         expect(chart.names).toEqual(['Sales', 'cost', 'units']);
         expect(chart.stacking).toBe('normal');
         expect(chart.categories).toEqual(['North', 'East']);
@@ -293,24 +298,14 @@ test.describe('Creating charts from Grid data', () => {
             hasText: 'Line chart'
         }).click();
 
-        chart = await getChart();
+        chart = await getPopupChart(page);
         expect(chart.names).toEqual(['Sales']);
         expect(chart.types).toEqual(['line']);
         expect(chart.points).toBe(3);
     });
 });
 
-const cell = (row: number, column: string): string =>
-    `tbody tr[data-row-index="${row}"] td[data-column-id="${column}"]`;
-
 test.describe('Creating charts from selected cells and columns', () => {
-    test.beforeEach(async ({ page }) => {
-        await page.goto('/grid-pro/e2e/create-chart/');
-        await page.waitForFunction(
-            () => !!(window as any).Grid?.grids?.[0]?.viewport
-        );
-    });
-
     test('Charts the selected range from the cell context menu', async ({ page }) => {
         const menus = page.locator('.hcg-popup:not(.hcg-chart-popup)');
 
@@ -324,13 +319,7 @@ test.describe('Creating charts from selected cells and columns', () => {
             hasText: 'Column chart'
         }).first().click();
 
-        const chart = await page.evaluate(() => {
-            const chart = (window as any).Grid.grids[0].charting.popup.chart;
-            return {
-                names: chart.series.map((s: any) => s.name),
-                categories: chart.xAxis[0].categories
-            };
-        });
+        const chart = await getPopupChart(page);
 
         expect(chart.names).toEqual(['Sales', 'cost']);
         expect(chart.categories).toEqual(['South', 'East']);
@@ -356,13 +345,7 @@ test.describe('Creating charts from selected cells and columns', () => {
             hasText: 'Line chart'
         }).click();
 
-        const chart = await page.evaluate(() => {
-            const chart = (window as any).Grid.grids[0].charting.popup.chart;
-            return {
-                names: chart.series.map((s: any) => s.name),
-                xAxisType: chart.xAxis[0].options.type
-            };
-        });
+        const chart = await getPopupChart(page);
 
         expect(chart.names).toEqual(['Sales', 'cost']);
         expect(chart.xAxisType).toBe('datetime');
@@ -370,12 +353,11 @@ test.describe('Creating charts from selected cells and columns', () => {
 });
 
 test.describe('Live charts', () => {
-    test.beforeEach(async ({ page }) => {
-        await page.goto('/grid-pro/e2e/create-chart/');
-        await page.waitForFunction(
-            () => !!(window as any).Grid?.grids?.[0]?.viewport
-        );
-    });
+    const sales = {
+        columns: ['region', 'sales'],
+        type: 'column',
+        renderTo: 'chart'
+    };
 
     const getChart = (page: any): Promise<any> => page.evaluate(() => {
         const chart = (window as any).Highcharts.charts.filter(Boolean).pop();
@@ -387,13 +369,12 @@ test.describe('Live charts', () => {
     });
 
     test('Follows sorting, and keeps the chart options', async ({ page }) => {
-        await page.evaluate(() => (window as any).Grid.grids[0].charting
-            .createChart({
-                columns: ['region', 'sales'],
-                type: 'column',
-                renderTo: 'chart',
+        await page.evaluate(options => {
+            (window as any).Grid.grids[0].charting.createChart({
+                ...options,
                 chartOptions: { title: { text: 'Custom' } }
-            }));
+            });
+        }, sales);
 
         expect(await getChart(page)).toEqual({
             title: 'Custom',
@@ -412,19 +393,15 @@ test.describe('Live charts', () => {
     });
 
     test('Follows filtering', async ({ page }) => {
-        await page.evaluate(async () => {
+        await page.evaluate(async options => {
             const grid = (window as any).Grid.grids[0];
             await grid.update({
                 columnDefaults: { filtering: { enabled: true } }
             });
-            grid.charting.createChart({
-                columns: ['region', 'sales'],
-                type: 'column',
-                renderTo: 'chart'
-            });
+            grid.charting.createChart(options);
             await grid.viewport.getColumn('sales').filtering
                 .set('15', 'greaterThan');
-        });
+        }, sales);
 
         await expect.poll(async () => (await getChart(page)).categories)
             .toEqual(['North', 'East']);
@@ -432,49 +409,35 @@ test.describe('Live charts', () => {
     });
 
     test('Follows cell edits when not sorted or filtered', async ({ page }) => {
-        await page.evaluate(async () => {
+        await page.evaluate(async options => {
             const grid = (window as any).Grid.grids[0];
-            grid.charting.createChart({
-                columns: ['region', 'sales'],
-                type: 'column',
-                renderTo: 'chart'
-            });
+            grid.charting.createChart(options);
             await grid.viewport.rows[1].cells
                 .find((c: any) => c.column.id === 'sales')
                 .setValue(50, true);
-        });
+        }, sales);
 
         await expect.poll(async () => (await getChart(page)).data)
             .toEqual([30, 50, 20]);
     });
 
     test('Keeps a snapshot when live is off', async ({ page }) => {
-        await page.evaluate(async () => {
+        await page.evaluate(async options => {
             const grid = (window as any).Grid.grids[0];
-            grid.charting.createChart({
-                columns: ['region', 'sales'],
-                type: 'column',
-                renderTo: 'chart',
-                live: false
-            });
+            grid.charting.createChart({ ...options, live: false });
             await grid.viewport.getColumn('sales').sorting.setOrder('asc');
-        });
+        }, sales);
 
         expect((await getChart(page)).categories)
             .toEqual(['North', 'South', 'East']);
     });
 
     test('Follows the row selection when charting the selected rows', async ({ page }) => {
-        await page.evaluate(() => {
+        await page.evaluate(options => {
             const grid = (window as any).Grid.grids[0];
             grid.rowSelection.select([0, 1]);
-            grid.charting.createChart({
-                columns: ['region', 'sales'],
-                type: 'column',
-                renderTo: 'chart',
-                rows: 'selected'
-            });
-        });
+            grid.charting.createChart({ ...options, rows: 'selected' });
+        }, sales);
 
         expect((await getChart(page)).categories).toEqual(['North', 'South']);
 
@@ -496,16 +459,11 @@ test.describe('Live charts', () => {
     });
 
     test('Keeps the given row ids whatever rows are selected', async ({ page }) => {
-        await page.evaluate(() => {
+        await page.evaluate(options => {
             const grid = (window as any).Grid.grids[0];
-            grid.charting.createChart({
-                columns: ['region', 'sales'],
-                type: 'column',
-                renderTo: 'chart',
-                rows: [0, 1]
-            });
+            grid.charting.createChart({ ...options, rows: [0, 1] });
             grid.rowSelection.select(2);
-        });
+        }, sales);
 
         expect((await getChart(page)).categories).toEqual(['North', 'South']);
     });
