@@ -4,7 +4,7 @@ import { setupRoutes, test as base } from '~/fixtures.ts';
 import { getSample, transpileTS } from '~/utils.ts';
 import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { glob } from 'glob';
 import ts from 'typescript';
 
@@ -16,7 +16,7 @@ import {
     qunitViewport,
     writeQUnitSetupFile
 } from '~/qunit/page.ts';
-import { getCapturedConsoleLogs } from '~/qunit/utils/console-capture.ts';
+import { createQUnitFailureHandler } from '~/qunit/utils/console-capture.ts';
 import { captureQUnitErrorDetails } from '~/qunit/utils/error-capture.ts';
 import { formatQUnitErrorDetails } from '~/qunit/utils/error-formatter.ts';
 import { waitForQUnitWithTimeout, waitForScriptLoadWithTimeout, attemptTimeoutRecovery, type TimeoutError } from '~/qunit/utils/timeout-handler.ts';
@@ -86,12 +86,16 @@ const test = base.extend<{
         };
         let pendingContext: Promise<BrowserContext> | undefined;
         let shared: WarmPage | undefined;
-        const openPage = async (): Promise<WarmPage> => {
+        const openPage = async (testInfo: TestInfo): Promise<WarmPage> => {
             pendingContext = browser.newContext(options);
             const context = await pendingContext;
             const page = await context.newPage();
             await setupRoutes(page);
-            const source = await initializeWarmPage(page, setupFile);
+            const source = await initializeWarmPage(page, setupFile)
+                .catch(createQUnitFailureHandler(
+                    page, testInfo.title,
+                    getQUnitConsoleLogPath(testInfo.parallelIndex)
+                ));
             shared = { page, source };
             return shared;
         };
@@ -111,8 +115,11 @@ const test = base.extend<{
                     testInfo.setTimeout(timeout && setupTimeout ?
                         timeout + setupTimeout : 0);
                     try {
-                        return await test.step('Initialize shared QUnit page',
-                            openPage, { timeout: setupTimeout });
+                        return await test.step(
+                            'Initialize shared QUnit page',
+                            () => openPage(testInfo),
+                            { timeout: setupTimeout }
+                        );
                     } finally {
                         const elapsed = Math.ceil(performance.now() - start);
                         testInfo.setTimeout(timeout ? timeout + elapsed : 0);
@@ -154,20 +161,19 @@ const test = base.extend<{
                 return;
             }
             const { page, source } = await warmPage.getPage(testInfo);
-            const warm = await prepareWarmSample(page, source, testInfo.title);
+            const onFailure = createQUnitFailureHandler(
+                page, testInfo.title,
+                getQUnitConsoleLogPath(testInfo.parallelIndex)
+            );
+            const warm = await prepareWarmSample(page, source, testInfo.title)
+                .catch(onFailure);
             try {
-                await installWarmSampleHooks(page, warm);
+                await installWarmSampleHooks(page, warm).catch(onFailure);
                 await use({ page, sample, warm });
             } finally {
                 try {
                     await warm.evaluate(sample => sample.restore())
-                        .catch(async (error: unknown) => {
-                            await writeQUnitFailureLogs(
-                                page, testInfo.title,
-                                getQUnitConsoleLogPath(testInfo.parallelIndex)
-                            );
-                            throw error;
-                        });
+                        .catch(onFailure);
                 } finally {
                     await warm.dispose();
                 }
@@ -178,12 +184,6 @@ const test = base.extend<{
             await use({ page });
         }
 });
-
-const QUNIT_CONSOLE_LOG_NOTE_MARKER = join(
-    'tests',
-    'qunit',
-    '.console-log-note-printed.log'
-);
 
 function getQUnitConsoleLogPath(parallelIndex: number): string {
     return join('tests', 'qunit', `console-worker-${parallelIndex}.log`);
@@ -253,59 +253,6 @@ function createMessageOnlyError(output: string): Error {
     // Suppress Playwright/Node stack frame rendering for formatted QUnit failures.
     error.stack = undefined;
     return error;
-}
-
-async function appendBrowserLogsToFile(
-    testPath: string,
-    browserLogs: string[],
-    logFilePath: string
-): Promise<void> {
-    if (browserLogs.length === 0) {
-        return;
-    }
-
-    const separator = '-'.repeat(80);
-    const content = [
-        `[${new Date().toISOString()}] ${testPath}`,
-        ...browserLogs.map(log => `  ${log}`),
-        separator,
-        ''
-    ].join('\n');
-
-    await appendFile(logFilePath, content, 'utf8');
-}
-
-async function markBrowserLogsNoteNeeded(): Promise<void> {
-    try {
-        await writeFile(
-            QUNIT_CONSOLE_LOG_NOTE_MARKER,
-            `${new Date().toISOString()}\n`,
-            { flag: 'wx' }
-        );
-    } catch (error) {
-        const err = error as NodeJS.ErrnoException;
-        if (err.code !== 'EEXIST') {
-            throw error;
-        }
-    }
-}
-
-async function writeQUnitFailureLogs(
-    page: Page,
-    testPath: string,
-    logFilePath: string
-): Promise<void> {
-    try {
-        const { logs } = await getCapturedConsoleLogs(page);
-        await appendBrowserLogsToFile(
-            testPath,
-            logs.map(log => log.message),
-            logFilePath
-        );
-        await markBrowserLogsNoteNeeded();
-    } catch (error) {
-        console.warn('Could not save QUnit browser logs', error);
-    }
 }
 
 async function recoverQUnitTimeout(
@@ -437,12 +384,10 @@ test.describe('QUnit tests', () => {
                         `🔄 Recovered: ${verboseOutput}` : verboseOutput);
                 }
             } catch (error) {
-                await writeQUnitFailureLogs(
-                    page,
-                    qunitTest,
-                    qunitConsoleLogPath
+                const onFailure = createQUnitFailureHandler(
+                    page, qunitTest, qunitConsoleLogPath
                 );
-                throw error;
+                await onFailure(error);
             }
         });
     }

@@ -1,5 +1,5 @@
 import type {} from 'qunit';
-import { rm } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import { test as base, expect, createChart } from '~/fixtures.ts';
 import { getSample } from '~/utils.ts';
@@ -16,6 +16,7 @@ import {
     prepareWarmSample,
     writeQUnitSetupFile
 } from '~/qunit/page.ts';
+import { createQUnitFailureHandler } from '~/qunit/utils/console-capture.ts';
 import { captureQUnitErrorDetails } from '~/qunit/utils/error-capture.ts';
 import { formatQUnitErrorDetails } from '~/qunit/utils/error-formatter.ts';
 import { waitForQUnitWithTimeout } from '~/qunit/utils/timeout-handler.ts';
@@ -65,6 +66,35 @@ test('QUnit fails the sample when asynchronous setup throws or rejects', async (
     const details = await captureQUnitErrorDetails(page, 'async setup');
     expect(details.failedAssertions.map(({ message }) => message).sort())
         .toEqual(['setup promise rejected', 'setup timer threw']);
+});
+
+test('QUnit saves setup logs before the first shared sample', async ({
+    qunitSetupFile,
+    page
+}, testInfo) => {
+    // This QUnit message is retained only by Playwright's console listener.
+    await writeFile(qunitSetupFile, JSON.stringify([`
+        console.log('QUnit setup context');
+        Promise.reject(new Error('shared setup rejected'));
+    `]));
+    const rejection = page.waitForEvent('pageerror', {
+        predicate: error => error.message.includes('shared setup rejected'),
+        timeout: 5000
+    });
+    const source = await initializeWarmPage(page, qunitSetupFile);
+    await rejection;
+
+    const log = testInfo.outputPath('console-worker-0.log');
+    const sample = 'first-shared-sample';
+    await expect(prepareWarmSample(page, source, sample)
+        .catch(createQUnitFailureHandler(page, sample, log)))
+        .rejects.toThrow('shared setup rejected');
+    const saved = await readFile(log, 'utf8');
+    expect(saved).toContain(sample);
+    expect(saved).toContain('QUnit setup context');
+    expect(saved).toContain('shared setup rejected');
+    const marker = testInfo.outputPath('.console-log-note-printed.log');
+    expect(await readFile(marker, 'utf8')).toBeTruthy();
 });
 
 test('QUnit timeouts identify the active case', async ({ qunitSetupFile, page }) => {

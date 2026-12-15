@@ -3,6 +3,8 @@
  */
 
 import type { Page, Request } from '@playwright/test';
+import { appendFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 export interface ConsoleLogEntry {
     level: 'log' | 'error' | 'warn' | 'info' | 'debug';
@@ -303,4 +305,31 @@ export function formatConsoleLogs(capture: ConsoleCapture): string {
     }
     
     return sections.join('\n\n');
+}
+
+export function createQUnitFailureHandler(
+    page: Page,
+    testPath: string,
+    logFilePath: string
+): (error: unknown) => Promise<never> {
+    return async error => {
+        try {
+            const { logs } = await getCapturedConsoleLogs(page);
+            if (logs.length) {
+                await appendFile(logFilePath, [
+                    `[${new Date().toISOString()}] ${testPath}`,
+                    ...logs.map(log => `  ${log.message}`),
+                    '-'.repeat(80),
+                    ''
+                ].join('\n'));
+            }
+            await writeFile(
+                join(dirname(logFilePath), '.console-log-note-printed.log'),
+                `${new Date().toISOString()}\n`
+            );
+        } catch (logError) {
+            console.warn('Could not save QUnit browser logs', logError);
+        }
+        throw error;
+    };
 }

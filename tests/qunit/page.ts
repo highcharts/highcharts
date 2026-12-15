@@ -219,8 +219,8 @@ export async function prepareWarmSample(
     qunitSource: JSHandle<{ source: string }>,
     samplePath: string
 ): Promise<JSHandle<WarmSample>> {
-    clearConsoleCapture(page);
-    return page.evaluateHandle(({ qunitSource, body, samplePath }) => {
+    const warm = await page.evaluateHandle(args => {
+        const { qunitSource, body, samplePath } = args;
         const state = window.__qunitWarmState;
         if (state.sample === undefined) {
             // Setup failures invalidate the page. Later idle errors belong
@@ -364,6 +364,9 @@ export async function prepareWarmSample(
             }
         };
     }, { qunitSource, body: sampleBody, samplePath });
+    // Keep setup diagnostics until the first sample passes checkErrors().
+    clearConsoleCapture(page);
+    return warm;
 }
 
 export async function installWarmSampleHooks(
