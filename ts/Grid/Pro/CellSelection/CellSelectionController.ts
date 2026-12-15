@@ -261,17 +261,15 @@ class CellSelectionController {
     ): void {
         void this.select(
             this.anchor || from,
-            this.anchor && this.focus || from,
+            this.focus || from,
             rows,
             columns
         );
     }
 
     /**
-     * Selects the cells between two range ends, after moving the second one
-     * by a number of rows and columns. A range end that has a row id is
-     * looked up by it, as sorting or filtering may have moved its row since.
-     * A start whose row is filtered out starts the range at the end.
+     * Move the end of a range. Look up rows by ID after sorting or filtering.
+     * If the start row is filtered out, restart at the end.
      *
      * @param start
      * The range end to start at.
@@ -295,12 +293,11 @@ class CellSelectionController {
         const dp = grid.dataProvider;
         const enabledColumns = grid.enabledColumns || [];
         const gesture = ++this.gesture;
-        const getIndex = (rangeEnd: RangeEnd): Promise<number | undefined> =>
-            Promise.resolve(
-                rangeEnd.rowId === void 0 ?
-                    rangeEnd.rowIndex :
-                    dp?.getRowIndex(rangeEnd.rowId)
-            );
+        const getIndex = (
+            { rowId, rowIndex }: RangeEnd
+        ): number | Promise<number | undefined> | undefined => (
+            rowId === void 0 ? rowIndex : dp?.getRowIndex(rowId)
+        );
 
         // Set before resolving, so that a gesture continuing meanwhile
         // extends this range.
@@ -338,13 +335,10 @@ class CellSelectionController {
             clamp(startIndex, rowCount - 1);
         const firstRow = Math.min(startRow, endRow);
         const lastRow = Math.max(startRow, endRow);
-        const pending: Array<Promise<RowId | undefined>> = [];
-
-        for (let i = firstRow; i <= lastRow; ++i) {
-            pending.push(Promise.resolve(dp?.getRowId(i)));
-        }
-
-        const rowIds = await Promise.all(pending);
+        const rowIds = await Promise.all(dp ? Array.from(
+            { length: lastRow - firstRow + 1 },
+            (_, i): Promise<RowId | undefined> => dp.getRowId(firstRow + i)
+        ) : []);
 
         if (gesture !== this.gesture) {
             return;
@@ -386,8 +380,7 @@ class CellSelectionController {
      * The ids of the columns.
      */
     public selectColumns(columnIds: Array<string>): void {
-        const enabledColumns = this.grid.enabledColumns || [];
-        const columns = enabledColumns.filter(
+        const columns = (this.grid.enabledColumns || []).filter(
             (id): boolean => columnIds.includes(id)
         );
 
@@ -403,15 +396,10 @@ class CellSelectionController {
      * The id of the column.
      */
     public toggleColumn(columnId: string): void {
-        if (this.rowIds) {
-            this.selectColumns([columnId]);
-            return;
-        }
-
-        const columns = this.selection?.columns || [];
+        const columns = this.rowIds ? [] : this.selection?.columns || [];
 
         this.selectColumns(
-            columns.includes(columnId) ?
+            this.isColumnSelected(columnId) ?
                 columns.filter((id): boolean => id !== columnId) :
                 [...columns, columnId]
         );
@@ -446,8 +434,7 @@ class CellSelectionController {
 
         if (
             previous?.columns.join() === selection?.columns.join() &&
-            previous?.rows?.join() === selection?.rows?.join() &&
-            !previous?.rows === !selection?.rows
+            previous?.rows?.join() === selection?.rows?.join()
         ) {
             return;
         }

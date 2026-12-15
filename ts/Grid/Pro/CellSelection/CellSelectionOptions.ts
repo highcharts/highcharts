@@ -40,16 +40,14 @@ import type { RowId } from '../../Core/Data/DataProvider';
  */
 export interface CellSelectionOptions {
     /**
-     * Whether users can select cell ranges and columns.
+     * Enable cell range and column selection.
      *
-     * A range is selected by dragging across cells, `Shift`-clicking a cell
-     * or pressing `Shift` with the arrow keys. A column is added to, or
-     * removed from, the selection by clicking its header with `Command` on
-     * macOS, `Control` elsewhere. A plain click on a cell or `Escape` clears
-     * the selection.
+     * Drag, Shift-click or use Shift with arrow keys to select a range. Click
+     * a header with Command on macOS or Control elsewhere to toggle a column.
+     * A plain cell click or Escape clears the selection.
      *
-     * Row selection also selects a range on `Shift`-click. Set its `trigger`
-     * to `checkbox` to keep the two apart.
+     * With `rowSelection.trigger` set to `checkbox`, Shift-click only selects
+     * cells.
      *
      * @default false
      */

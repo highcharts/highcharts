@@ -31,6 +31,7 @@ import type { TreeRowToggleTriggerEvent } from '../Projection/TreeProjectionCont
 import TreeStickyRowController from './TreeStickyRowController.js';
 import { getTreeViewCellContext } from './TreeViewCellContext.js';
 import { getTreeViewRowId } from '../TreeViewRowResolver.js';
+import { changeFocusKeys } from '../../../Core/Table/Cell.js';
 import { waitForAnimationFrame } from '../../../Core/GridUtils.js';
 
 
@@ -121,12 +122,6 @@ function handleTreeBodyNavigation(
 ): boolean {
     const { column, row } = cell;
     const { header } = table;
-    const changeFocusKeys: Record<string, [number, number]> = {
-        ArrowDown: [1, 0],
-        ArrowUp: [-1, 0],
-        ArrowLeft: [0, -1],
-        ArrowRight: [0, 1]
-    };
     const dir = changeFocusKeys[event.key];
 
     if (!dir) {
