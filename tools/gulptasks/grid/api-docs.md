@@ -39,5 +39,8 @@ Language options for the grid.
 <strong><a href="/grid/#interfaces/Grid_Core_Options.RenderingSettings" target="_blank">rendering</a></strong> \
 Options to control the way the grid is rendered.
 
+<strong><a href="/grid/#interfaces/Grid_Pro_Search_SearchComposition.SearchOptions" target="_blank">search</a></strong> \
+Search filtering the rows by text across columns. **Grid Pro** only.
+
 <strong><a href="/grid/#interfaces/Grid_Core_Options.TimeOptions" target="_blank">time</a></strong> \
 Options for the time settings.
