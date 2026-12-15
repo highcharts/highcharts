@@ -66,7 +66,7 @@ export interface SearchOptions {
      * is applied once the user stops typing. Set to `0` to search on every
      * keystroke.
      *
-     * @default 0
+     * @default 300 for remote data, otherwise 0
      */
     debounce?: number;
 
@@ -95,7 +95,10 @@ export interface SearchOptions {
      * result is combined with the column and global filters using the `and`
      * operator. The search input updates the value.
      *
-     * Not supported with the remote data provider yet.
+     * With remote data, the value is sent to the server instead, as the
+     * `{search}` template variable of `dataSource` or as `query.search` in
+     * `fetchCallback`, and the server applies its own search logic. The
+     * `columns` option doesn't apply then.
      *
      * @example
      * ```js
@@ -148,8 +151,9 @@ export function compose(GridClass: typeof Grid): void {
 }
 
 /**
- * Adds the search condition to the filter conditions. Skipped for providers
- * without a local data table, e.g. the remote one.
+ * Adds the search condition to the filter conditions. Providers without a
+ * local data table, e.g. the remote one, only get the search text through
+ * `querying.search`.
  *
  * @param e
  * Event with the filter conditions.
@@ -161,9 +165,12 @@ function onGetFilterConditions(
     this: Grid,
     e: { conditions: FilterCondition[] }
 ): void {
-    const { columnPolicy, dataProvider, options = {} } = this;
+    const { columnPolicy, dataProvider, options = {}, querying } = this;
     const { columnDefaults, data, header, search = {} } = options;
-    const terms = getSearchText(search).match(/\S+/g);
+
+    querying.search = getSearchText(search);
+
+    const terms = querying.search.match(/\S+/g);
     const table = (
         hasDataTableProvider(dataProvider) &&
         dataProvider.getDataTable()
@@ -234,14 +241,16 @@ async function applyInputValue(grid: Grid, value: string): Promise<void> {
         dataProvider &&
         options?.accessibility?.announcements?.filtering
     ) {
+        const text = getSearchText(options.search);
+
         accessibility.announce(formatText(
             (
-                getSearchText(options.search) ?
+                text ?
                     announcementsLang?.searchApplied :
                     announcementsLang?.searchCleared
             ) || '',
             {
-                value,
+                value: text,
                 rowsCount: await dataProvider.getPrePaginationRowCount()
             }
         ));
@@ -277,11 +286,7 @@ function renderInput(this: Grid): void {
 
     delete this.searchInput;
 
-    if (
-        !options?.search?.enabled ||
-        !contentWrapper ||
-        !hasDataTableProvider(dataProvider)
-    ) {
+    if (!options?.search?.enabled || !contentWrapper) {
         return;
     }
 
@@ -302,7 +307,7 @@ function renderInput(this: Grid): void {
     input.setAttribute('aria-label', label);
     input.addEventListener('input', (): void => {
         const {
-            debounce = dataProvider.filterDebounce,
+            debounce = dataProvider?.filterDebounce,
             minLength = 0
         } = this.options?.search || {};
 
@@ -356,6 +361,16 @@ declare module '../../Core/Accessibility/A11yOptions' {
                 searchCleared?: string;
             };
         };
+    }
+}
+
+declare module '../../Core/Querying/QueryingController' {
+    export default interface QueryingController {
+        /**
+         * The search text sent to the remote server, trimmed, or empty when
+         * shorter than `search.minLength`.
+         */
+        search?: string;
     }
 }
 

@@ -865,7 +865,7 @@ export interface RemoteDataProviderOptions extends DataProviderOptions {
      * than `dataSource`.
      *
      * @param query
-     * The current query state (sorting, filtering, pagination).
+     * The current query state (sorting, filtering, pagination, search).
      *
      * @param offset
      * Zero-based index of the first row to fetch.

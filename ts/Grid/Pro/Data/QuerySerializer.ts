@@ -38,6 +38,7 @@ export interface QueryFingerprintInput {
         currentPage: number;
         currentPageSize: number;
     };
+    search?: string;
 }
 
 /* *
@@ -50,8 +51,8 @@ export interface QueryFingerprintInput {
  * Creates a deterministic fingerprint of the current query state.
  *
  * @param input
- * Minimal query-like object (duck-typed) containing sorting, filtering and
- * pagination state.
+ * Minimal query-like object (duck-typed) containing sorting, filtering,
+ * pagination and search state.
  */
 export function createQueryFingerprint(input: QueryFingerprintInput): string {
     const sortingOptions = input.sorting.modifier?.options || null;
@@ -66,7 +67,8 @@ export function createQueryFingerprint(input: QueryFingerprintInput): string {
     const paginationPart = serializeValue(paginationOptions);
     const filteringPart = serializeValue(filteringOptions);
 
-    const raw = `s=${sortingPart}|p=${paginationPart}|f=${filteringPart}`;
+    const raw = `s=${sortingPart}|p=${paginationPart}|f=${filteringPart}` +
+        `|q=${input.search || ''}`;
 
     return hashString(raw);
 }

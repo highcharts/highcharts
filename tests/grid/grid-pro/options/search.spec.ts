@@ -302,21 +302,52 @@ test.describe('Search', () => {
         await expect(page.locator(input)).toHaveValue('john oslo');
     });
 
-    test('skips the input for the remote data', async ({ page }) => {
+    test('sends the search text to the remote server', async ({ page }) => {
         await page.evaluate(async (): Promise<void> => {
-            await (window as any).grid.update({
+            const win = window as any;
+            const data = ['John Smith', 'Anna Nowak', 'John Berg'];
+
+            await win.grid.update({
                 data: {
                     providerType: 'remote',
-                    fetchCallback: (): unknown => ({
-                        columns: { name: ['John Smith'] },
-                        totalRowCount: 1
-                    })
-                }
+                    fetchCallback: (query: { search?: string }): unknown => {
+                        const text = (query.search || '').toLowerCase();
+                        const name = data.filter((value): boolean =>
+                            value.toLowerCase().includes(text)
+                        );
+
+                        win.lastSearch = query.search;
+
+                        return {
+                            columns: { name },
+                            totalRowCount: name.length
+                        };
+                    }
+                },
+                search: { value: '' }
             });
         });
+        await page.locator(input).fill(' John ');
 
-        await expect(page.locator(names)).toHaveText(['John Smith']);
-        await expect(page.locator('.hcg-search')).toHaveCount(0);
+        await expect(page.locator(names)).toHaveText([
+            'John Smith', 'John Berg'
+        ]);
+        expect(
+            await page.evaluate((): unknown => (window as any).lastSearch),
+            'The server should get the trimmed search text.'
+        ).toBe('John');
+        await expect(
+            page.locator('#container [aria-live="polite"]')
+        ).toHaveText('Search applied for John. 2 results found.');
+
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({ search: { minLength: 5 } });
+        });
+
+        await expect(
+            page.locator(names),
+            'A search shorter than minLength should not reach the server.'
+        ).toHaveCount(3);
     });
 
     test('filters without the input when disabled', async ({ page }) => {
