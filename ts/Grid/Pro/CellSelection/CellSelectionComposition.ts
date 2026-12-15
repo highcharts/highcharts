@@ -94,26 +94,24 @@ export function compose(
         }
     });
 
-    addEvent(GridClass, 'beforeLoad', function (): void {
-        this.cellSelection = new CellSelectionController(this);
-    });
+    addEvent(GridClass, 'beforeLoad', initCellSelection);
     addEvent(TableClass, 'afterInit', initTable);
     addEvent(TableCellClass, 'mouseDown', onCellMouseDown);
     addEvent(TableCellClass, 'mouseOver', onCellMouseOver);
-    addEvent(TableCellClass, 'afterRender', function (): void {
-        getController(this)?.syncCell(this, this.row.id);
-    });
+    addEvent(TableCellClass, 'afterRender', onCellRender);
     addEvent(HeaderCellClass, 'afterRender', onHeaderRender);
 }
 
 /**
- * Return a cell's position outside pinned and summary sections.
+ * Returns the position of a cell, or `undefined` for cells that cannot be
+ * part of a range: cells of mirror rows in pinned sections, which carry their
+ * section index instead of the presentation index.
  *
  * @param cell
  * The cell.
  *
  * @return
- * The position in the presentation table, if any.
+ * The cell position.
  */
 function getPosition(cell: TableCell): CellPosition | undefined {
     const { row, column } = cell;
@@ -138,6 +136,13 @@ function getController(
     const controller = cell.row.viewport.grid.cellSelection;
 
     return controller?.isEnabled() ? controller : void 0;
+}
+
+/**
+ * Creates the cell selection controller of the Grid.
+ */
+function initCellSelection(this: Grid): void {
+    this.cellSelection = new CellSelectionController(this);
 }
 
 /**
@@ -235,6 +240,13 @@ function onCellKeyDown(cell: TableCell, e: KeyboardEvent): void {
     } else if (direction && e.shiftKey) {
         controller.moveRangeEnd(position, direction[0], direction[1]);
     }
+}
+
+/**
+ * Applies the selected state to a cell rendered or reused for another row.
+ */
+function onCellRender(this: TableCell): void {
+    getController(this)?.syncCell(this, this.row.id);
 }
 
 /**

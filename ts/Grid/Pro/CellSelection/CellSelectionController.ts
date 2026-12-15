@@ -268,8 +268,10 @@ class CellSelectionController {
     }
 
     /**
-     * Move the end of a range. Look up rows by ID after sorting or filtering.
-     * If the start row is filtered out, restart at the end.
+     * Selects the cells between two range ends, after moving the second one
+     * by a number of rows and columns. A range end that has a row id is
+     * looked up by it, as sorting or filtering may have moved its row since.
+     * A start whose row is filtered out starts the range at the end.
      *
      * @param start
      * The range end to start at.
