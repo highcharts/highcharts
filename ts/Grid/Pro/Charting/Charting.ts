@@ -70,7 +70,9 @@ function warn(message: string): void {
 
 
 /**
- * Resolve a plain-text name from header options, including offscreen columns.
+ * Returns the display name of a column, resolved from its header options the
+ * way the header cell renders it, as plain text. Unlike the header element,
+ * it is there for columns that column virtualization has not rendered.
  *
  * @param column
  * The column.
@@ -392,8 +394,13 @@ class Charting {
     }
 
     /**
-     * Update live series data and categories. Skip charts with missing columns
-     * or a different series count. Stop tracking destroyed charts.
+     * Updates the live charts with the Grid data, as it is presented after
+     * sorting and filtering. Only the series data and categories change, so
+     * other chart options are kept. Charts that were destroyed stop following
+     * the Grid.
+     *
+     * A chart is left as it is when its columns no longer give the same
+     * series, for example when one of them was removed from the Grid.
      */
     public updateLiveCharts(): void {
         clearTimeout(this.updateTimer);
@@ -477,8 +484,9 @@ class Charting {
     }
 
     /**
-     * Limit recommendations to allowed types and, when Highcharts is loaded,
-     * types supported by its loaded modules.
+     * Returns the chart types that fit the columns, limited to the types in
+     * `charting.types` and, once Highcharts is loaded, to the types its loaded
+     * modules can draw, such as `bubble`, which needs `highcharts-more.js`.
      *
      * @param columns
      * The columns prepared for charting.
@@ -506,7 +514,8 @@ class Charting {
      * The ids of the columns. Defaults to every enabled column bound to data.
      *
      * @param rows
-     * Row IDs, `'selected'` to follow selection, or `undefined` for all rows.
+     * The ids of the rows, `'selected'` for the selected rows, or `undefined`
+     * for every row after sorting and filtering.
      *
      * @return
      * The columns prepared for charting.
