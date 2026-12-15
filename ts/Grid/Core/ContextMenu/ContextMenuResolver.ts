@@ -290,13 +290,13 @@ function resolveItem(
  * divide, which is what a list filtered by visibility tends to leave behind.
  */
 function resolveItems(
-    items: Array<MenuItemOptions | MenuItemId>,
+    items: MenuItemOptions['items'],
     context: MenuContext,
     seen: Set<string> = new Set()
 ): ResolvedMenuItem[] {
     const resolved: ResolvedMenuItem[] = [];
 
-    for (const item of items) {
+    for (const item of resolveValue(items, context) || []) {
         const result = resolveItem(item, context, seen);
         const entries = Array.isArray(result) ?
             result :
