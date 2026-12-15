@@ -590,7 +590,8 @@ namespace OrdinalAxis {
         this: Chart,
         e: Event & {
             originalEvent: PointerEvent,
-            touches: Touch[] | undefined
+            touches: Touch[] | undefined,
+            mouseWheel?: boolean
         }
     ): void {
         const chart = this,
@@ -606,6 +607,8 @@ namespace OrdinalAxis {
             panning?.type !== 'y' &&
             xAxis.options.ordinal &&
             xAxis.series.length &&
+            // Mouse wheel panning is handled like a regular axis pan
+            !e.mouseWheel &&
             // On touch devices, let default function handle the pinching
             (!e.touches || e.touches.length <= 1)
         ) {
@@ -735,7 +738,20 @@ namespace OrdinalAxis {
         // Revert to the linear chart.pan version
         if (runBase || (panning && /y/.test(panning.type))) {
             if (overscroll && isNumber(xAxis.dataMax)) {
-                xAxis.max = xAxis.dataMax + overscroll;
+                const navigatorMax = chart.navigator?.navigatorEnabled &&
+                    chart.navigator.xAxis.max;
+
+                // A percentage or pixel overscroll is relative to the zoomed
+                // range, so let the mouse wheel pan to the end of the
+                // navigator instead, like the scrollbar does.
+                xAxis.max = e.mouseWheel && isNumber(navigatorMax) ?
+                    navigatorMax :
+                    xAxis.dataMax + overscroll;
+
+                // The max is only extended to allow panning into the
+                // overscroll, so recalculate it even if the pan does not change
+                // the extremes.
+                xAxis.forceRedraw = true;
             }
         } else {
             e.preventDefault();

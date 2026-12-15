@@ -4295,6 +4295,7 @@ class Chart {
                     horiz,
                     len,
                     minPointOffset = 0,
+                    minPixelPadding = 0,
                     options,
                     reversed
                 } = axis,
@@ -4330,15 +4331,21 @@ class Chart {
 
             // Adjust offset to ensure selection zoom triggers correctly
             // (#22945)
-            // Set offset to 0 for ordinal axis only when zooming out, (#24545).
+            // Ordinal axes skip offset. Padding must go through
+            // toValue (before conversion), not after
+            // (#21484, #24545, #24563, #23407).
             const offset = (
-                    selection || axis.chart.polar ||
-                    (axis.isOrdinal && scale <= 1)
+                    selection || axis.chart.polar || axis.isOrdinal
                 ) ?
                     0 :
                     (minPointOffset * pointRangeDirection || 0),
-                eventMin = axis.toValue(minPx, true),
-                eventMax = axis.toValue(minPx + len / scale, true);
+                // Apply pixel padding (offset) before ordinal toValue (#24563).
+                minPxOffset = (axis.isOrdinal && minPixelPadding) || 0,
+                eventMin = axis.toValue(minPx + minPxOffset, true),
+                eventMax = axis.toValue(
+                    minPx + len / scale - minPxOffset,
+                    true
+                );
 
             let newMin = eventMin + offset,
                 newMax = eventMax - offset,
@@ -4433,8 +4440,14 @@ class Chart {
 
             // It is not necessary to calculate extremes on ordinal axis,
             // because they are already calculated, so we don't want to override
-            // them.
-            if (!axis.isOrdinal || scale !== 1 || reset) {
+            // them. Mouse wheel panning is the exception, as the ordinal pan
+            // handler leaves it to the regular transform.
+            if (
+                !axis.isOrdinal ||
+                scale !== 1 ||
+                reset ||
+                trigger === 'mousewheel'
+            ) {
                 // If the new range spills over, either to the min or max,
                 // adjust it.
                 if (newMin < floor) {
