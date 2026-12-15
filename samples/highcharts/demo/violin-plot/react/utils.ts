@@ -1,3 +1,6 @@
+import type { Highcharts } from '@highcharts/react';
+import type { BoxPlotData, PolygonData, ViolinSeriesData } from './types';
+
 // Math helpers
 export const mathUtils = {
     quantile: (sortedValues: number[], q: number) => {
@@ -103,4 +106,61 @@ export function generateViolinData(step: number, sortedDataArrays: number[][]) {
     );
 
     return { xiData, results: scaledResults, stats };
+}
+
+// Group the parsed CSV by sport and build the series data.
+export function processData(dataTable: Highcharts.DataTable): ViolinSeriesData {
+    const sports = dataTable.getColumn('sport') as string[],
+        heights = dataTable.getColumn('height') as number[],
+        groupedData: { [key: string]: number[] } = {};
+
+    for (let i = 0; i < sports.length; i++) {
+        const sport = sports[i],
+            height = Number(heights[i]);
+
+        if (sport && height) {
+            const ucSport = sport.charAt(0).toUpperCase() + sport.slice(1);
+            if (!groupedData[ucSport]) {
+                groupedData[ucSport] = [];
+            }
+            groupedData[ucSport].push(height);
+        }
+    }
+
+    const categories = Object.keys(groupedData),
+        sortedDataArrays = categories.map(sport =>
+            groupedData[sport].slice().sort((a, b) => a - b)
+        ),
+        data = generateViolinData(1, sortedDataArrays),
+        xi = data.xiData,
+        stats = data.stats;
+
+    // One polygon per sport, tracing the right side up then the left side down
+    const polygonSeries = categories.map((sport, i) => {
+        const rightSide = xi.map((y, j): [number, number] => [
+                data.results[i][j][1],
+                y
+            ]),
+            leftSide = xi
+                .map((y, j): [number, number] => [data.results[i][j][0], y])
+                .reverse();
+        return {
+            name: sport,
+            data: [...rightSide, ...leftSide] as PolygonData,
+            stat: stats[i]
+        };
+    });
+
+    // One boxplot point per sport
+    const boxplotData: BoxPlotData = categories.map((sport, i) => ({
+        x: i,
+        low: stats[i][0],
+        q1: stats[i][1],
+        median: stats[i][2],
+        q3: stats[i][3],
+        high: stats[i][4],
+        name: sport
+    }));
+
+    return { categories, polygonSeries, boxplotData };
 }

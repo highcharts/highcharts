@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title } from '@highcharts/react';
-import 'highcharts/es-modules/masters/modules/stock.src.js';
 import {
     RenkoSeries,
     type RenkoSeriesProps
