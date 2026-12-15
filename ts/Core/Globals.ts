@@ -55,8 +55,6 @@ declare global {
 
     interface Document {
         /** @deprecated */
-        exitFullscreen: () => Promise<void>;
-        /** @deprecated */
         mozCancelFullScreen: Function;
         /** @deprecated */
         msExitFullscreen: Function;

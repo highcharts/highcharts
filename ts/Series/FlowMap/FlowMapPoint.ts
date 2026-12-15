@@ -22,7 +22,6 @@ import type { FlowMapPointOptions } from './FlowMapPointOptions';
 import type { FlowMapSeries } from './FlowMapSeries';
 import type { MapLonLatObject } from '../../Maps/GeoJSON';
 import type { PositionObject } from '../../Core/Renderer/PositionObject';
-import type { ColorMapComposition } from '../ColorMapComposition.js';
 
 import MapLineSeries from '../MapLine/MapLineSeries.js';
 import { LonLatArray } from '../../Maps/MapViewOptions';
@@ -87,17 +86,6 @@ class FlowMapPoint extends MapLinePoint {
             });
         return valid;
     }
-}
-
-/* *
- *
- *  Class Prototype
- *
- * */
-
-interface FlowMapPoint {
-    /** @internal */
-    isValid: ColorMapComposition.PointComposition['isValid'];
 }
 
 /* *

@@ -723,7 +723,7 @@ export class Exporting {
             const image = new win.Image();
 
             // Must be set prior to loading image source
-            image.crossOrigin = 'Anonymous';
+            image.crossOrigin = 'anonymous';
 
             // Return the image in case of success
             image.onload = (): void => {

@@ -563,7 +563,6 @@ interface HeatmapSeries extends ColorMapComposition.SeriesComposition {
     pointClass: typeof HeatmapPoint;
     /** @internal */
     trackerGroups: ColorMapComposition.SeriesComposition['trackerGroups'];
-    getSymbol: typeof Series.prototype.getSymbol;
     image?: SVGElement;
 }
 
