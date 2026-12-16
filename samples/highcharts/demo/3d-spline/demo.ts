@@ -98,9 +98,12 @@ const lines = [
 ];
 
 // Axis labels as distances from Charing Cross, such as "5 km W"
-const km = (negative, positive) => function () {
-    return this.value ?
-        Math.abs(this.value) + ' km ' + (this.value < 0 ? negative : positive) :
+const km = (negative: string, positive: string) => function (
+    this: Highcharts.AxisLabelsFormatterContextObject
+): string {
+    const value = this.value as number;
+    return value ?
+        Math.abs(value) + ' km ' + (value < 0 ? negative : positive) :
         '0';
 };
 
@@ -187,12 +190,55 @@ const chart = Highcharts.chart('container', {
             }
         }
     },
-    series: lines
+    series: lines,
+    responsive: {
+        rules: [{
+            condition: {
+                maxWidth: 500
+            },
+            // Smaller margins and depth, so the lines use the width of a
+            // phone screen
+            chartOptions: {
+                chart: {
+                    margin: [70, 10, 70, 45],
+                    options3d: {
+                        depth: 220
+                    }
+                },
+                yAxis: {
+                    title: {
+                        text: null
+                    },
+                    // The unit goes on the labels instead of the title
+                    labels: {
+                        format: '{value} m',
+                        style: {
+                            textOverflow: 'none',
+                            whiteSpace: 'nowrap'
+                        }
+                    },
+                    plotLines: [{
+                        label: {
+                            text: 'Street'
+                        }
+                    }]
+                },
+                plotOptions: {
+                    series: {
+                        lineWidth: 2,
+                        marker: {
+                            radius: 2
+                        }
+                    }
+                }
+            }
+        }]
+    }
 });
 
 // Rotate the chart by dragging
 (({ addEvent }) => {
-    function dragStart(eStart) {
+    function dragStart(eStart: Highcharts.PointerEventObject) {
         eStart = chart.pointer.normalize(eStart);
 
         const posX = eStart.chartX,
@@ -200,9 +246,9 @@ const chart = Highcharts.chart('container', {
             alpha = chart.options.chart.options3d.alpha,
             beta = chart.options.chart.options3d.beta,
             sensitivity = 5, // Lower is more sensitive
-            handlers = [];
+            handlers: Array<Function> = [];
 
-        function drag(e) {
+        function drag(e: Highcharts.PointerEventObject) {
             e = chart.pointer.normalize(e);
 
             chart.update({

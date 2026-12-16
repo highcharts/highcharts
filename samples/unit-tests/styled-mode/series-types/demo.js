@@ -57,8 +57,10 @@ QUnit.module('Styled mode for series types', function () {
             !('linkedTo' in Highcharts.defaultOptions.plotOptions[type]) &&
             // In solid gauge, the fill conveys magnitude
             type !== 'solidgauge' &&
-            // Complains about a missing axis
+            // Complains about a missing axis (the z axis of a 3D chart)
             type !== 'scatter3d' &&
+            type !== 'line3d' &&
+            type !== 'spline3d' &&
             // Uses CSS for HTML data label positioning
             type !== 'organization' &&
             // Error because of missing data
