@@ -96,7 +96,7 @@
 
         tooltip: {
             pointFormat: '<span style="color:{point.color}">\u25CF</span> ' +
-                        '{series.name}</br> <b>{point.y} EUR</b> ' +
+                        '{series.name}<br> <b>{point.y} EUR</b> ' +
                         '({point.change}%)<br/>',
             valueDecimals: 2,
             split: false,

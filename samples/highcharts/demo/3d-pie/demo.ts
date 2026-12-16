@@ -13,7 +13,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://www.counterpointresearch.com/global-smartphone-share/"' +
-            'target="_blank">Counterpoint Research</a>'
+            ' target="_blank">Counterpoint Research</a>'
     },
     accessibility: {
         point: {
@@ -46,7 +46,7 @@ Highcharts.chart('container', {
                 sliced: true,
                 selected: true
             },
-            ['Oppo*', 9],
+            ['OPPO*', 9],
             ['Vivo', 8],
             ['Others', 30]
         ]

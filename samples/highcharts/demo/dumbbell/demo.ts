@@ -12,7 +12,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: '1970 vs 2021 Source: ' +
             '<a href="https://ec.europa.eu/eurostat/en/web/main/data/database"' +
-            'target="_blank">Eurostat</a>'
+            ' target="_blank">Eurostat</a>'
     },
 
     title: {
