@@ -554,7 +554,8 @@ class TimeBase {
                 )
                     .split(/(GMT|:)/)
                     .map(Number),
-                offset = -(hours + minutes / 60) * 60 * 60000;
+                sign = hours < 0 || Object.is(hours, -0) ? -1 : 1,
+                offset = -(hours + sign * minutes / 60) * 60 * 60000;
 
             // Possible future NaNs stop here
             if (isNumber(offset)) {
