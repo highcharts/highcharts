@@ -3,7 +3,7 @@ import { TreemapSeries } from '@highcharts/react/series/Treemap';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
 
-import 'highcharts/es-modules/masters/modules/heatmap.src.js';
+import 'highcharts/es-modules/masters/modules/coloraxis.src.js';
 
 export default function TreemapColoraxisChart() {
     return (

@@ -13,7 +13,7 @@ Treemap
 ### Requirements
 
 The treemap chart requires the file`modules/treemap.js`.
-For use with [colorAxis](https://api.highcharts.com/highmaps/colorAxis), the `modules/heatmap.js` must be included as well.
+For use with [colorAxis](https://api.highcharts.com/highmaps/colorAxis), the [`modules/coloraxis.js`](https://code.highcharts.com/modules/coloraxis.js) must be included as well.
 
 ### Data structure
 
@@ -189,7 +189,7 @@ that can be set to `leaf`.
 
 <iframe style="border: 0; width: 100%; height: 420px;" src="https://www.highcharts.com/samples/embed/highcharts/demo/treemap-coloraxis" allow="fullscreen"></iframe>
 
-For use with `colorAxis`, then the `modules/heatmap.js`must be included as well.
+For use with `colorAxis`, then the [`modules/coloraxis.js`](https://code.highcharts.com/modules/coloraxis.js) must be included as well.
 
 After the module is included in your project, a `colorAxis` object can be defined in the chart options. Read the [API](https://api.highcharts.com/highmaps/colorAxis) for details about its options.
 
