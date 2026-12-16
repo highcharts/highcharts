@@ -20,7 +20,7 @@ import type { AnimationOptions } from '../../Core/Animation/AnimationOptions';
 import type { Uniforms } from './GPURenderer';
 import type SVGElement from '../../Core/Renderer/SVG/SVGElement';
 import type PointerEvent from '../../Core/PointerEvent';
-import type GPULineSeries from '../../Series/GPULine/GPULineSeries';
+import type GPUSeries from '../../Series/GPUSeries/GPUSeries';
 
 import { animate } from '../../Core/Animation/AnimationUtilities.js';
 import GPUContext from './GPUContext.js';
@@ -74,7 +74,7 @@ class GPULineRenderer extends GPURenderer {
      *
      * */
 
-    public constructor(series: GPULineSeries) {
+    public constructor(series: GPUSeries) {
         super(series);
         this.series = series;
     }
@@ -85,7 +85,7 @@ class GPULineRenderer extends GPURenderer {
      *
      * */
 
-    public override series: GPULineSeries;
+    public override series: GPUSeries;
 
 
     /** Stroke width drawn, while a state animates it. @internal */
@@ -391,7 +391,7 @@ class GPULineRenderer extends GPURenderer {
         const series = this.series,
             options = series.options,
             lineWidth = this.width ?? series.stateLineWidth(),
-            hairline = options.hairline === true,
+            hairline = series.isHairline(),
             markers = series.hasMarkers(),
             marker = options.marker || {},
             // The outline straddles the edge, so half of it counts, and

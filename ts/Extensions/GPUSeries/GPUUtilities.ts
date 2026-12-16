@@ -31,12 +31,56 @@ import { isNumber } from '../../Shared/Utilities.js';
  *
  * */
 
+/** Scratch for reading the bytes of a double. @internal */
+const splitBytes = new ArrayBuffer(8);
+
+/** @internal */
+const splitDouble = new Float64Array(splitBytes);
+
+/** @internal */
+const splitWords = new Uint32Array(splitBytes);
+
 /**
  * Resolved color expressions, keyed by color scheme and expression. The same
  * CSS variable resolves differently in light and dark mode.
  * @internal
  */
 const colorCache: Record<string, Color.RGBA> = {};
+
+/**
+ * A double as the two f32 that sum to it, split the way the data pass
+ * splits it: the leading part carries the sign and the top 20 bits of
+ * mantissa, the trailing part the remaining 32.
+ *
+ * Both sides have to divide a value the same way. Rounding to the
+ * nearest f32 instead, which is the obvious thing to reach for, puts a
+ * different number in the leading part, and the subtraction that is
+ * supposed to cancel the two then leaves the difference behind: it was
+ * measured at 59 392 ms on a timestamp column.
+ *
+ * @internal
+ */
+function splitPair(value: number): [number, number] {
+    splitDouble[0] = value;
+
+    const lo = splitWords[0],
+        hi = splitWords[1],
+        rawExp = (hi >>> 20) & 0x7FF;
+
+    // Zero, subnormals, infinity and NaN: the pass reads these as a
+    // whole rather than as a pair.
+    if (rawExp === 0 || rawExp === 0x7FF) {
+        return [value, 0];
+    }
+
+    const sign = (hi >>> 31) ? -1 : 1,
+        scale = Math.pow(2, rawExp - 1023);
+
+    return [
+        sign * (1 + (hi & 0xFFFFF) / 1048576) * scale,
+        sign * (lo / 4503599627370496) * scale
+    ];
+}
 
 /**
  * Resolve a CSS color expression to RGBA. `Color.parse` handles neither
@@ -206,6 +250,7 @@ function passes(
 /** @internal */
 export {
     DASH_SLOTS,
+    splitPair,
     SYMBOL_MITER,
     dashRuns,
     passes,

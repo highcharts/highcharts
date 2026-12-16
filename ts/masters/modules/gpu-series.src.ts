@@ -17,6 +17,7 @@
 import Highcharts from '../../Core/Globals.js';
 import GPUSeries from '../../Extensions/GPUSeries/GPUSeries.js';
 import '../../Series/GPULine/GPULineSeries.js';
+import '../../Series/GPUScatter/GPUScatterSeries.js';
 
 const G: AnyRecord = Highcharts;
 

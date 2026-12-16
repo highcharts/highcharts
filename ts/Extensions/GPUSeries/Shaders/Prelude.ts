@@ -111,17 +111,21 @@ struct Zone {
 };
 
 @group(0) @binding(0) var<uniform> u : U;
-@group(0) @binding(1) var<storage, read> pts : array<vec2f>;
+// The two columns stay apart, as the data table holds them: an f32
+// column then reaches the buffer as a copy of its bytes, with no walk
+// over the rows to interleave them.
+@group(0) @binding(1) var<storage, read> xs : array<f32>;
 @group(0) @binding(2) var<storage, read> zones : array<Zone>;
 // Origin of each block, as its distance from the lower end of the domain
 @group(0) @binding(3) var<storage, read> origins : array<vec2f>;
 // Distance along the drawn path to each of its vertices, in device
 // pixels, restarting at every gap. One entry when the stroke is solid.
 @group(0) @binding(4) var<storage, read> arcs : array<f32>;
+@group(0) @binding(5) var<storage, read> ys : array<f32>;
 
 // Where a point sits above the lower end of the domain, in domain units.
 fn offsetAt(i : u32) -> vec2f {
-    let d = origins[i >> BLOCK_SHIFT] + pts[i];
+    let d = origins[i >> BLOCK_SHIFT] + vec2f(xs[i], ys[i]);
 
     if (u.ordSlope != 0.0) {
         return vec2f(u.ordSlope * f32(i) + u.ordOffset, d.y);

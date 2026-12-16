@@ -17,22 +17,18 @@
  *
  * */
 
-import type DataExtremesObject from '../../Core/Series/DataExtremesObject';
 import type GPULineSeriesOptions from './GPULineSeriesOptions';
-import type Point from '../../Core/Series/Point';
-import type PointerEvent from '../../Core/PointerEvent';
 import type { StatesOptionsKey } from '../../Core/Series/StatesOptions';
-import type { TypedArray } from '../../Shared/Types';
 
 import { animObject } from '../../Core/Animation/AnimationUtilities.js';
-import GPUContext from '../../Extensions/GPUSeries/GPUContext.js';
 import GPULinePoint from './GPULinePoint.js';
 import GPULineSeriesDefaults from './GPULineSeriesDefaults.js';
 import GPULineRenderer from
     '../../Extensions/GPUSeries/GPULineRenderer.js';
-import Series from '../../Core/Series/Series.js';
+import GPUSeries from '../GPUSeries/GPUSeries.js';
+import LineSeries from '../Line/LineSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import { fireEvent, isNumber, merge } from '../../Shared/Utilities.js';
+import { merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -46,7 +42,7 @@ import { fireEvent, isNumber, merge } from '../../Shared/Utilities.js';
  *
  * @internal
  */
-class GPULineSeries extends Series {
+class GPULineSeries extends GPUSeries {
 
     /* *
      *
@@ -58,7 +54,7 @@ class GPULineSeries extends Series {
     // and two graph-path methods this type never calls, so the defaults
     // are merged from `Series` and the one option carried over.
     public static override defaultOptions: GPULineSeriesOptions =
-        merge(Series.defaultOptions, GPULineSeriesDefaults);
+        merge(LineSeries.defaultOptions, GPULineSeriesDefaults);
 
     /* *
      *
@@ -66,17 +62,20 @@ class GPULineSeries extends Series {
      *
      * */
 
-    /** GPU draw strategy, absent only until the device arrives. */
-    public gpu?: GPULineRenderer;
+    public override gpu?: GPULineRenderer;
+
+    /** @internal */
+    public override isHairline(): boolean {
+        return this.options.hairline === true;
+    }
+
+    /** @internal */
+    protected override createRenderer(): GPULineRenderer {
+        return new GPULineRenderer(this);
+    }
 
     public override options!: GPULineSeriesOptions;
 
-    /**
-     * Set while the series waits for the device, so that at most one
-     * waiter is registered per series.
-     * @internal
-     */
-    private awaitingDevice?: boolean;
 
     /* *
      *
@@ -84,29 +83,13 @@ class GPULineSeries extends Series {
      *
      * */
 
-    /**
-     * Whether markers are drawn, by the rule `Series.drawPoints` keeps as
-     * an option default rather than a resolved value.
-     *
-     * @internal
-     */
-    public hasMarkers(): boolean {
-        const marker = this.options.marker || {},
-            xAxis = this.xAxis;
-
-        return marker.enabled ??
-            ((!xAxis || xAxis.isRadial) ? true : null) ??
-            // `radius` carries the series default, as it does in the core.
-            ((this.closestPointRangePx ?? -Infinity) >=
-                (marker.enabledThreshold ?? 2) * (marker.radius as number));
-    }
 
     /**
      * Step mode, encoded as `Series.getGraphPath` encodes it.
      *
      * @internal
      */
-    public stepMode(): number {
+    public override stepMode(): number {
         return Math.max(0, [
             void 0,
             'right',
@@ -121,7 +104,7 @@ class GPULineSeries extends Series {
      *
      * @internal
      */
-    public stateLineWidth(): number {
+    public override stateLineWidth(): number {
         const options = this.options,
             width = options.lineWidth ?? 2,
             state = this.chart.styledMode ? '' : this.state;
@@ -136,121 +119,6 @@ class GPULineSeries extends Series {
             width + (stateOptions?.lineWidthPlus || 0);
     }
 
-    /**
-     * An ordinal axis places a value at `slope * index + offset`, and for
-     * a series that fills the table alone the index is its row. Cropping
-     * only shifts where the rows start, so it folds into the offset.
-     *
-     * Reported as offsets above the lower end of the domain, like every
-     * other coordinate the shader sees. A zero slope means a plain axis.
-     *
-     * @internal
-     */
-    public ordinalTerms(
-        xMin: number
-    ): { ordSlope: number, ordOffset: number } {
-        const ordinal = this.xAxis?.ordinal;
-
-        if (!ordinal?.positions || !isNumber(ordinal.slope)) {
-            return { ordSlope: 0, ordOffset: 0 };
-        }
-
-        const slope = ordinal.slope,
-            start = this.cropped ? (this.cropStart || 0) : 0;
-
-        return {
-            ordSlope: slope,
-            ordOffset: (ordinal.offset || 0) - xMin - slope * start
-        };
-    }
-
-    /**
-     * Whether the reduced `getExtremes` contract applies. Series needing
-     * `activeYData`, a custom y source, extremes from all data or
-     * non-default y keys fall through to the core implementation.
-     *
-     * @internal
-     */
-    private canServeExtremes(): boolean {
-        return !this.getExtremesFromAll &&
-            !this.options.getExtremesFromAll &&
-            !this.stackedYData &&
-            !this.keysAffectYAxis &&
-            !this.pointArrayMap;
-    }
-
-    /** Runs ahead of generatePoints(), so no Point objects are created. */
-    public override translate(): void {
-        const xAxis = this.xAxis;
-
-        // The core fills this in the point walk that this path skips.
-        if (xAxis && !xAxis.logarithmic) {
-            this.closestPointRangePx =
-                (this.closestPointRange ?? 0) * xAxis.transA;
-        }
-
-        this.points = [];
-
-        if (GPUContext.ready) {
-            if (!this.gpu) {
-                this.gpu = new GPULineRenderer(this);
-            }
-            this.gpu.buildBuffer();
-            return;
-        }
-
-        if (this.awaitingDevice) {
-            return;
-        }
-
-        this.awaitingDevice = true;
-
-        // `redraw()` alone does not call `translate()`, so the dirty flag
-        // is what brings the series back here once the device arrives.
-        GPUContext.whenReady((): void => {
-            this.awaitingDevice = false;
-
-            // `chart.index` is cleared when the chart is destroyed.
-            if (this.chart && typeof this.chart.index !== 'undefined') {
-                this.isDirty = true;
-                this.chart.redraw(false);
-            }
-        });
-    }
-
-    /** Markers are drawn from the same buffer as the graph. */
-    public override drawPoints(): void {
-    }
-
-    /**
-     * Labels the points the strategy keeps for them, since `series.points`
-     * is empty by design. The core takes an explicit list, so nothing else
-     * has to change.
-     */
-    public override drawDataLabels(points?: Array<Point>): void {
-        if (this.gpu && !points && this.hasDataLabels?.()) {
-            super.drawDataLabels(this.gpu.labelPoints());
-            return;
-        }
-        super.drawDataLabels(points);
-    }
-
-    /**
-     * The entrance animation settles how it treats the markers the moment
-     * it starts, so it waits for the draw it belongs to.
-     */
-    public override animate(init?: boolean): void {
-        if (this.gpu) {
-            super.animate(init);
-        }
-    }
-
-    /** Draws on the GPU on top of the groups the core renders. */
-    public override render(): void {
-        this.gpu?.prepareMarkers();
-        super.render();
-        this.gpu?.draw();
-    }
 
     /** The width the core derives lands on `series.graph`, which is absent. */
     public override setState(
@@ -271,47 +139,6 @@ class GPULineSeries extends Series {
         }
     }
 
-    /** Runs ahead of the lazy buildKDTree(), so no k-d tree is created. */
-    public override searchPoint(
-        e: PointerEvent,
-        compareX?: boolean
-    ): (Point|undefined) {
-        // Chart coordinates: `toValue` subtracts the axis position, and
-        // `axis.pos` differs from `chart.plotLeft` with panes.
-        return this.gpu?.hitAt(e, compareX);
-    }
-
-    /** Answered from the block index instead of a scan of every row. */
-    public override getExtremes(
-        yData?: (
-            Array<(number|null)>|
-            Array<Array<(number|null)>>|
-            TypedArray
-        ),
-        forceExtremesFromAll?: boolean
-    ): DataExtremesObject {
-        if (
-            !this.gpu ||
-            yData ||
-            forceExtremesFromAll ||
-            !this.canServeExtremes()
-        ) {
-            return super.getExtremes(yData, forceExtremesFromAll);
-        }
-
-        const dataExtremes = this.gpu.extremes();
-
-        fireEvent(this, 'afterGetExtremes', { dataExtremes });
-
-        return dataExtremes;
-    }
-
-    public override destroy(keepEventsForUpdate?: boolean): void {
-        this.gpu?.destroy();
-        this.gpu = void 0;
-
-        super.destroy(keepEventsForUpdate);
-    }
 
 }
 

@@ -182,6 +182,180 @@ test.describe('GPU series module', () => {
 
 });
 
+test.describe('GPU series data updates', () => {
+
+    test.beforeEach(async ({ page }) => {
+        await requireWebGPU(page);
+    });
+
+    /**
+     * Double columns are walked on the main thread: the compute pass
+     * reassembles them from their halves and the result drifts, which
+     * shows as marks beside the axis once zoomed in. What this holds is
+     * that the extremes are right whichever path built the buffer.
+     */
+    test('reports the extremes of double columns correctly', async ({
+        page
+    }) => {
+        const chart = await createGPUChart(page, {
+            xAxis: { type: 'datetime' },
+            series: [{ type: 'gpuline' } as any]
+        });
+
+        type Report = Record<string, unknown>;
+
+        const result = await chart.evaluate(async (c): Promise<Report> => {
+            const N = 100000,
+                x = new Float64Array(N),
+                y = new Float64Array(N);
+
+            let low = Infinity,
+                high = -Infinity;
+
+            for (let i = 0; i < N; i++) {
+                x[i] = Date.UTC(2020, 0, 1) + i * 60000;
+                y[i] = Math.sin(i / 300) * 100 + i / N;
+                low = Math.min(low, y[i]);
+                high = Math.max(high, y[i]);
+            }
+
+            const series = c.series[0];
+
+            series.update({ dataTable: { columns: { x, y } } } as any, true);
+
+            await new Promise((done): void => {
+                const poll = (): void => {
+                    if ((series as any).gpu?.boundsKnown) {
+                        done(null);
+                        return;
+                    }
+                    requestAnimationFrame(poll);
+                };
+
+                poll();
+            });
+
+            const gpu = (series as any).gpu;
+
+            return {
+                onDevice: gpu.usingDevicePass,
+                dataMin: c.yAxis[0].dataMin,
+                dataMax: c.yAxis[0].dataMax,
+                low,
+                high,
+                ticks: Object.keys(c.yAxis[0].ticks).length
+            };
+        });
+
+        expect(result.onDevice, 'doubles take the walk for now')
+            .toBe(false);
+
+        // f32 is what the buffer holds, so the bounds land within its
+        // resolution of the double the column carried.
+        expect(
+            Math.abs((result.dataMin as number) - (result.low as number))
+        ).toBeLessThan(0.01);
+        expect(
+            Math.abs((result.dataMax as number) - (result.high as number))
+        ).toBeLessThan(0.01);
+        expect(result.ticks, 'the axis scaled to them')
+            .toBeGreaterThan(1);
+    });
+
+    /**
+     * Appending rows sends only the tail of the buffer. The table says
+     * which row changed, and everything before it is already resident.
+     */
+    test('appends rows without rebuilding the buffer', async ({ page }) => {
+        const chart = await createGPUChart(page, {
+            series: [{ type: 'gpuline' } as any]
+        });
+
+        const result = await chart.evaluate((c): Record<string, unknown> => {
+            const series = c.series[0],
+                size = 20000,
+                x = new Float64Array(size),
+                y = new Float64Array(size);
+
+            for (let i = 0; i < size; i++) {
+                x[i] = i;
+                y[i] = Math.sin(i / 300) * 100;
+            }
+            series.update({ dataTable: { columns: { x, y } } } as any, true);
+
+            const gpu = (series as any).gpu,
+                before = gpu.count;
+
+            // Mark the buffer, so a rebuild is visible as its loss.
+            gpu.__marker = {};
+
+            for (let i = 0; i < 5; i++) {
+                series.addPoint([before + i, 500 + i], false, false);
+            }
+            c.redraw(false);
+
+            return {
+                before,
+                after: gpu.count,
+                rows: series.dataTable.rowCount,
+                sameRenderer: gpu.__marker !== void 0
+            };
+        });
+
+        expect(result.after, 'the five new rows are drawn')
+            .toBe((result.before as number) + 5);
+        expect(result.rows).toBe(result.after);
+        expect(result.sameRenderer, 'the renderer was not replaced')
+            .toBe(true);
+    });
+
+    /**
+     * `dataTable` with typed-array columns is the only input this series
+     * takes, so updating through it has to work. It did not: `merge`
+     * walked a typed array into a plain object of indices, and the table
+     * then failed on `column.slice`.
+     */
+    test('takes new typed-array columns through update()', async ({
+        page
+    }) => {
+        const errors: Array<string> = [];
+
+        page.on('pageerror', (e) => errors.push(e.message));
+
+        const chart = await createGPUChart(page, {
+            series: [{ type: 'gpuline', dataTable: columns() } as any]
+        });
+
+        const after = await chart.evaluate((c): Record<string, unknown> => {
+            const series = c.series[0],
+                raised = series.getColumn('y')?.map
+                    ? Array.from(series.getColumn('y') as ArrayLike<number>)
+                        .map((v): number => v + 1000) :
+                    [];
+
+            series.update({
+                dataTable: { columns: { y: new Float64Array(raised) } }
+            } as any, true);
+
+            const y = series.getColumn('y') as ArrayLike<number>;
+
+            return {
+                renderer: !!(series as any).gpu,
+                first: y[0],
+                isTyped: ArrayBuffer.isView(y)
+            };
+        });
+
+        expect(errors, 'updating through dataTable threw').toEqual([]);
+        expect(after.renderer, 'still drawn on the GPU').toBe(true);
+        expect(after.isTyped, 'the column is still a typed array')
+            .toBe(true);
+        expect(after.first, 'the new values reached the table')
+            .toBeGreaterThan(900);
+    });
+
+});
+
 test.describe('GPU series options outside the documented contract', () => {
 
     test.beforeEach(async ({ page }) => {
