@@ -373,7 +373,7 @@ async function scriptsTS(argv) {
         if (product === 'Dashboards') {
             removeHighcharts();
             // Copy ambient Dashboards DTS that are not emitted by tsc
-            // (e.g. ComponentType.d.ts, TextOptions.d.ts, JSON.d.ts etc.)
+            // (e.g. ComponentType.d.ts, highcharts.d.ts)
             fsLib.copyAllFiles(
                 fsLib.path(['ts', 'Dashboards']),
                 fsLib.path(['code', 'dashboards', 'es-modules', 'Dashboards']),
