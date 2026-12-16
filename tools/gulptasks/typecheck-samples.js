@@ -8,11 +8,11 @@ const path = require('node:path');
 const Colors = require('colors');
 const { spawnSync } = require('node:child_process');
 
-function resolveTsgoBinary() {
+function resolveTsgoBinary(env = process.env) {
     const candidates = [
-        process.env.HIGHCHARTS_TYPECHECK_TSGO,
-        process.env.TSGO_BIN,
-        process.env.TS_GO_BIN
+        env.HIGHCHARTS_TYPECHECK_TSGO,
+        env.TSGO_BIN,
+        env.TS_GO_BIN
     ].filter(Boolean);
 
     for (const candidate of candidates) {
@@ -160,12 +160,7 @@ function createTsgoConfig(configPath, config, demoParsed, demo, declarations, ba
     return { configFile, tempDir };
 }
 
-function runTsgoTypecheck(configPath, config, demoParsed, demo, declarations, batchFiles = null) {
-    const tsgo = resolveTsgoBinary();
-    if (!tsgo) {
-        return null;
-    }
-
+function runTsgoTypecheck(tsgo, configPath, config, demoParsed, demo, declarations, batchFiles = null) {
     const { configFile, tempDir } = createTsgoConfig(
         configPath,
         config,
@@ -185,6 +180,9 @@ function runTsgoTypecheck(configPath, config, demoParsed, demo, declarations, ba
             }
         );
         return {
+            launcher: tsgo.args[0],
+            error: result.error,
+            signal: result.signal,
             status: result.status ?? 1,
             output: [result.stdout, result.stderr].filter(Boolean).join('\n').trim()
         };
@@ -320,12 +318,17 @@ function formatDiagnosticList(diagnostics, ts) {
  *
  * @param {object} argv
  *        Task options, including a path glob or an array of globs.
+ * @param {object} [options]
+ *        Programmatic options for the CI comparison.
+ * @param {object} [options.tsgo]
+ *        Resolved native compiler for the entire run.
+ * @param {Function} [options.onDemo]
+ *        Observe individual native compiler runs for the CI comparison.
  */
-function typecheckSamples(argv = {}) {
+function typecheckSamples(argv = {}, { tsgo = resolveTsgoBinary(), onDemo } = {}) {
     const glob = require('glob');
     const log = require('../libs/log');
     const ts = resolveTypeScript(log);
-    const tsgo = resolveTsgoBinary();
     if (tsgo) {
         log.message(`Using TypeScript compiler: ${tsgo.name}`);
     }
@@ -428,7 +431,8 @@ function typecheckSamples(argv = {}) {
                     );
 
                     if (tsgo) {
-                        const result = runTsgoTypecheck(
+                        const { output, status } = runTsgoTypecheck(
+                            tsgo,
                             configPath,
                             config,
                             demoParsed,
@@ -436,25 +440,19 @@ function typecheckSamples(argv = {}) {
                             declarations,
                             batchDemos
                         );
-                        const output = result && result.output ? result.output : '';
-                        const hasTsgoErrors = result && result.status !== 0 || /error TS\d+:/.test(output);
+                        const hasTsgoErrors = status !== 0 || /error TS\d+:/.test(output);
                         const tsgoFailureCount = countTsErrors(output);
                         tsgoErrorCount += tsgoFailureCount;
                         diagnostics = diagnostics.concat(
                             ...(config.error ? [config.error] : []),
                             ...demoParsed.errors,
-                            ...normalizeTsgoFailure(
-                                config,
-                                demoParsed,
-                                output,
-                                result && result.status !== void 0 ? result.status : 1
-                            )
+                            ...normalizeTsgoFailure(config, demoParsed, output, status)
                         );
                         if (hasTsgoErrors) {
                             const discoveredFiles = collectFailedFiles(output, batchDemos);
                             discoveredFiles.forEach(file => failedFiles.add(file));
                         }
-                        process.stdout.write(result && result.status === 0 ? '.' : 'F');
+                        process.stdout.write(status === 0 ? '.' : 'F');
                     } else {
                         const host = ts.createCompilerHost(demoParsed.options);
                         const getSourceFile = host.getSourceFile.bind(host);
@@ -504,30 +502,27 @@ function typecheckSamples(argv = {}) {
 
                     if (tsgo) {
                         const result = runTsgoTypecheck(
+                            tsgo,
                             configPath,
                             config,
                             demoParsed,
                             demo,
                             declarations
                         );
-                        const output = result && result.output ? result.output : '';
-                        const hasDemoErrors = result && result.status !== 0 || /error TS\d+:/.test(output);
+                        onDemo?.(demo, result);
+                        const { output, status } = result;
+                        const hasDemoErrors = status !== 0 || /error TS\d+:/.test(output);
                         const tsgoFailureCount = countTsErrors(output);
                         tsgoErrorCount += tsgoFailureCount;
                         diagnostics = diagnostics.concat(
                             ...(config.error ? [config.error] : []),
                             ...demoParsed.errors,
-                            ...normalizeTsgoFailure(
-                                config,
-                                demoParsed,
-                                output,
-                                result && result.status !== void 0 ? result.status : 1
-                            )
+                            ...normalizeTsgoFailure(config, demoParsed, output, status)
                         );
                         if (hasDemoErrors) {
                             failedFiles.add(demo);
                         }
-                        process.stdout.write(result && result.status === 0 ? '.' : 'F');
+                        process.stdout.write(status === 0 ? '.' : 'F');
                         continue;
                     }
 

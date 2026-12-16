@@ -1,10 +1,13 @@
-import { deepStrictEqual, match, throws } from 'node:assert';
+import { deepStrictEqual, doesNotMatch, match, throws } from 'node:assert';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import {
     copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { compareDemos } from '../../../tools/compare-typescript.js';
 import {
     resolveTsgoBinary,
     resolveTypeScript,
@@ -127,6 +130,87 @@ test('uses the product configs and declarations for all four products', () => {
         for (const product of products) {
             typecheckSamples({ path: `samples/${product}/demo/demo.ts` });
         }
+    });
+});
+
+test('comparison pins preview and rejects a missing candidate despite a local override', () => {
+    withFixture(root => {
+        const previous = process.env.HIGHCHARTS_TYPECHECK_TSGO;
+        const override = join(root, 'local compiler.cjs');
+        writeFileSync(override, 'process.exitCode = 1;');
+        try {
+            process.env.HIGHCHARTS_TYPECHECK_TSGO = override;
+            const tsgo = resolveTsgoBinary({});
+            typecheckSamples({
+                batch: true,
+                path: 'samples/maps/demo/demo.ts'
+            }, { tsgo });
+            deepStrictEqual(
+                compareDemos(join(root, 'missing launcher')),
+                ['candidate']
+            );
+            deepStrictEqual(process.env.HIGHCHARTS_TYPECHECK_TSGO, override);
+        } finally {
+            if (previous === undefined) {
+                delete process.env.HIGHCHARTS_TYPECHECK_TSGO;
+            } else {
+                process.env.HIGHCHARTS_TYPECHECK_TSGO = previous;
+            }
+        }
+    });
+});
+
+test('cancelling the comparison stops the installer and removes the RC directory', {
+    // Windows uses the npm CLI bundled with Node instead of a PATH executable.
+    skip: process.platform === 'win32'
+}, async context => {
+    const root = mkdtempSync(join(tmpdir(), 'comparison-cancel-'));
+    context.after(() => rmSync(root, { recursive: true, force: true }));
+    writeFileSync(join(root, 'npm'), `#!/usr/bin/env node
+        console.log('Installer ready', process.cwd());
+        setTimeout(() => console.log('Installer finished'), 10000);
+    `, { mode: 0o755 });
+
+    const comparison = spawn(process.execPath, [
+        require.resolve('../../../tools/compare-typescript.js'), '--smoke'
+    ], {
+        env: { ...process.env, PATH: root + ':' + process.env.PATH, TMPDIR: root },
+        timeout: 15000,
+        killSignal: 'SIGKILL'
+    });
+    let output = '';
+    comparison.stdout.on('data', chunk => {
+        output += chunk;
+        if (!comparison.killed && output.includes('Installer ready')) {
+            comparison.kill('SIGTERM');
+        }
+    });
+    const [status, signal] = await once(comparison, 'close');
+    match(output, /Installer ready .*Highcharts TS comparison /);
+    doesNotMatch(output, /Installer finished/);
+    deepStrictEqual([status, signal], [143, null]);
+    deepStrictEqual(readdirSync(root), ['npm']);
+});
+
+test('a candidate-only diagnostic fails comparison and leaves normal demos working', context => {
+    withFixture(root => {
+        const launcher = join(root, 'candidate compiler.cjs');
+        writeFileSync(launcher, `
+            if (process.env.HIGHCHARTS_TYPECHECK_TSGO === __filename) {
+                throw new Error('Candidate leaked into the environment');
+            }
+            console.log('demo.ts(1,1): error TS2322: candidate only');
+            process.exitCode = 2;
+        `);
+        const output = context.mock.method(console, 'log', () => {});
+        deepStrictEqual(compareDemos(launcher), ['candidate']);
+        const diagnostics = output.mock.calls.map(
+            call => call.arguments.join(' ')
+        ).join('\n');
+        doesNotMatch(diagnostics, /Candidate leaked/);
+        match(diagnostics, /TS2322.*candidate only/);
+        typecheckSamples();
+        deepStrictEqual(findEmittedFiles(root), []);
     });
 });
 

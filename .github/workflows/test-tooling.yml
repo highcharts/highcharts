@@ -4,13 +4,21 @@ on:
   pull_request:
     branches: [
       'master',
+      'codex/ts71-*',
       'tools/*'
     ]
     paths:
       - '.npmrc'
+      - '.nvmrc'
+      - 'gulpfile.ts'
       - 'package.json'
       - 'package-lock.json'
+      - 'tests/package.json'
       - 'tsconfig.json'
+      - 'ts/**/tsconfig*.json'
+      - 'ts/Shared/Types.d.ts'
+      - 'samples/**/tsconfig*.json'
+      - 'test/typescript-dts/**'
       - 'test/ts-node-unit-tests/**'
       - 'test/visual-test-samples.js'
       - 'tests/visual/**'
@@ -26,6 +34,40 @@ permissions:
    contents: read
 
 jobs:
+  compare-typescript:
+    name: TypeScript 7.1 comparison (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Build shared declarations with the locked compiler
+        if: runner.os == 'Linux'
+        run: |
+          npx gulp scripts --force
+          npx gulp jsdoc-dts
+          npx gulp scripts --product Grid --force
+          npx gulp scripts --product Dashboards --force
+
+      - name: Compare projects, declarations and demos
+        if: runner.os == 'Linux'
+        run: node tools/compare-typescript.js
+
+      - name: Check native compiler and fixtures
+        if: runner.os != 'Linux'
+        run: node tools/compare-typescript.js --smoke
+
   notify:
     strategy:
       fail-fast: false
@@ -37,10 +79,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
