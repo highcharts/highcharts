@@ -41,4 +41,18 @@ QUnit.test('Updating no-data element.', assert => {
         chart.noDataLabel && chart.noDataLabel.textStr === 'No data',
         '`noData` label should be shown for hidden pie data (#23235)'
     );
+
+    chart.addSeries({
+        type: 'bubble',
+        visible: false,
+        data: [
+            [1, 1, 1],
+            [2, 2, 2]
+        ]
+    });
+
+    assert.ok(
+        chart.noDataLabel && chart.noDataLabel.textStr === 'No data',
+        '`noData` label should be shown for a hidden bubble series (#25682)'
+    );
 });
