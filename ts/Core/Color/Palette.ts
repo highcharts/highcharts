@@ -173,6 +173,7 @@ export default class Palette {
     ): void {
         const { renderer } = this,
             ownerDocument = renderer.box.ownerDocument,
+            ownerHead = ownerDocument.head,
             defsElement = renderer.defs.element,
             hasSpecificPalette = Object.keys(
                 diffObjects(options, this.defaultOptions)
@@ -180,17 +181,27 @@ export default class Palette {
                 // Shadow root requires the palette to be attached to the defs
                 defsElement.getRootNode() !== ownerDocument,
             parents = hasSpecificPalette ?
-                [ownerDocument.head, defsElement] :
-                [ownerDocument.head];
+                [ownerHead, defsElement] :
+                [ownerHead],
+            removeFrom = (parent: Element): void => {
+                parent.querySelector('style.highcharts-palette')?.remove();
+            };
 
         // Remove the chart-specific palette if switching from a chart-specific
         // palette to global
         if (!hasSpecificPalette) {
-            defsElement.querySelector('style.highcharts-palette')?.remove();
+            removeFrom(defsElement);
+        }
+
+        // Remove the global palette if it is marked as dirty by the global
+        // `setOptions` method
+        if (H.isDirtyPalette) {
+            removeFrom(ownerHead);
+            H.isDirtyPalette = false;
         }
 
         for (const parent of parents) {
-            const isGlobal = parent === ownerDocument.head,
+            const isGlobal = parent === ownerHead,
                 existingStyle = parent.querySelector<HTMLStyleElement>(
                     'style.highcharts-palette'
                 );
