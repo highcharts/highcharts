@@ -175,9 +175,12 @@ export default class Palette {
             ownerDocument = renderer.box.ownerDocument,
             ownerHead = ownerDocument.head,
             defsElement = renderer.defs.element,
-            hasSpecificPalette = Object.keys(
-                diffObjects(options, this.defaultOptions)
-            ).length > 0 ||
+            optionsDiff = diffObjects(options, this.defaultOptions);
+
+        // Color scheme alone isn't considered a specific palette change, since
+        // it just taps into the global palette CSS.
+        delete optionsDiff.colorScheme;
+        const hasSpecificPalette = Object.keys(optionsDiff).length > 0 ||
                 // Shadow root requires the palette to be attached to the defs
                 defsElement.getRootNode() !== ownerDocument,
             parents = hasSpecificPalette ?
