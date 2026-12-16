@@ -26,6 +26,7 @@ import type { AxisTypeOptions } from './AxisType';
 import type ChartOptions from '../Chart/ChartOptions';
 import type ColorType from '../Color/ColorType';
 import type { DeepPartial } from '../../Shared/Types';
+import type FontMetricsObject from '../Renderer/FontMetricsObject';
 import type Point from '../Series/Point';
 import type PointOptions from '../Series/PointOptions';
 import type PositionObject from '../Renderer/PositionObject';
@@ -1023,7 +1024,7 @@ function onAfterSetOptions2(
 function onAfterSetScale(this: Axis): void {
     const axis = this as GridAxisComposition;
 
-    axis.grid.pointsByValue = void 0;
+    axis.grid.labelMetrics = axis.grid.pointsByValue = void 0;
     (axis.grid.columns || []).forEach((column): void => column.setScale());
 }
 
@@ -1218,7 +1219,13 @@ function onTickAfterGetLabelPosition(
         );
 
         if (label) {
-            const lblMetrics = chart.renderer.fontMetrics(label),
+            // Cache the metrics per label class, reading the style of each
+            // label forces a style recalculation
+            const metrics = (
+                    axis as GridAxisComposition
+                ).grid.labelMetrics ||= {},
+                lblMetrics = metrics[label.attr('class')] ||=
+                    chart.renderer.fontMetrics(label),
                 labelHeight = label.getBBox().height;
 
             // Adjustment to y position to align the label correctly.
@@ -1439,6 +1446,9 @@ class GridAxisAdditions {
 
     /** @internal */
     isColumn?: boolean;
+
+    /** @internal */
+    labelMetrics?: Record<string, FontMetricsObject>;
 
     /** @internal */
     pointsByValue?: Record<number, PointOptions>;
