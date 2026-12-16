@@ -24,6 +24,23 @@
     }
 }
 
+/* Let the card show through instead of a slightly different chart color, but
+   only when the chart theme matches the card (which follows the system).
+   When they differ, the chart keeps its own background so it stays readable. */
+@media (prefers-color-scheme: dark) {
+    .highcharts-dark .highcharts-background,
+    .highcharts-system:not(.highcharts-light, .highcharts-dark) .highcharts-background {
+        fill: transparent;
+    }
+}
+
+@media (prefers-color-scheme: light) {
+    .highcharts-light .highcharts-background,
+    .highcharts-system:not(.highcharts-light, .highcharts-dark) .highcharts-background {
+        fill: transparent;
+    }
+}
+
 :root {
     --primitives-neutral-0: #fff;
     --primitives-neutral-25: #f7f7f8;
