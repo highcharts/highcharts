@@ -24,6 +24,7 @@ import type Line3DSeriesOptions from './Line3DSeriesOptions';
 
 import Line3DSeriesDefaults from './Line3DSeriesDefaults.js';
 import Scatter3DSeries from '../Scatter3D/Scatter3DSeries.js';
+import Series from '../../Core/Series/Series.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import { extend, merge } from '../../Shared/Utilities.js';
 
@@ -77,7 +78,12 @@ extend(Line3DSeries.prototype, {
     // Unlike scatter3d, use the k-d-tree, so the line can be hovered between
     // points. The tree uses plotX and plotY, which are the projected 3D
     // positions.
-    directTouch: false
+    directTouch: false,
+
+    // Scatter tracks its markers only, and line3d hides them. Track the line
+    // itself instead (the graph path drawn wider), so a line can be hovered
+    // when stickyTracking is off.
+    drawTracker: Series.prototype.drawTracker
 
 });
 
