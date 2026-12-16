@@ -14,7 +14,6 @@ import { Accessibility } from '@highcharts/react/modules/Accessibility';
 import { useChartData } from './hooks/useChartData';
 
 import 'highcharts/es-modules/masters/modules/data.src.js';
-import 'highcharts/es-modules/masters/themes/adaptive.src.js';
 
 export default function ViolinPlotChart() {
     const seriesData = useChartData();
