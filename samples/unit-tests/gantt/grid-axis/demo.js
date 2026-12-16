@@ -2043,6 +2043,23 @@ QUnit.test(
         );
 
         series.show();
+        series.setData([{
+            start: 1,
+            end: 2,
+            name: 'Task F',
+            assignee: 'Person 6',
+            y: 0
+        }]);
+
+        const assigneeColumn = chart.yAxis[0].grid.columns.find(
+            column => column.options.labels.format === '{point.assignee}'
+        );
+
+        assert.strictEqual(
+            assigneeColumn.ticks[0].label.textStr,
+            'Person 6',
+            'The column label should follow the point options after setData'
+        );
     }
 );
 

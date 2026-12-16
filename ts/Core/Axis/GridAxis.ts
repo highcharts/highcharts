@@ -27,6 +27,7 @@ import type ChartOptions from '../Chart/ChartOptions';
 import type ColorType from '../Color/ColorType';
 import type { DeepPartial } from '../../Shared/Types';
 import type Point from '../Series/Point';
+import type PointOptions from '../Series/PointOptions';
 import type PositionObject from '../Renderer/PositionObject';
 import type SizeObject from '../Renderer/SizeObject';
 import type SVGElement from '../Renderer/SVG/SVGElement';
@@ -41,7 +42,6 @@ const { composed, dateFormats } = H;
 import Tick from './Tick.js';
 import {
     defined,
-    find,
     erase,
     isArray,
     isNumber,
@@ -1023,6 +1023,7 @@ function onAfterSetOptions2(
 function onAfterSetScale(this: Axis): void {
     const axis = this as GridAxisComposition;
 
+    axis.grid.pointsByValue = void 0;
     (axis.grid.columns || []).forEach((column): void => column.setScale());
 }
 
@@ -1252,26 +1253,32 @@ function onTickLabelFormat(ctx: AxisLabelFormatterContextObject): void {
         value
     } = ctx;
     if (axis.options.grid?.enabled) {
-        const tickPos = axis.tickPositions;
-        const allSeries = (axis.linkedParent || axis).series;
-        const allSeriesData = allSeries
-            .reduce<(typeof allSeries)[number]['options']['data']>(
-            (acc, series): (typeof allSeries)[number]['options']['data'] => {
-                if (series.is('gantt')) {
-                    return acc?.concat(series.options?.data ?? []);
+        const tickPos = axis.tickPositions,
+            { grid, series } = (
+                axis.linkedParent || axis
+            ) as GridAxisComposition,
+            isFirst = value === tickPos[0],
+            isLast = value === tickPos[tickPos.length - 1];
+
+        // Index the point options once per redraw, a search per label is
+        // quadratic in the number of points
+        if (!grid.pointsByValue) {
+            const key = axis.isXAxis ? 'x' : 'y',
+                pointsByValue: Record<number, PointOptions> = {};
+
+            for (const s of series) {
+                if (s.is('gantt')) {
+                    for (const p of s.options.data || []) {
+                        if (isObjectUtils(p, true) && isNumber(p[key])) {
+                            pointsByValue[p[key]] ||= p;
+                        }
+                    }
                 }
-                return acc;
-            },
-        []
-        ) ?? [];
-        const isFirst = value === tickPos[0];
-        const isLast = value === tickPos[tickPos.length - 1];
-        const point =
-            allSeries[0] && find(allSeriesData, function (
-                p
-            ): boolean {
-                return (p as any)[axis.isXAxis ? 'x' : 'y'] === value;
-            });
+            }
+            grid.pointsByValue = pointsByValue;
+        }
+
+        const point = isNumber(value) ? grid.pointsByValue[value] : void 0;
         let pointCopy;
 
         if (point) {
@@ -1432,6 +1439,9 @@ class GridAxisAdditions {
 
     /** @internal */
     isColumn?: boolean;
+
+    /** @internal */
+    pointsByValue?: Record<number, PointOptions>;
 
     /* *
     *
