@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Chart, Highcharts, XAxis } from '@highcharts/react';
+import { Chart, type Highcharts, XAxis } from '@highcharts/react';
 import { ColumnSeries } from '@highcharts/react/series/Column';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useLanguage } from './hooks/useLanguage';
 
 import 'highcharts/es-modules/masters/modules/sonification.src.js';
 import 'highcharts/es-modules/masters/i18n/zh-CN.src.js';
@@ -12,30 +12,7 @@ export default function I18nChart({
 }: {
     requestedLang?: string;
 }) {
-    const [lang, setLang] = useState<string>();
-
-    useEffect(() => {
-        if (!requestedLang) return;
-        let cancelled = false;
-        const src = `https://code.highcharts.com/i18n/${requestedLang}.json`;
-
-        fetch(src)
-            .then((response) => response.json())
-            .then((langOptions: Highcharts.LangOptions) => {
-                if (cancelled) return;
-                Highcharts.setOptions({
-                    lang: langOptions
-                });
-
-                // As the lang object is global we need to fully re-render the chart
-                setLang(requestedLang);
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, [requestedLang]);
+    const lang = useLanguage(requestedLang);
 
     return (
         <Chart

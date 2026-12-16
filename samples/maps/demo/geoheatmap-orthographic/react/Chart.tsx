@@ -1,43 +1,13 @@
-import { useEffect, useState } from 'react';
-import { MapsChart, type Highcharts } from '@highcharts/react/Maps';
+import { MapsChart } from '@highcharts/react/Maps';
 import { Title, Subtitle, Legend } from '@highcharts/react';
 import { MapSeries } from '@highcharts/react/series/Map';
-import {
-    GeoHeatmapSeries,
-    type GeoHeatmapSeriesProps
-} from '@highcharts/react/series/GeoHeatmap';
+import { GeoHeatmapSeries } from '@highcharts/react/series/GeoHeatmap';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 export default function GeoheatmapOrthographicChart() {
-    const [chartData, setChartData] = useState<{
-        topology: Highcharts.TopoJSON;
-        data: NonNullable<GeoHeatmapSeriesProps['data']>;
-    } | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        Promise.all([
-            fetch(
-                'https://code.highcharts.com/mapdata/custom/world.topo.json'
-            ).then((response) => response.json()),
-            fetch(
-                'https://cdn.jsdelivr.net/gh/highcharts/highcharts@5c536debb0/samples/data/geoheatmap-cities-dataset.json'
-            ).then((response) => response.json())
-        ])
-            .then(
-                ([topology, data]: [
-                    Highcharts.TopoJSON,
-                    NonNullable<GeoHeatmapSeriesProps['data']>
-                ]) => {
-                    if (!cancelled) setChartData({ topology, data });
-                }
-            )
-            .catch((error) => console.error(error));
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const chartData = useChartData();
 
     if (!chartData) return null;
 

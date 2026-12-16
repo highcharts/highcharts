@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react';
 import { StockChart, Highcharts } from '@highcharts/react/Stock';
 import { Tooltip, YAxis } from '@highcharts/react';
-import {
-    CandlestickSeries,
-    type CandlestickSeriesProps
-} from '@highcharts/react/series/Candlestick';
+import { CandlestickSeries } from '@highcharts/react/series/Candlestick';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 import 'highcharts/es-modules/masters/modules/price-indicator.src.js';
 
@@ -147,25 +144,7 @@ Highcharts.setOptions({
 });
 
 export default function DarkThemeChart() {
-    const [data, setData] = useState<CandlestickSeriesProps['data'] | null>(
-        null
-    );
-
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch('https://www.highcharts.com/samples/data/new-intraday.json')
-            .then((response) => response.json())
-            .then((json) => {
-                if (cancelled) return;
-                setData(json);
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

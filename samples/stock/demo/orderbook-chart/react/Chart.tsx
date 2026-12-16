@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
     Chart,
     Title,
@@ -11,23 +10,10 @@ import {
 import { BarSeries } from '@highcharts/react/series/Bar';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
-import { generateBidAndAskData } from './utils';
-
-const initialData = generateBidAndAskData(10);
+import { useOrderbookData } from './hooks/useOrderbookData';
 
 export default function OrderbookChart({ running }: { running: boolean }) {
-    const [data, setData] = useState(initialData);
-    const [bidsData, asksData] = data;
-
-    useEffect(() => {
-        if (!running) {
-            return;
-        }
-        const intervalId = setInterval(() => {
-            setData(generateBidAndAskData(10));
-        }, 200);
-        return () => clearInterval(intervalId);
-    }, [running]);
+    const [bidsData, asksData] = useOrderbookData(running);
 
     return (
         <Chart

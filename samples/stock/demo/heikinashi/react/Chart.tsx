@@ -1,36 +1,13 @@
-import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title, YAxis } from '@highcharts/react';
-import {
-    CandlestickSeries,
-    type CandlestickSeriesProps
-} from '@highcharts/react/series/Candlestick';
+import { CandlestickSeries } from '@highcharts/react/series/Candlestick';
 import { HeikinAshiSeries } from '@highcharts/react/series/HeikinAshi';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 export default function HeikinashiChart() {
-    const [data, setData] = useState<NonNullable<
-        CandlestickSeriesProps['data']
-    > | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        // Load the dataset
-        fetch('https://demo-live-data.highcharts.com/aapl-ohlcv.json')
-            .then((response) => response.json())
-            .then((json) => {
-                if (!cancelled) {
-                    setData(json);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

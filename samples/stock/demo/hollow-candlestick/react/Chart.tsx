@@ -1,35 +1,12 @@
-import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title } from '@highcharts/react';
-import {
-    HollowCandlestickSeries,
-    type HollowCandlestickSeriesProps
-} from '@highcharts/react/series/HollowCandlestick';
+import { HollowCandlestickSeries } from '@highcharts/react/series/HollowCandlestick';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 export default function HollowCandlestickChart() {
-    const [data, setData] = useState<NonNullable<
-        HollowCandlestickSeriesProps['data']
-    > | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        // Load the dataset
-        fetch('https://demo-live-data.highcharts.com/aapl-ohlcv.json')
-            .then((response) => response.json())
-            .then((json) => {
-                if (!cancelled) {
-                    setData(json);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import {
     Title,
@@ -11,32 +10,13 @@ import {
 import { LineSeries } from '@highcharts/react/series/Line';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
-import type { EtfData } from './types';
+import { useChartData } from './hooks/useChartData';
 
 const PERIOD_CAP = 22.1,
     PERIOD_BUFFER = 6.5;
 
 export default function CompareEtfChart() {
-    const [data, setData] = useState<EtfData | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch(
-            'https://cdn.jsdelivr.net/gh/highcharts/highcharts@25f540deda/samples/data/etfs.json'
-        )
-            .then((response) => response.json())
-            .then((result: EtfData) => {
-                if (!cancelled) {
-                    setData(result);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

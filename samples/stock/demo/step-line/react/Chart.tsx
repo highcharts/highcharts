@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
 import { StockChart, Highcharts } from '@highcharts/react/Stock';
 import { Title, YAxis, Legend, Tooltip, PlotOptions } from '@highcharts/react';
 import { LineSeries } from '@highcharts/react/series/Line';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
-import type { SeriesData } from './types';
+import { useChartData } from './hooks/useChartData';
 
 Highcharts.Templating.helpers.lastValue = function (
     ...args: { ctx: { data: { y: number }[] } }[]
@@ -14,27 +13,7 @@ Highcharts.Templating.helpers.lastValue = function (
 };
 
 export default function StepLineChart() {
-    const [data, setData] = useState<SeriesData | null>(null);
-
-    // Load the dataset
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch(
-            'https://cdn.jsdelivr.net/gh/highcharts/highcharts@a9dcb12aad/samples/data/investment-simulator.json'
-        )
-            .then((response) => response.json())
-            .then((result) => {
-                if (!cancelled) {
-                    setData(result);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

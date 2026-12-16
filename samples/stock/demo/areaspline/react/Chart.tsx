@@ -1,36 +1,14 @@
-import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title, XAxis } from '@highcharts/react';
-import {
-    AreaSplineSeries,
-    type AreaSplineSeriesProps
-} from '@highcharts/react/series/AreaSpline';
+import { AreaSplineSeries } from '@highcharts/react/series/AreaSpline';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 import 'highcharts/es-modules/masters/modules/price-indicator.src.js';
 
 export default function AreasplineChart() {
-    const [data, setData] = useState<NonNullable<
-        AreaSplineSeriesProps['data']
-    > | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch('https://demo-live-data.highcharts.com/aapl-c.json')
-            .then((response) => response.json())
-            .then((json) => {
-                if (!cancelled) {
-                    setData(json);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

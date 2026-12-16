@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import {
     Chart,
-    Highcharts,
     Title,
     Subtitle,
     XAxis,
@@ -13,32 +11,12 @@ import { LineSeries } from '@highcharts/react/series/Line';
 import { AreaRangeSeries } from '@highcharts/react/series/AreaRange';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 import 'highcharts/es-modules/masters/modules/data.src.js';
 
 export default function ArearangeLineChart() {
-    const [dataTable, setDataTable] = useState<Highcharts.DataTable | null>(
-        null
-    );
-
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch(
-            'https://cdn.jsdelivr.net/gh/highcharts/highcharts@180fb2be6b/samples/data/who-height-for-age.csv'
-        )
-            .then((response) => response.text())
-            .then((csv) => {
-                if (!cancelled) {
-                    setDataTable(new Highcharts.Data({ csv }).getDataTable());
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const dataTable = useChartData();
 
     if (!dataTable) {
         return null;

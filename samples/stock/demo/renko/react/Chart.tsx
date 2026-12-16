@@ -1,31 +1,11 @@
-import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title } from '@highcharts/react';
-import {
-    RenkoSeries,
-    type RenkoSeriesProps
-} from '@highcharts/react/series/Renko';
+import { RenkoSeries } from '@highcharts/react/series/Renko';
 import { Exporting } from '@highcharts/react/modules/Exporting';
+import { useChartData } from './hooks/useChartData';
 
 export default function RenkoChart() {
-    const [linearData, setLinearData] = useState<NonNullable<
-        RenkoSeriesProps['data']
-    > | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch('https://www.highcharts.com/samples/data/aapl-c.json')
-            .then((response) => response.json())
-            .then((data) => {
-                if (!cancelled) setLinearData(data);
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const linearData = useChartData();
 
     if (!linearData) return null;
 

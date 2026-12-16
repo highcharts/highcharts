@@ -1,33 +1,12 @@
-import { useState, useEffect } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title } from '@highcharts/react';
-import {
-    CandlestickSeries,
-    type CandlestickSeriesProps
-} from '@highcharts/react/series/Candlestick';
+import { CandlestickSeries } from '@highcharts/react/series/Candlestick';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 export default function IntradayCandlestickChart() {
-    const [data, setData] = useState<CandlestickSeriesProps['data']>();
-
-    useEffect(() => {
-        let cancelled = false;
-
-        // Load the dataset
-        fetch('https://www.highcharts.com/samples/data/new-intraday.json')
-            .then((response) => response.json())
-            .then((json) => {
-                if (!cancelled) {
-                    setData(json);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;

@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
 import {
     Chart,
-    Highcharts,
     Title,
     XAxis,
     YAxis,
@@ -13,35 +11,13 @@ import { BoxPlotSeries } from '@highcharts/react/series/BoxPlot';
 import { PolygonSeries } from '@highcharts/react/series/Polygon';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
-import type { ViolinSeriesData } from './types';
-import { processData } from './utils';
+import { useChartData } from './hooks/useChartData';
 
 import 'highcharts/es-modules/masters/modules/data.src.js';
 import 'highcharts/es-modules/masters/themes/adaptive.src.js';
 
-const dataURL =
-    'https://cdn.jsdelivr.net/gh/highcharts/highcharts@ef9afb0d0/samples/data/olympic-female-heights-2024.csv';
-
 export default function ViolinPlotChart() {
-    const [seriesData, setSeriesData] = useState<ViolinSeriesData | null>(null);
-
-    // Load the CSV data and parse it with the Data module.
-    useEffect(() => {
-        let cancelled = false;
-
-        fetch(dataURL)
-            .then((response) => response.text())
-            .then((csv) => {
-                if (cancelled) return;
-                const dataTable = new Highcharts.Data({ csv }).getDataTable();
-                setSeriesData(processData(dataTable));
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const seriesData = useChartData();
 
     if (!seriesData) return null;
 

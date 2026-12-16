@@ -1,35 +1,12 @@
-import { useEffect, useState } from 'react';
 import { StockChart } from '@highcharts/react/Stock';
 import { Title, Subtitle } from '@highcharts/react';
-import {
-    LineSeries,
-    type LineSeriesProps
-} from '@highcharts/react/series/Line';
+import { LineSeries } from '@highcharts/react/series/Line';
 import { Exporting } from '@highcharts/react/modules/Exporting';
 import { Accessibility } from '@highcharts/react/modules/Accessibility';
+import { useChartData } from './hooks/useChartData';
 
 export default function StyledScrollbarChart() {
-    const [data, setData] = useState<NonNullable<
-        LineSeriesProps['data']
-    > | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        // Load the dataset
-        fetch('https://demo-live-data.highcharts.com/aapl-c.json')
-            .then((response) => response.json())
-            .then((json: NonNullable<LineSeriesProps['data']>) => {
-                if (!cancelled) {
-                    setData(json);
-                }
-            })
-            .catch((error) => console.error(error));
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const data = useChartData();
 
     if (!data) {
         return null;
