@@ -2397,7 +2397,9 @@ class Chart {
         };
 
         if (typeof ResizeObserver === 'function') {
-            (new ResizeObserver(runReflow)).observe(chart.renderTo);
+            const resizeObserver = new ResizeObserver(runReflow);
+            resizeObserver.observe(chart.renderTo);
+            addEvent(this, 'destroy', (): void => resizeObserver.disconnect());
 
         // Fallback for more legacy browser versions.
         } else {
