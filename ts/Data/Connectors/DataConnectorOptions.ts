@@ -42,7 +42,6 @@ export interface DataConnectorOptions {
 
     /**
      * @internal
-     * @private
      * @deprecated
      * Removed in Dashboards v4.0.0
      *
