@@ -23,6 +23,10 @@
            ourselves covers it. Matches the dark page behind the iframe. */
         background-color: #0a090d;
     }
+
+    body {
+        color-scheme: dark;
+    }
 }
 
 /* Let the card show through instead of a slightly different chart color.

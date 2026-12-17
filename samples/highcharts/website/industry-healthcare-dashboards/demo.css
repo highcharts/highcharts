@@ -17,6 +17,10 @@
            iframe. */
         background-color: #2f2e38;
     }
+
+    body {
+        color-scheme: dark;
+    }
 }
 
 :root,
