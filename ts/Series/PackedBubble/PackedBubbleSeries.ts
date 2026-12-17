@@ -54,6 +54,7 @@ import {
     addEvent,
     clamp,
     defined,
+    erase,
     extend,
     fireEvent,
     isArray,
@@ -482,12 +483,8 @@ class PackedBubbleSeries extends BubbleSeries {
                 this.parentNode,
                 this.parentNodeLayout.nodes as Array<PackedBubblePoint>
             );
-            const { allParentNodes } = this.chart;
-            if (allParentNodes) {
-                this.parentNodeLayout.removeElementFromCollection(
-                    this.parentNode,
-                    allParentNodes
-                );
+            if (this.chart.allParentNodes) {
+                erase(this.chart.allParentNodes, this.parentNode);
             }
             if (this.parentNode.dataLabel) {
                 this.parentNode.dataLabel =
