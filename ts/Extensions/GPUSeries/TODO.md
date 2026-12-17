@@ -144,6 +144,14 @@ empty.
   It falls back to a full rebuild where the chunk would open a new
   block, since that block has no origin yet.
 
+  What is left is in front of the series, not in it. A streamed tick of
+  ten points on half a million rows takes 17.5 ms, and 13 ms of that is
+  `DataTable.setRow`: growing a typed-array column reallocates it and
+  copies every row, which `addPoint` does once per point and for both
+  columns. The upload that replaced is a 40-byte write. A table that
+  grew in blocks, or a way to append several rows at once, would take
+  that back; nothing in this module can.
+
 - Extremes come from the block index, not a scan, and that is what made
   the asynchronous reporting unnecessary rather than merely absent.
   Average of twenty calls, real hardware:
