@@ -95,10 +95,15 @@ class GPUScatterSeries extends GPUSeries {
  * */
 
 interface GPUScatterSeries {
+    noSharedTooltip: boolean;
     pointClass: typeof GPULinePoint;
 }
 
 GPUScatterSeries.prototype.pointClass = GPULinePoint;
+
+// A shared tooltip gathers one point per series by x, which would undo
+// the plane distance `findNearestPointBy` asks for here.
+GPUScatterSeries.prototype.noSharedTooltip = true;
 
 /* *
  *

@@ -26,8 +26,13 @@ from two halves and drifted - the largest offset came back as
 which put the marks 2.1 px beside the axis once zoomed in. Why is
 still open: `splitPair` reproduced the shader arithmetic exactly in
 isolation, so matching the two sides was not what was wrong. It is in
-the history at the commit before this one, and worth retrying only
-with the reassembly itself understood.
+the history at commit 9290cc41f9, and worth retrying only with the
+reassembly itself understood.
+
+Reporting the extremes asynchronously went with it, and the
+measurement below is why it has not been rebuilt: the block index
+answers in 0.055 ms over ten million rows, so there is nothing left
+for a frame of latency to buy.
 
 Measured against the same data drawn as an SVG line series, zoomed in
 over six minutes of a datetime axis at one reading a minute, the marks
@@ -138,6 +143,20 @@ empty.
 
   It falls back to a full rebuild where the chunk would open a new
   block, since that block has no origin yet.
+
+- Extremes come from the block index, not a scan, and that is what made
+  the asynchronous reporting unnecessary rather than merely absent.
+  Average of twenty calls, real hardware:
+
+      1e6 rows   0.035 ms from 977 blocks    1.74 ms scanning every row
+      1e7 rows   0.055 ms from 9766 blocks   19.4 ms scanning every row
+
+  A zoom costs 32.8 ms and 144 ms respectively, so at either size the
+  extremes are already free and a readback a frame later would save
+  nothing. What a device reduction would still remove is the one pass
+  over the rows that builds the index: for an f32 column that is the
+  only main-thread loop left, 1.74 ms once at a million rows and 19.4 ms
+  at ten million.
 
 - Copying an f32 column beats converting one. First render of a million
   points, median of three runs on real hardware:

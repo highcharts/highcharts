@@ -93,6 +93,63 @@ test.describe('GPU scatter series', () => {
             expect(result.markers, 'markers are always on').toBe(true);
         });
 
+    /**
+     * A scatter reads in two dimensions, so the pointer picks the marker
+     * nearest in the plane rather than the one nearest in x. Rows here
+     * alternate between two bands, so the two answers differ by a row.
+     */
+    test('hovers in two dimensions by default', async ({ page }) => {
+        const count = 2000,
+            x = new Float64Array(count),
+            y = new Float64Array(count);
+
+        for (let i = 0; i < count; i++) {
+            x[i] = i;
+            y[i] = i % 2 ? 100 : -100;
+        }
+
+        const chart = await createGPUChart(page, {
+            series: [{
+                type: 'gpuscatter',
+                dataTable: { columns: { x, y } }
+            } as any]
+        });
+
+        const result = await chart.evaluate((c): Record<string, unknown> => {
+            const series = c.series[0] as any,
+                // The x of an even row, the y of the band above it.
+                at = {
+                    chartX: series.xAxis.toPixels(1000, false),
+                    chartY: series.yAxis.toPixels(100, false)
+                } as any;
+
+            const option = series.options.findNearestPointBy,
+                noSharedTooltip = series.noSharedTooltip;
+
+            c.pointer.runPointActions(at);
+            const plane = c.hoverPoint && c.hoverPoint.y;
+
+            c.pointer.reset(false, 0);
+            series.update({ findNearestPointBy: 'x' }, true);
+            c.pointer.runPointActions(at);
+
+            return {
+                option,
+                noSharedTooltip,
+                plane,
+                byX: c.hoverPoint && c.hoverPoint.y
+            };
+        });
+
+        expect(result.option, 'the default is two-dimensional').toBe('xy');
+        expect(result.noSharedTooltip, 'a shared tooltip would undo it')
+            .toBe(true);
+        expect(result.plane, 'a marker from the band under the pointer')
+            .toBe(100);
+        expect(result.byX, 'where x alone answers with the row below')
+            .toBe(-100);
+    });
+
     test('finds a marker under the pointer', async ({ page }) => {
         const chart = await createGPUChart(page, {
             series: [{ type: 'gpuscatter', dataTable: cloud(2000) } as any]

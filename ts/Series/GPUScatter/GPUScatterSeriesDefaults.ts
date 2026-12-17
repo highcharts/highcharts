@@ -62,6 +62,8 @@ const GPUScatterSeriesDefaults: GPUScatterSeriesOptions = {
         radius: 3
     },
 
+    findNearestPointBy: 'xy',
+
     /**
      * What type of legend symbol to render for this series.
      *
