@@ -2532,20 +2532,6 @@ class Series {
                 data[i]?.destroy();
                 // eslint-disable-next-line @typescript-eslint/no-array-delete
                 delete data[i];
-
-                /// const point = data[i];
-                // if (point) {
-                //     if (duration) {
-                //         series.condemnedPoints.push(point);
-                //     }
-                //     syncTimeout((): void => {
-                //         if (point) {
-                //             point.destroyElements();
-                //             point.plotX = void 0; // #1003
-                //         }
-                //         series.condemnedPoints.length = 0;
-                //     }, duration);
-                // }
             }
         }
 
