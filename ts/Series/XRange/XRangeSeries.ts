@@ -583,6 +583,10 @@ class XRangeSeries extends ColumnSeries {
                             .addClass('highcharts-partfill-overlay')
                             .add(graphic)
                             .clip(graphic.partialClipRect);
+
+                    // Keep the clip path in the graphic, so it is removed with
+                    // the point
+                    graphic.partialClipRect.clipPath.add(graphic);
                 }
             }
 

@@ -365,6 +365,28 @@ QUnit.test('Partial fill reversed', assert => {
         true,
         'The reused point rect color class was refreshed, #24547.'
     );
+
+    const point = chart.series[0].points[0],
+        clipPathCount = () =>
+            chart.container.querySelectorAll('clipPath').length,
+        clipPathsWithPoint = clipPathCount();
+
+    point.update({ x2: null });
+
+    assert.strictEqual(
+        clipPathCount(),
+        clipPathsWithPoint - 1,
+        'The partial fill clip path was removed when the point became null'
+    );
+
+    point.update({ x2: Date.UTC(2019, 0, 2) });
+    chart.series[0].setData([]);
+
+    assert.strictEqual(
+        clipPathCount(),
+        clipPathsWithPoint - 1,
+        'The partial fill clip path was removed with the point'
+    );
 });
 
 QUnit.test('X-range data labels', function (assert) {
