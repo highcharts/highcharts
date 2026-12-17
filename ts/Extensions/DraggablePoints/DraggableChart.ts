@@ -34,6 +34,7 @@ import type {
     SeriesDragDropPropsObject
 } from './DraggablePoints';
 import type PositionObject from '../../Core/Renderer/PositionObject';
+import type SVGAttributes from '../../Core/Renderer/SVG/SVGAttributes';
 import type SVGElement from '../../Core/Renderer/SVG/SVGElement';
 
 import { animObject } from '../../Core/Animation/AnimationUtilities.js';
@@ -47,7 +48,12 @@ const {
 import DragDropDefaults from './DragDropDefaults.js';
 import H from '../../Core/Globals.js';
 const { doc } = H;
-import { addEvent, isArray, merge } from '../../Shared/Utilities.js';
+import {
+    addEvent,
+    defined,
+    isArray,
+    merge
+} from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -90,6 +96,7 @@ interface DragDropDataObject {
     groupedPoints: Array<Point>;
     isDragging: boolean;
     isHoveringHandle?: string;
+    movedGraphics?: Array<[SVGElement, SVGAttributes]>;
     newPoints?: Record<string, DragDropPointObject>;
     origin: DragDropPositionObject;
     point: Point;
@@ -356,13 +363,18 @@ function dragMove(
         dY = -oldDx;
     }
 
-    // If we have liveRedraw enabled, update the points immediately. Otherwise
-    // update the guideBox.
+    // If we have liveRedraw enabled, move or update the points immediately.
+    // Otherwise update the guideBox.
     if (options.liveRedraw ?? true) {
-        updatePoints(chart, false);
+        if (translatePoints(chart)) {
+            chart.hideDragHandles();
+        } else {
+            restoreGraphics(data);
+            updatePoints(chart, false);
 
-        // Update drag handles
-        point.showDragHandles();
+            // Update drag handles
+            point.showDragHandles();
+        }
 
     } else {
         // No live redraw, update guide box
@@ -945,6 +957,9 @@ function mouseUp(
 ): void {
     const dragDropData = chart.dragDropData;
 
+    // Put back the graphics moved while dragging, before the points update
+    restoreGraphics(dragDropData);
+
     if (
         dragDropData &&
         dragDropData.isDragging &&
@@ -1100,6 +1115,103 @@ function resizeRect(
         default:
     }
     rect.attr(resizeAttrs);
+}
+
+/**
+ * Put back the graphics moved or hidden by `translatePoints`.
+ *
+ * @internal
+ * @function restoreGraphics
+ * @param {Object} [data]
+ *        The chart's dragDropData.
+ */
+function restoreGraphics(data?: DragDropDataObject): void {
+    for (const [el, attribs] of data?.movedGraphics || []) {
+        // Skip elements destroyed by a redraw while dragging
+        if (el.element) {
+            el.attr(attribs);
+        }
+    }
+    delete data?.movedGraphics;
+}
+
+/**
+ * Move the graphics of the dragged points by the change of their values and
+ * hide their connectors, instead of updating the points on each move. Returns
+ * false if the points need an update, as when resizing or when the values of a
+ * point move by different distances.
+ *
+ * @internal
+ * @function translatePoints
+ * @param {Highcharts.Chart} chart
+ *        The chart with the dragged points.
+ * @return {boolean}
+ *         True if the graphics were moved.
+ */
+function translatePoints(chart: Chart): boolean {
+    const data = chart.dragDropData as DragDropDataObject,
+        { newPoints = {}, point: { series } } = data,
+        props = (series.dragDropProps || {}) as
+            Record<string, SeriesDragDropPropsObject>,
+        delta: Record<string, number> = {};
+
+    if (data.updateProp || chart.inverted || !series.dragDropTranslate) {
+        return false;
+    }
+
+    for (const { point, newValues } of Object.values(newPoints)) {
+        for (const key of Object.keys(newValues)) {
+            const dir = props[key].axis,
+                axis = series[`${dir}Axis`],
+                d = axis.toPixels(newValues[key]) -
+                    axis.toPixels(point[key as keyof Point] as number);
+
+            if (Math.abs((delta[dir] ??= d) - d) > 1) {
+                return false;
+            }
+        }
+    }
+
+    if (!data.movedGraphics) {
+        const moved: Array<[SVGElement, SVGAttributes]> =
+            data.movedGraphics = [];
+
+        for (const { point } of Object.values(newPoints)) {
+            for (const el of [point.graphic, ...point.dataLabels || []]) {
+                if (el) {
+                    moved.push([el, {
+                        translateX: el.translateX || 0,
+                        translateY: el.translateY || 0
+                    }]);
+                }
+            }
+        }
+
+        for (
+            const { fromPoint, toPoint, graphics } of
+            chart.pathfinder?.connections || []
+        ) {
+            if (newPoints[fromPoint.id] || newPoints[toPoint.id]) {
+                for (const el of Object.values(graphics || {})) {
+                    moved.push(
+                        [el, { visibility: el.visibility || 'inherit' }]
+                    );
+                    el.hide();
+                }
+            }
+        }
+    }
+
+    for (const [el, { translateX, translateY = 0 }] of data.movedGraphics) {
+        if (defined(translateX)) {
+            el.attr({
+                translateX: translateX + (delta.x || 0),
+                translateY: translateY + (delta.y || 0)
+            });
+        }
+    }
+
+    return true;
 }
 
 /**
