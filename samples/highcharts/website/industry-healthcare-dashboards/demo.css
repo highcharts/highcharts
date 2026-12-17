@@ -2,6 +2,23 @@
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
 @import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
 
+:root {
+    /* Lets the page behind the iframe show through. Without this, a dark
+       host page puts an opaque white backing behind the demo */
+    color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html {
+        /* The WordPress iframe block forces `color-scheme: light` on this
+           page, so in dark mode the browser paints an opaque white backing
+           around the dashboard (the body margin). Painting the page
+           background ourselves covers it. Matches the dark box around the
+           iframe. */
+        background-color: #2f2e38;
+    }
+}
+
 :root,
 .highcharts-light {
     --data-label-text-0: #fff;
