@@ -1,8 +1,8 @@
 ---
 description: >-
   Use React components or JSX as option children, bind nested content to
-  specific Highcharts options with data-hc-option, customize HTML rendering,
-  and account for static parsing and unsupported state updates.
+  specific Highcharts options with data-hc-option, and customize HTML
+  rendering.
 ---
 
 # Format options with components
@@ -96,9 +96,9 @@ function ChartComponent() {
 
 ## Custom HTML Rendering
 
-By default, Highcharts React uses a lightweight built-in function to convert React elements to HTML strings when processing React components as children of chart option components. This serves as an alternative to React's `renderToStaticMarkup` from `react-dom/server`, avoiding the need to bundle React's server rendering package and keeping your application's bundle size minimal.
+By default, the children of option components are rendered by React as part of your app, and Highcharts React reads their HTML from the DOM once they have mounted. No separate renderer is involved, so the content updates together with the rest of your app.
 
-If you need different rendering behavior, you can provide a custom renderer via the `renderToHTML` prop. This accepts any function that takes a React element and returns an HTML string, including `renderToStaticMarkup` itself:
+If you need different rendering behavior, you can provide a custom renderer via the `renderToHTML` prop. This accepts any function that takes a React element and returns an HTML string, including `renderToStaticMarkup` from `react-dom/server`:
 
 ```jsx
 import { renderToStaticMarkup } from "react-dom/server";
@@ -107,17 +107,19 @@ import { renderToStaticMarkup } from "react-dom/server";
   <Series type="column" data={[1, 2, 3]} />
 
   <Tooltip>
-    // Custom HTML Rendering
+    {/* Custom HTML Rendering */}
     <TooltipFormat />
   </Tooltip>
 </Chart>;
 ```
 
+**Note:** A custom renderer renders the children on its own, outside your app's React tree. The content does not receive context from providers above the chart, and effects and state updates inside it do not change the rendered output. Omit `renderToHTML` to use these features.
+
 ## Caveats
 
-As the components within the chart are parsed statically into Highcharts options, state changes within custom components will not be reflected.
+The content of option components is rendered in a hidden element before the chart, so it is also present in the page's DOM.
 
-Not all option components supports child components. See [Appendix A](https://www.highcharts.com/docs/react/component-children) for an overview.
+Not all option components support child components. See [Appendix A](https://www.highcharts.com/docs/react/component-children) for an overview.
 
 ## See also
 
