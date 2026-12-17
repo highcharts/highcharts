@@ -81,8 +81,16 @@ If releases overlapped and one stopped mid-upload, verify the current release’
 latest ZIP against its checksum. If they differ, rerun the upload with the
 current release’s saved artifacts and build properties.
 
-If the upload completed and only CDN purges failed, retry the reported URLs in
-Cloudflare. The origin already contains the published files.
+Production uploads with `--bucket code.highcharts.com` skip automatic purging.
+After a successful upload, use Cloudflare’s **Purge Cache → Custom Purge →
+Hostname** for `code.highcharts.com`. Verify the versioned ZIP and checksum
+through the CDN. Unless you used `--skip-root`, also verify the latest pair and
+product metadata.
+
+The `--use-git-ignore-me` flag overrides `--bucket` and attempts URL purges
+after the S3 writes finish. If publication succeeded but purging failed or was
+interrupted, use the same manual hostname purge without uploading again.
+If an S3 write also failed, recover the upload first.
 
 ## Generate API docs
 Run in this `highcharts` repository the doc generator with

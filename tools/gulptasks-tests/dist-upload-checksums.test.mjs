@@ -9,9 +9,33 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const Cloudflare = require('cloudflare');
 const { S3 } = require('@aws-sdk/client-s3');
+const { putS3Object } = require('../gulptasks/lib/uploadS3');
 const { version } = require('../gulptasks/dashboards/build-properties.json');
 require('../gulptasks/dist-upload-code');
 const upload = require('gulp').task('dist-upload-code').unwrap();
+
+test('sends conditional PUT headers through the S3 SDK', async t => {
+    const requests = [];
+    const region = new S3({
+        region: 'eu-west-1',
+        credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+        // Inspect the serialized request without contacting S3.
+        requestHandler: {
+            async handle(request) {
+                requests.push(request.headers);
+                return { response: { statusCode: 200, headers: {} } };
+            }
+        }
+    });
+    t.after(() => region.destroy());
+    const session = { bucket: 'test-bucket', region };
+    const content = Buffer.from('test');
+    await putS3Object('release.zip', content, { IfNoneMatch: '*' }, session);
+    await putS3Object('products.json', content, { IfMatch: '"current"' }, session);
+
+    assert.equal(requests[0]['if-none-match'], '*');
+    assert.equal(requests[1]['if-match'], '"current"');
+});
 
 test('publishes ZIPs, checksums and CDN purges in release order', async t => {
     const cwd = process.cwd();

@@ -329,8 +329,10 @@ test('defaults to every configured Highcharts product and publishes suffixed ZIP
         const name = `${prefix}-${release}.zip`;
         const archive = join(dist, name);
         const zip = await readFile(archive);
+        // Git Bash can put GNU tar, which cannot extract ZIPs, first on PATH.
         const [command, flag] = process.platform === 'win32' ?
-            ['tar.exe', '-xOf'] : ['unzip', '-p'];
+            [join(process.env.SystemRoot, 'System32', 'tar.exe'), '-xOf'] :
+            ['unzip', '-p'];
         const { stdout } = await runFile(command, [flag, archive, 'graphics/search.png'], { encoding: 'buffer' });
         assert.deepEqual(stdout, icon);
         const digest = createHash('sha512').update(zip).digest('hex');
