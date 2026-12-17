@@ -38,6 +38,10 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  *
  * @sample highcharts/gpu-series/line/
  *         A million points, with the options the series supports
+ * @sample highcharts/gpu-series/extremes/
+ *         Ten million points
+ * @sample highcharts/gpu-series/update/
+ *         Appending to half a million points
  * @sample highcharts/gpu-series/line-shared-tooltip/
  *         A shared tooltip over three GPU series
  *
