@@ -15,7 +15,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://www.fhi.no/en/id/infectious-diseases/coronavirus/daily-reports/daily-reports-COVID19/"' +
-            'target="_blank">FHI</a>'
+            ' target="_blank">FHI</a>'
     },
     xAxis: {
         categories: [

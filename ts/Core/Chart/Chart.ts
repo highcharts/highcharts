@@ -165,7 +165,6 @@ declare module './ChartOptions' {
     interface ChartOptions {
         forExport?: boolean;
         renderer?: string;
-        skipClone?: boolean;
     }
 }
 
@@ -328,15 +327,31 @@ class Chart {
      * @param {Highcharts.Options} options
      * The chart options structure.
      *
-     * @param {Highcharts.ChartCallbackFunction|true} [callback]
+     * @param {Highcharts.ChartCallbackFunction} [callback]
      * Function to run when the chart has loaded and all external images are
      * loaded. Defining a
      * [chart.events.load](https://api.highcharts.com/highcharts/chart.events.load)
-     * handler is equivalent. Set to `true` to return a promise that resolves
-     * when the chart is ready.
+     * handler is equivalent.
      *
      * @return {Highcharts.Chart}
      * Returns the Chart object.
+     *//**
+     * Factory function for basic charts that returns a promise.
+     *
+     * @function Highcharts.chart
+     *
+     * @param {string|Highcharts.HTMLDOMElement} [renderTo]
+     * The DOM element to render to, or its id.
+     *
+     * @param {Highcharts.Options} options
+     * The chart options structure.
+     *
+     * @param {true} callback
+     * Set to `true` to return a promise that resolves when the chart has
+     * loaded and all external images are loaded.
+     *
+     * @return {Promise<Highcharts.Chart>}
+     * Returns a promise that resolves with the Chart object.
      */
     public static chart(
         a: string|globalThis.HTMLElement|Partial<Options>,
@@ -919,10 +934,9 @@ class Chart {
                 (this.renderTo.closest('[lang]') as HTMLDOMElement|null)?.lang;
 
             /**
-             * The `Time` object associated with the chart. Since v6.0.5,
-             * time settings can be applied individually for each chart. If
-             * no individual settings apply, the `Time` object is shared by
-             * all instances.
+             * The `Time` object associated with the chart. Time settings can be
+             * applied individually for each chart. Time rendering also depends
+             * on lang settings, particularly the `locale`.
              *
              * @name Highcharts.Chart#time
              * @type {Highcharts.Time}
@@ -1897,6 +1911,15 @@ class Chart {
      * @function Highcharts.Chart#getContainerBox
      */
     public getContainerBox(): { width: number, height: number } {
+
+        // No need for expensive calculations if width and height are explicitly
+        // set in options. Noticeable performance improvement for the sparkline
+        // demo.
+        const { width, height } = this.options.chart;
+        if (isNumber(width) && width && isNumber(height) && height) {
+            return { width, height };
+        }
+
         // Temporarily hide support divs from a11y and others, #21888
         const nonContainers = [].map.call(
                 this.renderTo.children,
@@ -2097,9 +2120,9 @@ class Chart {
         // If the container doesn't have an offsetWidth, it has or is a child of
         // a node that has display:none. We need to temporarily move it out to a
         // visible state to determine the size, else the legend and tooltips
-        // won't render properly. The skipClone option is used in sparklines as
-        // a micro optimization, saving about 1-2 ms each chart.
-        if (!optionsChart.skipClone && !renderTo.offsetWidth) {
+        // won't render properly.
+        if (!renderTo.offsetWidth) {
+
             chart.temporaryDisplay();
         }
 
