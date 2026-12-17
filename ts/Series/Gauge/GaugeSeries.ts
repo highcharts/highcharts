@@ -362,11 +362,12 @@ class GaugeSeries extends Series {
 
     /**
      * Define hasData function for non-cartesian series.
-     * Returns true if the series has points at all.
+     * Returns true if the series is visible and has points at all. Hidden
+     * series do not count as data.
      * @internal
      */
     public hasData(): boolean {
-        return !!this.points.length; // != 0
+        return this.visible && !!this.points.length; // != 0
     }
 
 }
