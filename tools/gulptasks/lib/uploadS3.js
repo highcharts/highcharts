@@ -954,9 +954,8 @@ function getGitIgnoreMeProperties() {
 /**
  * Creates an array of the version paths that are used when uploading to S3.
  *
- * @param {string} version, typically from package.json.
- * @return {string[]} an array of paths where contents should be stored.
- * E.g 7.1.1 as input would return ['7.1.1', '7.1', '7'].
+ * @param {string} [version] Release version. Defaults to the package version.
+ * @return {string[]} Major, minor and exact paths, e.g. ['7', '7.1', '7.1.1'].
  */
 function getVersionPaths(version) {
     const semver = require('semver');
@@ -1027,7 +1026,7 @@ async function uploadFiles(params) {
 
         for (const file of fileChunk) {
             chunkPromises.push(
-                uploadFile(file.from, file.to, session, void 0, s3Params, file.content)
+                uploadFile(file.from, file.to, session, void 0, s3Params)
                     .then(() => params.callback(file.from, file.to))
                     .catch(params.onError)
             );

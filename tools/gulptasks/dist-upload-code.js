@@ -108,7 +108,7 @@ function readReleaseZip(productName, version, manifest, expectedManifestVersion)
         }
     }
 
-    return { name: zipName, path: zipPath, content: zipContent, digest };
+    return { name: zipName, path: zipPath, content: zipContent, digest, checksum };
 }
 
 async function ensureVersionedZip(zip, key, session) {
@@ -241,7 +241,7 @@ async function uploadProductAssets(productProps, options, recordWrite) {
 
         const versionJSFiles = [];
         const versionGfxFiles = [];
-        for (const versionPath of getVersionPaths(version)) {
+        for (const versionPath of options.versionPaths) {
             const js = gzippedFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath));
             const gfx = gfxFiles.map(file => toS3FilePath(file, localPath, cdnpath, versionPath));
             versionJSFiles.push(...js);
@@ -282,7 +282,7 @@ async function publishRelease(packages, options, session, manifest, recordWrite)
         await ensureVersionedZip(zip, key, session);
         // Also invalidate a byte-identical ZIP to recover from a failed purge on retry.
         recordWrite(key);
-        await uploadFile(zip.path + '.sha512', key + '.sha512', session, void 0, {}, `${zip.digest}  ${zip.name}\n`);
+        await uploadFile(zip.path + '.sha512', key + '.sha512', session, void 0, {}, zip.checksum);
         recordWrite(key + '.sha512');
     }
     const results = await Promise.allSettled(packages.map(({ props }) => uploadProductAssets(props, options, recordWrite)));
@@ -304,11 +304,13 @@ async function publishRelease(packages, options, session, manifest, recordWrite)
         if (session.dryrun) {
             const current = await readManifestBase(session);
             const products = { ...current?.products, ...updates };
-            const files = [
-                { to: 'products.js', content: Buffer.from(formatLegacyProducts(products)) },
-                { to: 'products.json', content: Buffer.from(JSON.stringify(products, null, 4) + '\n') }
-            ].map(file => ({ ...file, from: `${DIST_DIR}/${file.to}` }));
-            await uploadFiles({ ...options, files, name: 'product manifests' });
+            for (const [key, content] of [
+                ['products.json', JSON.stringify(products, null, 4) + '\n'],
+                ['products.js', formatLegacyProducts(products)]
+            ]) {
+                const path = await writeDryRunObject(key, Buffer.from(content), session);
+                log.message(path, 'would be uploaded');
+            }
         } else {
             await publishProductManifests(session, updates, options.releaseId, recordWrite);
         }
@@ -343,15 +345,20 @@ async function distUploadCode() {
         throw new Error('No --bucket or --use-git-ignore-me argument specified.');
     }
 
+    const { version } = properties;
+    if (!version) {
+        throw new Error(`Missing build version for ${family}.`);
+    }
+    const versionPaths = getVersionPaths(version);
     const manifest = argv.skipRoot ? void 0 : JSON.parse(fs.readFileSync(`${DIST_DIR}/products.json`, 'utf8'));
-    const expectedManifestVersion = getManifestVersion(family, properties.version);
+    const expectedManifestVersion = getManifestVersion(family, version);
     const packages = productNames.map(productName => {
-        const props = { name: productName, ...properties.products[productName], version: properties.version };
+        const props = { name: productName, ...properties.products[productName], version };
         const gzippedFileDir = `${DIST_DIR}${props.distpath}/js-gzip`;
         if (!isDirectory(gzippedFileDir)) {
             throw new Error(`Missing folder ${gzippedFileDir}`);
         }
-        return { props, zip: readReleaseZip(productName, props.version, manifest, expectedManifestVersion) };
+        return { props, zip: readReleaseZip(productName, version, manifest, expectedManifestVersion) };
     });
     const options = {
         bucket,
@@ -359,9 +366,7 @@ async function distUploadCode() {
         profile: argv.profile,
         skipRoot: argv.skipRoot,
         releaseId: argv.skipRoot ? void 0 : randomUUID(),
-        onError: error => {
-            throw error;
-        }
+        versionPaths
     };
     const session = await startS3Session(bucket, argv.profile, getUploadRegion(bucket), argv.dryrun);
     const purgeKeys = new Set();

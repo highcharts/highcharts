@@ -10,7 +10,7 @@ import { mockS3, s3Error } from './fixtures/s3.mjs';
 const require = createRequire(import.meta.url);
 const { S3 } = require('@aws-sdk/client-s3');
 const Cloudflare = require('cloudflare');
-const { version } = require('../gulptasks/dashboards/build-properties.json');
+const properties = require('../gulptasks/dashboards/build-properties.json');
 require('../gulptasks/dist-upload-code');
 const upload = require('gulp').task('dist-upload-code').unwrap();
 
@@ -45,7 +45,7 @@ test('merges release metadata against current S3 objects', async t => {
         await writeFile(`${directory}/${zip}.sha512`, `${digest}  ${zip}\n`);
         return { date: '2026-12-08', nr, zipURL: 'https://code.highcharts.com/zips/' + zip, zipSha512: digest };
     }
-    const release = await prepareRelease(dashboards, 'dashboards', version);
+    const release = await prepareRelease(dashboards, 'dashboards', properties.version);
     const olderGrid = { date: '2026-11-01', nr: '1.0.0' };
     const newerGrid = {
         date: '2026-12-08', nr: '2.0.0', zipSha512: 'b'.repeat(128), label: 'édition complète'
@@ -209,8 +209,8 @@ test('merges release metadata against current S3 objects', async t => {
         });
         await upload();
         const base = 'zips/Highcharts-Dashboards-';
-        assert.ok(objects.has(base + version + '.zip'));
-        assert.ok(objects.has(base + version + '.zip.sha512'));
+        assert.ok(objects.has(base + properties.version + '.zip'));
+        assert.ok(objects.has(base + properties.version + '.zip.sha512'));
         assert.ok(!objects.has(base + 'latest.zip'));
         assert.ok(!objects.has(base + 'latest.zip.sha512'));
         assert.ok(!objects.has('dashboards/script.js'));
@@ -225,6 +225,23 @@ test('merges release metadata against current S3 objects', async t => {
         assert.deepEqual(writes, []);
         assert.equal(objects.get(json).bytes.toString(), '{broken');
         assert.equal(objects.get(js), previous);
+    });
+
+    await t.test('rejects a malformed build version before any upload even when the artifacts match', async context => {
+        context.mock.property(properties, 'version', '4.2');
+        const invalid = await prepareRelease(dashboards, 'dashboards', properties.version);
+        await writeFile(`${directory}/${json}`, JSON.stringify({ [dashboards]: invalid }));
+
+        const writesBefore = putObject.mock.callCount();
+        await assert.rejects(upload(), /invalid version/iu);
+        assert.equal(putObject.mock.callCount(), writesBefore);
+    });
+
+    await t.test('rejects a missing build version instead of falling back to package.json', async context => {
+        context.mock.property(properties, 'version', '');
+        const writesBefore = putObject.mock.callCount();
+        await assert.rejects(upload(), /Missing build version for Dashboards/u);
+        assert.equal(putObject.mock.callCount(), writesBefore);
     });
 
     await t.test('rejects missing local version before any upload', async () => {
