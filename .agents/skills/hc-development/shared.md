@@ -29,7 +29,7 @@ Grid and Dashboards bundles are self-contained: each inlines its own copy of the
 
 ## Checks
 
-- Type-check each product that ships the file: `npx tsc -p ts/masters-grid --noEmit`, `npx tsc -p ts/masters-dashboards --noEmit` (also covers `ts/Grid`) and `npx tsc -p ts/masters-es5 --noEmit`. `tsc -p ts` skips Grid and Dashboards.
+- Type-check each product that ships the file: `npx tsc -p ts/masters-grid --noEmit`, `npx tsc -p ts/masters-dashboards --noEmit` (also covers `ts/Grid`) and `npx tsc6 -p ts/masters-es5 --noEmit`. `tsc -p ts` skips Grid and Dashboards.
 - Tests: `npm run test-node`, the Highcharts tests for the area, `npm run gtest` and `npm run dtest`. `gulp test --modified` looks at staged files only, and maps `ts/Data` and `ts/Shared` to Highcharts and Dashboards, not Grid. CI runs the Grid and Dashboards tests for `ts/Data` changes, not for `ts/Shared` or `ts/Core`.
 - `npm run dtest` loads Highcharts from `code/` without rebuilding it: run `npx gulp scripts` first. The Grid Pro test setup rebuilds Highcharts itself.
 

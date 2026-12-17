@@ -52,15 +52,14 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - name: Build shared declarations with the locked compiler
-        if: runner.os == 'Linux'
+      - name: Check compiler CLIs in the root and tests workspace
+        shell: bash
         run: |
-          npx gulp scripts --force
-          npx gulp jsdoc-dts
-          npx gulp scripts --product Grid --force
-          npx gulp scripts --product Dashboards --force
+          npm exec --offline -- tsc --version | tr -d '\r' | grep -Fx 'Version 7.1.1-rc'
+          npm exec --offline --workspace tests -- tsc --version | tr -d '\r' | grep -Fx 'Version 7.1.1-rc'
+          npm exec --offline -- tsc6 --version | tr -d '\r' | grep -Fx 'Version 6.0.3'
 
-      - name: Compare projects, declarations and demos
+      - name: Compare modern projects with both compilers
         if: runner.os == 'Linux'
         run: node tools/compare-typescript.js
 
@@ -80,6 +79,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

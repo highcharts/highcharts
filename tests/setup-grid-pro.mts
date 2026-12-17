@@ -11,6 +11,7 @@ const rootDir = join(import.meta.dirname, '..');
 const builds = [
     {
         label: 'Highcharts',
+        product: 'Highcharts',
         check: join(rootDir, 'code', 'highcharts.src.js'),
         inputs: [
             join(rootDir, 'ts'),
@@ -20,6 +21,7 @@ const builds = [
     },
     {
         label: 'Grid Pro',
+        product: 'Grid',
         check: join(rootDir, 'code', 'grid', 'grid-pro.src.js'),
         inputs: [
             join(rootDir, 'ts'),
@@ -31,8 +33,8 @@ const builds = [
     }
 ] as const;
 
-for (const { label, check, inputs, command } of builds) {
-    if (!shouldBuild(check, inputs)) {
+for (const { label, product, check, inputs, command } of builds) {
+    if (!shouldBuild(rootDir, product, check, inputs)) {
         logger.message(`Note: Skipped ${label} build`);
         continue;
     }

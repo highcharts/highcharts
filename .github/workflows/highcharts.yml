@@ -4,10 +4,15 @@ on:
   push:
     branches: [ 'master' ]
   pull_request:
-    branches: [ 'master' ]
+    branches: [ 'master', 'codex/ts71-source-compatibility' ]
     paths:
+      - '.gulp.js'
+      - '.npmrc'
+      - 'gulpfile.ts'
       - 'package.json'
       - 'package-lock.json'
+      - 'playwright.config.ts'
+      - 'tsconfig.json'
       - 'css/**'
       - '!css/dashboards*'
       - '!css/grid*'
@@ -19,7 +24,17 @@ on:
       - 'tests/fixtures.ts'
       - 'tests/helpers.ts'
       - 'tests/highcharts/**'
+      - 'tests/package.json'
       - 'tests/qunit/**'
+      - 'tests/setup-build-utils.mts'
+      - 'tests/setup-highcharts.mts'
+      - 'tests/tsconfig.json'
+      - 'tests/utils.ts'
+      - 'tools/docs-preview/package.json'
+      - 'tools/gulptasks/lib/scripts-cache.js'
+      - 'tools/gulptasks/scripts.js'
+      - 'tools/gulptasks/scripts-*.js'
+      - 'tools/libs/typescript.js'
       - 'ts/**'
       - '!ts/Dashboards/**'
       - '!ts/Grid/**'

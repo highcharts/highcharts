@@ -1,13 +1,14 @@
-import { deepStrictEqual, doesNotMatch, match, throws } from 'node:assert';
+import { deepStrictEqual, match, ok, throws } from 'node:assert';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import {
-    copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync
+    copyFileSync, mkdirSync, mkdtempSync, readFileSync,
+    readdirSync, rmSync, writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { compareDemos } from '../../../tools/compare-typescript.js';
+import { dirname, join, relative } from 'node:path';
+import { getCompiler } from '../../../tools/libs/typescript.js';
 import {
     resolveTsgoBinary,
     resolveTypeScript,
@@ -133,85 +134,102 @@ test('uses the product configs and declarations for all four products', () => {
     });
 });
 
-test('comparison pins preview and rejects a missing candidate despite a local override', () => {
-    withFixture(root => {
-        const previous = process.env.HIGHCHARTS_TYPECHECK_TSGO;
-        const override = join(root, 'local compiler.cjs');
-        writeFileSync(override, 'process.exitCode = 1;');
-        try {
-            process.env.HIGHCHARTS_TYPECHECK_TSGO = override;
-            const tsgo = resolveTsgoBinary({});
-            typecheckSamples({
-                batch: true,
-                path: 'samples/maps/demo/demo.ts'
-            }, { tsgo });
-            deepStrictEqual(
-                compareDemos(join(root, 'missing launcher')),
-                ['candidate']
-            );
-            deepStrictEqual(process.env.HIGHCHARTS_TYPECHECK_TSGO, override);
-        } finally {
-            if (previous === undefined) {
-                delete process.env.HIGHCHARTS_TYPECHECK_TSGO;
-            } else {
-                process.env.HIGHCHARTS_TYPECHECK_TSGO = previous;
+test('uses the installed native compiler for all four products', () => {
+    withFixture(() => {
+        const checked: string[] = [];
+        const { launcher } = getCompiler();
+        deepStrictEqual(resolveTsgoBinary({}).args, [launcher]);
+        typecheckSamples({}, {
+            onDemo(file: string, result: { launcher: string, status: number }) {
+                deepStrictEqual(result.launcher, launcher);
+                deepStrictEqual(result.status, 0);
+                checked.push(relative('.', file));
             }
-        }
+        });
+        deepStrictEqual(checked.sort(), products.map(product =>
+            join('samples', product, 'demo', 'demo.ts')
+        ).sort());
     });
 });
 
-test('cancelling the comparison stops the installer and removes the RC directory', {
-    // Windows uses the npm CLI bundled with Node instead of a PATH executable.
+test('a compiler error never retries with the legacy API', context => {
+    withFixture(root => {
+        const launcher = join(root, 'candidate compiler.cjs');
+        writeFileSync(launcher, `
+            console.log('demo.ts(1,1): error TS2322: candidate only');
+            process.exitCode = 2;
+        `);
+        const tsgo = resolveTsgoBinary({ HIGHCHARTS_TYPECHECK_TSGO: launcher });
+        const output = context.mock.method(console, 'log', () => {});
+        for (const batch of [false, true]) {
+            output.mock.resetCalls();
+            const argv = { batch, path: 'samples/maps/demo/demo.ts' };
+            throws(() => typecheckSamples(argv, { tsgo }), /1 errors in 1/);
+            match(output.mock.calls.map(
+                call => call.arguments.join(' ')
+            ).join('\n'), /TS2322.*candidate only/);
+        }
+        typecheckSamples({ legacy: true, path: 'samples/maps/demo/demo.ts' });
+        deepStrictEqual(findEmittedFiles(root), []);
+    });
+});
+
+test('fails when the native launcher or platform package is missing', context => {
+    withFixture(root => {
+        const native = join(root, 'native');
+        const source = dirname(require.resolve('@typescript/native/package.json'));
+        const launcher = join(native, 'bin/tsc');
+        const tsgo = { ...resolveTsgoBinary({}), args: [launcher] };
+        const argv = { path: 'samples/maps/demo/demo.ts' };
+        const output = context.mock.method(console, 'log', () => {});
+        throws(() => typecheckSamples(argv, { tsgo }), /errors in/);
+        // Copy the real launcher without its platform-specific optional dependency.
+        mkdirSync(join(native, 'bin'), { recursive: true });
+        mkdirSync(join(native, 'lib'));
+        for (const file of ['package.json', 'bin/tsc', 'lib/tsc.js', 'lib/getExePath.js']) {
+            copyFileSync(join(source, file), join(native, file));
+        }
+        output.mock.resetCalls();
+        throws(() => typecheckSamples(argv, { tsgo }), /errors in/);
+        match(output.mock.calls.map(
+            call => call.arguments.join(' ')
+        ).join('\n'), /Unable to resolve @typescript\/typescript-/);
+    });
+});
+
+test('cancelling the comparison stops the compiler and cleans up', {
+    // Windows has no POSIX signals for terminating a child process group.
     skip: process.platform === 'win32'
 }, async context => {
     const root = mkdtempSync(join(tmpdir(), 'comparison-cancel-'));
     context.after(() => rmSync(root, { recursive: true, force: true }));
-    writeFileSync(join(root, 'npm'), `#!/usr/bin/env node
-        console.log('Installer ready', process.cwd());
-        setTimeout(() => console.log('Installer finished'), 10000);
-    `, { mode: 0o755 });
-
+    const preload = join(root, 'slow.cjs');
+    const ready = join(root, 'ready');
+    writeFileSync(preload, `
+        if (process.argv[1] === ${JSON.stringify(getCompiler(true).launcher)}) {
+            const fs = require('node:fs');
+            fs.writeFileSync(${JSON.stringify(ready)}, String(process.pid));
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
+            fs.writeFileSync(${JSON.stringify(join(root, 'finished'))}, 'unexpected');
+        }
+    `);
     const comparison = spawn(process.execPath, [
         require.resolve('../../../tools/compare-typescript.js'), '--smoke'
     ], {
-        env: { ...process.env, PATH: root + ':' + process.env.PATH, TMPDIR: root },
+        env: { ...process.env, NODE_OPTIONS: `--require="${preload}"`, TMPDIR: root },
         timeout: 15000,
         killSignal: 'SIGKILL'
     });
-    let output = '';
-    comparison.stdout.on('data', chunk => {
-        output += chunk;
-        if (!comparison.killed && output.includes('Installer ready')) {
-            comparison.kill('SIGTERM');
-        }
-    });
-    const [status, signal] = await once(comparison, 'close');
-    match(output, /Installer ready .*Highcharts TS comparison /);
-    doesNotMatch(output, /Installer finished/);
-    deepStrictEqual([status, signal], [143, null]);
-    deepStrictEqual(readdirSync(root), ['npm']);
-});
-
-test('a candidate-only diagnostic fails comparison and leaves normal demos working', context => {
-    withFixture(root => {
-        const launcher = join(root, 'candidate compiler.cjs');
-        writeFileSync(launcher, `
-            if (process.env.HIGHCHARTS_TYPECHECK_TSGO === __filename) {
-                throw new Error('Candidate leaked into the environment');
-            }
-            console.log('demo.ts(1,1): error TS2322: candidate only');
-            process.exitCode = 2;
-        `);
-        const output = context.mock.method(console, 'log', () => {});
-        deepStrictEqual(compareDemos(launcher), ['candidate']);
-        const diagnostics = output.mock.calls.map(
-            call => call.arguments.join(' ')
-        ).join('\n');
-        doesNotMatch(diagnostics, /Candidate leaked/);
-        match(diagnostics, /TS2322.*candidate only/);
-        typecheckSamples();
-        deepStrictEqual(findEmittedFiles(root), []);
-    });
+    const closed = once(comparison, 'close');
+    const pid = await context.waitFor(() => {
+        const value = Number(readFileSync(ready, 'utf8'));
+        ok(value > 0);
+        return value;
+    }, { timeout: 10000 });
+    comparison.kill('SIGTERM');
+    deepStrictEqual(await closed, [143, null]);
+    await context.waitFor(() => throws(() => process.kill(pid, 0), { code: 'ESRCH' }));
+    deepStrictEqual(readdirSync(root).sort(), ['ready', 'slow.cjs']);
 });
 
 test('uses inherited compilerOptions from extended tsconfig files without converting lib names', () => {

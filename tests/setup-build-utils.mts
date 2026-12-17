@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import cache from '../tools/gulptasks/lib/scripts-cache.js';
+
 function getStat(path: string): ReturnType<typeof statSync> | undefined {
     try {
         return statSync(path);
@@ -46,14 +48,21 @@ function getNewestMTime(path: string): number {
     return newestMTime;
 }
 
-export function shouldBuild(check: string, inputs: readonly string[]): boolean {
-    if (!existsSync(check)) {
+export function shouldBuild(
+    root: string,
+    product: string,
+    check: string,
+    inputs: readonly string[]
+): boolean {
+    const outputStats = getStat(check);
+    if (!outputStats) {
         return true;
     }
 
-    const outputStats = getStat(check);
-
-    if (!outputStats) {
+    if (!cache.hasMatchingBuildInputs(
+        cache.readBuildCache(root, product),
+        cache.getBuildInputs(root, product)
+    )) {
         return true;
     }
 

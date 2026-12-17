@@ -4,9 +4,16 @@ on:
   push:
     branches: ['master', 'dash/**']
   pull_request:
-    branches: ['master', 'dash/**']
+    branches: ['master', 'dash/**', 'codex/ts71-source-compatibility']
     paths:
       - '.github/workflows/dashboards-test.yml'
+      - '.gulp.js'
+      - '.npmrc'
+      - 'gulpfile.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'playwright.config.ts'
+      - 'tsconfig.json'
       - 'css/dashboards*'
       - 'css/grid*'
       - 'samples/dashboards/**'
@@ -15,9 +22,23 @@ on:
       - 'ts/Grid/**'
       - 'ts/masters-dashboards/**'
       - 'ts/masters-grid/**'
+      - 'ts/**/tsconfig*.json'
       - 'tests/dashboards/**'
       - 'tests/fixtures.ts'
       - 'tests/helpers.ts'
+      - 'tests/package.json'
+      - 'tests/setup-build-utils.mts'
+      - 'tests/setup-dashboards.mts'
+      - 'tests/setup-grid-*.mts'
+      - 'tests/setup-highcharts.mts'
+      - 'tests/tsconfig.json'
+      - 'tests/utils.ts'
+      - 'tools/docs-preview/package.json'
+      - 'tools/gulptasks/lib/scripts-cache.js'
+      - 'tools/gulptasks/scripts.js'
+      - 'tools/gulptasks/scripts-*.js'
+      - 'tools/gulptasks/scripts-dts/**'
+      - 'tools/libs/typescript.js'
 
 permissions:
   contents: read
@@ -31,14 +52,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 'lts/*'
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm i
+        run: npm ci
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

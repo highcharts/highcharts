@@ -85,7 +85,7 @@ SeriesRegistry.registerSeriesType('x', XSeries);
 
 ## Other builds
 
-- ES5: all Highcharts, `Data/` and `Shared/` code also compiles with `target: es5` (`ts/masters-es5/`). No `for…of` or spread over Map, Set or other iterables, no `#private` fields, no regex `s` or `u` flags. Array `for…of`, `?.`, `??` and object spread are fine. Check with `npx tsc -p ts/masters-es5 --noEmit`.
+- ES5: all Highcharts, `Data/` and `Shared/` code also compiles with `target: es5` (`ts/masters-es5/`). No `for…of` or spread over Map, Set or other iterables, no `#private` fields, no regex `s` or `u` flags. Array `for…of`, `?.`, `??` and object spread are fine. Check with `npx tsc6 -p ts/masters-es5 --noEmit`.
 - Grid and Dashboards bundle `Shared/*`, `Data/*`, `Core/{Globals,Utilities,Defaults,Time,Templating}` and `Core/Renderer/HTML/AST`. Don't import chart classes into these files. After changing them, run `npx tsc -p ts/masters-dashboards --noEmit` (covers Grid). See [../shared.md](../shared.md).
 
 ## Styled mode, errors, lang

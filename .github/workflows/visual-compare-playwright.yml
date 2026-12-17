@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - 'master'
+      - 'codex/ts71-source-compatibility'
     paths:
       - 'samples/**'
       - 'ts/**'
@@ -23,15 +24,22 @@ on:
       - 'tests/utils.ts'
       - 'tests/visual/**'
       - '.gulp.js'
+      - '.npmrc'
+      - 'gulpfile.ts'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
       - 'tests/package.json'
       - 'tests/package-lock.json'
       - 'tools/docs-preview/package.json'
+      - 'tools/gulptasks/lib/scripts-cache.js'
+      - 'tools/gulptasks/scripts.js'
+      - 'tools/gulptasks/scripts-*.js'
+      - 'tools/gulptasks/scripts-dts/**'
       - 'tools/gulptasks/update-pr-testresults.js'
       - 'tools/gulptasks/lib/visualReviewApi.js'
       - 'tools/libs/git.js'
+      - 'tools/libs/typescript.js'
       - 'tools/gulptasks-tests/git.test.mjs'
       - 'tools/gulptasks-tests/update-pr-testresults.test.mjs'
       - 'tools/gulptasks-tests/visualReviewApi.test.mjs'
@@ -55,22 +63,28 @@ jobs:
       VISUAL_TEST_BATCHES: '2'
     steps:
       - name: Checkout candidate
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Resolve revisions
         id: revisions
+        env:
+          REFERENCE_REF: ${{ github.event.pull_request.base.sha || 'origin/master' }}
         run: |
+          candidate_sha=$(git rev-parse HEAD)
+          reference_sha=$(git rev-parse --verify "$REFERENCE_REF^{commit}")
           {
-            echo "candidate_sha=$(git rev-parse HEAD)"
-            echo "reference_sha=$(git rev-parse origin/master)"
+            echo "candidate_sha=$candidate_sha"
+            echo "reference_sha=$reference_sha"
           } >> "$GITHUB_OUTPUT"
 
       - name: Preserve candidate visual harness
         run: |
           tar -czf "$RUNNER_TEMP/visual-harness.tar.gz" \
             .gulp.js \
+            .npmrc \
             package.json \
             package-lock.json \
             tsconfig.json \
@@ -81,10 +95,6 @@ jobs:
             tests/fixtures.ts \
             tests/globals.d.ts \
             tests/qunit/utils/browser-log-note-reporter.ts \
-            tests/setup-highcharts.mts \
-            tests/setup-dashboards.mts \
-            tests/setup-build-utils.mts \
-            tests/setup-visual.mts \
             tests/package.json \
             tests/package-lock.json \
             tests/tsconfig.json \
@@ -98,15 +108,16 @@ jobs:
             \( -name demo.js -o -name demo.ts -o -name demo.details \) -print0 |
             tar --null -czf "$RUNNER_TEMP/visual-candidate-samples.tar.gz" -T -
 
-      - name: Checkout pinned master reference
-        uses: actions/checkout@v6
+      - name: Checkout pinned reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.revisions.outputs.reference_sha }}
           clean: true
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js lts/*
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 'lts/*'
           cache: 'npm'
@@ -116,6 +127,14 @@ jobs:
 
       - name: Install reference toolchain
         run: npm ci
+
+      - name: Report reference TypeScript versions
+        run: |
+          ./node_modules/.bin/tsc --version
+          node -p "'TypeScript JavaScript API ' + require('typescript').version"
+          if [ -x ./node_modules/.bin/tsc6 ]; then
+            ./node_modules/.bin/tsc6 --version
+          fi
 
       # Build before overlaying any candidate files or dependencies.
       - name: Build reference products
@@ -140,6 +159,7 @@ jobs:
           REFERENCE_SHA: ${{ steps.revisions.outputs.reference_sha }}
         run: |
           git restore --source "$REFERENCE_SHA" -- \
+            .npmrc \
             package.json \
             package-lock.json \
             tests/package.json \
@@ -171,7 +191,7 @@ jobs:
           console.log(`Comparing ${comparable.length} samples present and eligible in both revisions.`);
           NODE
 
-      - name: Generate master reference
+      - name: Generate reference renderings
         id: reference
         continue-on-error: true
         env:
@@ -214,11 +234,12 @@ jobs:
           done
 
       - name: Checkout candidate revision
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.revisions.outputs.candidate_sha }}
           clean: true
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Restore reference renderings
         run: |
@@ -234,6 +255,12 @@ jobs:
 
       - name: Install candidate toolchain
         run: npm ci
+
+      - name: Report candidate TypeScript versions
+        run: |
+          ./node_modules/.bin/tsc --version
+          ./node_modules/.bin/tsc6 --version
+          node -p "'TypeScript JavaScript API ' + require('typescript').version"
 
       - name: Run candidate visual comparison
         id: candidate
@@ -325,6 +352,7 @@ jobs:
         id: publish
         if: >-
           github.event_name == 'pull_request' &&
+          github.base_ref == 'master' &&
           github.event.pull_request.head.repo.full_name == github.repository
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -334,7 +362,7 @@ jobs:
 
       - name: Comment on PR
         if: ${{ success() && steps.publish.outcome == 'success' }}
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.PR_COMMENT_TOKEN }}
           script: |
@@ -352,7 +380,7 @@ jobs:
 
       - name: Upload Playwright visual evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-visual-${{ github.run_id }}
           if-no-files-found: ignore

@@ -4,10 +4,25 @@ on:
   pull_request:
     branches:
       - 'master'
+      - 'codex/ts71-source-compatibility'
     paths:
+      - '.gulp.js'
+      - '.npmrc'
+      - 'gulpfile.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/package.json'
+      - 'tools/docs-preview/package.json'
+      - 'tsconfig.json'
       - 'samples/**'
       - 'ts/**'
       - 'css/**'
+      - 'tools/gulptasks/lib/scripts-cache.js'
+      - 'tools/gulptasks/pr-size-table.js'
+      - 'tools/gulptasks/scripts.js'
+      - 'tools/gulptasks/scripts-*.js'
+      - 'tools/gulptasks/scripts-dts/**'
+      - 'tools/libs/typescript.js'
       - '.github/workflows/visual-compare.yml'
 
 permissions:
@@ -20,13 +35,17 @@ concurrency:
 jobs:
   file_size_comparison:
     runs-on: ubuntu-latest
+    env:
+      CANDIDATE_ID: ${{ github.event.pull_request.number || github.run_id }}
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: master
+          ref: ${{ github.event.pull_request.base.sha || 'master' }}
+          persist-credentials: false
 
       - name: Use Node.js lts/*
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 'lts/*'
           cache: 'npm'
@@ -34,8 +53,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check TypeScript version
-        run: npx tsc -v
+      - name: Report reference TypeScript versions
+        run: |
+          ./node_modules/.bin/tsc --version
+          node -p "'TypeScript JavaScript API ' + require('typescript').version"
+          if [ -x ./node_modules/.bin/tsc6 ]; then
+            ./node_modules/.bin/tsc6 --version
+          fi
 
       - name: Build Highcharts
         run: npx gulp scripts
@@ -46,17 +70,19 @@ jobs:
       - name: Build Dashboards
         run: npx gulp scripts --product Dashboards
 
-      - name: Write file sizes at master
-        run: npx gulp write-file-sizes --filename master.json
+      - name: Preserve reference file sizes
+        run: |
+          npx gulp write-file-sizes --filename reference.json
+          test -s tmp/filesizes/reference.json
+          cp tmp/filesizes/reference.json "$RUNNER_TEMP/reference-filesizes.json"
 
-      - name: Checkout current branch
-        uses: actions/checkout@v6
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          clean: false
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js lts/*
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 'lts/*'
           cache: 'npm'
@@ -64,8 +90,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check TypeScript version
-        run: npx tsc -v
+      - name: Report candidate TypeScript versions
+        run: |
+          ./node_modules/.bin/tsc --version
+          ./node_modules/.bin/tsc6 --version
+          node -p "'TypeScript JavaScript API ' + require('typescript').version"
 
       - name: Build Highcharts
         run: npx gulp scripts
@@ -78,14 +107,17 @@ jobs:
 
       - name: File size comparison
         run: |
-          npx gulp write-file-sizes --filename ${{github.event.pull_request.number}}.json
+          npx gulp write-file-sizes --filename "$CANDIDATE_ID.json"
+          test -s "tmp/filesizes/$CANDIDATE_ID.json"
+          cp "$RUNNER_TEMP/reference-filesizes.json" tmp/filesizes/reference.json
           npx gulp write-size-table \
-          --master ./tmp/filesizes/master.json \
-          --proposed ./tmp/filesizes/${{github.event.pull_request.number}}.json
+            --master ./tmp/filesizes/reference.json \
+            --proposed "./tmp/filesizes/$CANDIDATE_ID.json"
+          sed -i 's/| master | candidate |/| reference | candidate |/' tmp/filesizes/comparison.md
 
       - name: Comment PR with file size table
-        if: ${{ github.event.pull_request.number && hashFiles('tmp/filesizes/comparison.md') != '' }}
-        uses: actions/github-script@v8
+        if: ${{ github.base_ref == 'master' && hashFiles('tmp/filesizes/comparison.md') != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{secrets.PR_COMMENT_TOKEN}}
           script: |
@@ -115,10 +147,10 @@ jobs:
 
       - name: Upload file size comparison artifact
         if: ${{ always() && hashFiles('tmp/filesizes/comparison.md') != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: filesize-comparison-${{ github.event.pull_request.number || github.run_id }}
           path: |
-            tmp/filesizes/master.json
-            tmp/filesizes/${{ github.event.pull_request.number }}.json
+            tmp/filesizes/reference.json
+            tmp/filesizes/${{ env.CANDIDATE_ID }}.json
             tmp/filesizes/comparison.md

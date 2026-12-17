@@ -25,23 +25,8 @@ function resolveTsgoBinary(env = process.env) {
         }
     }
 
-    try {
-        const packageJsonPath = require.resolve('@typescript/native-preview/package.json');
-        const binaryPath = path.join(path.dirname(packageJsonPath), 'bin', 'tsgo');
-        if (fs.existsSync(binaryPath)) {
-            return {
-                name: 'tsgo',
-                binary: process.execPath,
-                args: [binaryPath]
-            };
-        }
-    } catch (error) {
-        if (!['MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND'].includes(error.code)) {
-            throw error;
-        }
-    }
-
-    return null;
+    const { launcher, version } = require('../libs/typescript').getCompiler();
+    return { name: version, binary: process.execPath, args: [launcher] };
 }
 
 function normalizeTsgoConfigOption(key, value) {
@@ -193,7 +178,7 @@ function runTsgoTypecheck(tsgo, configPath, config, demoParsed, demo, declaratio
 
 function resolveTypeScript(log = { message: () => {} }) {
     const ts = require('typescript');
-    log.message('Using TypeScript compiler: typescript');
+    log.message(`Parsing sample configs with TypeScript ${ts.version}`);
     return ts;
 }
 
@@ -319,19 +304,17 @@ function formatDiagnosticList(diagnostics, ts) {
  * @param {object} argv
  *        Task options, including a path glob or an array of globs.
  * @param {object} [options]
- *        Programmatic options for the CI comparison.
+ *        Programmatic options for checking samples.
  * @param {object} [options.tsgo]
  *        Resolved native compiler for the entire run.
  * @param {Function} [options.onDemo]
- *        Observe individual native compiler runs for the CI comparison.
+ *        Observe individual native compiler runs.
  */
-function typecheckSamples(argv = {}, { tsgo = resolveTsgoBinary(), onDemo } = {}) {
+function typecheckSamples(argv = {}, { tsgo = argv.legacy ? null : resolveTsgoBinary(), onDemo } = {}) {
     const glob = require('glob');
     const log = require('../libs/log');
     const ts = resolveTypeScript(log);
-    if (tsgo) {
-        log.message(`Using TypeScript compiler: ${tsgo.name}`);
-    }
+    log.message(`Checking samples with TypeScript ${tsgo ? tsgo.name : ts.version + ' (legacy API)'}`);
     const products = ['highcharts', 'stock', 'maps', 'gantt'];
     const batchMode = Boolean(argv.batch);
     const selectedPath = argv.p || argv.path;
@@ -399,6 +382,9 @@ function typecheckSamples(argv = {}, { tsgo = resolveTsgoBinary(), onDemo } = {}
             const normalized = path.resolve(file);
             return selected.has(normalized) || selected.has(file);
         });
+        if (!selected && !demos.length) {
+            throw new Error(`No demo.ts samples found for ${product}.`);
+        }
         let diagnostics = [
             ...(productConfig.error ? [productConfig.error] : []),
             ...parsed.errors
@@ -593,6 +579,7 @@ function task() {
 
 task.description = 'Typecheck demo.ts samples after running gulp jsdoc-dts';
 task.flags = {
+    '--legacy': 'Check samples locally with the TypeScript 6 API',
     '--path': 'Check matching demo.ts files (repeat for multiple globs)',
     '-p': 'Alias for --path',
     '--batch': 'Bundle matched demo.ts files into one project (expected to expose duplicate symbol errors)'

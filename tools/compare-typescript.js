@@ -2,45 +2,24 @@
  * Copyright (C) Highsoft AS
  */
 
-// Temporary CI comparison. No build or distribution task imports this file.
+// Compare the installed compilers with isolated incremental state.
 const assert = require('node:assert/strict');
 const { execFileSync, fork, spawnSync } = require('node:child_process');
 const { once } = require('node:events');
 const {
-    copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync
+    copyFileSync, mkdtempSync, rmSync, writeFileSync
 } = require('node:fs');
 const { createRequire } = require('node:module');
 const { tmpdir } = require('node:os');
-const { basename, dirname, join, relative, resolve } = require('node:path');
+const { join, resolve } = require('node:path');
 const { parseArgs } = require('node:util');
-const ts = require('typescript');
-const { FOLDER_NAMES_WHITELIST, TEST_FOLDER } = require('./gulptasks/lint-dts');
-const { resolveTsgoBinary, typecheckSamples } = require('./gulptasks/typecheck-samples');
+const { getCompiler } = require('./libs/typescript');
 const log = require('./libs/log');
 
-const legacy = require.resolve('typescript/bin/tsc');
+const legacy = getCompiler(true).launcher;
+const candidate = getCompiler().launcher;
 const legacyVersion = '6.0.3';
 const candidateVersion = '7.1.1-rc';
-
-function installCandidate(directory) {
-    copyFileSync('.npmrc', join(directory, '.npmrc'));
-    const args = [
-        'install', '--prefix', directory, '--no-save', '--no-audit',
-        `typescript@${candidateVersion}`
-    ];
-
-    // Windows npm.cmd requires a shell. Use the npm CLI bundled with Node.
-    if (process.platform === 'win32') {
-        args.unshift(join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js'));
-    }
-    execFileSync(process.platform === 'win32' ? process.execPath : 'npm', args, {
-        cwd: directory,
-        stdio: 'inherit'
-    });
-
-    const manifest = join(directory, 'node_modules/typescript/package.json');
-    return join(dirname(manifest), require(manifest).bin.tsc);
-}
 
 function verifyVersion(launcher, expected) {
     const version = execFileSync(process.execPath, [launcher, '--version'], {
@@ -122,15 +101,8 @@ function compare(inputs, check) {
     return failed;
 }
 
-function compareProjects(directory, candidate) {
-    const folders = readdirSync(TEST_FOLDER, { withFileTypes: true })
-        .filter(entry => entry.isDirectory()).map(entry => entry.name);
-    assert.deepEqual(folders.sort(), [...FOLDER_NAMES_WHITELIST].sort());
-    const projects = [
-        'ts', 'ts/masters-grid', 'ts/masters-dashboards',
-        ...folders.map(folder => join(TEST_FOLDER, folder))
-    ];
-    log.message(`Checking three modern projects and ${folders.length} declaration fixtures.`);
+function compareProjects(directory) {
+    const projects = ['ts', 'ts/masters-grid', 'ts/masters-dashboards'];
     return projects.flatMap(project => {
         log.message(project);
         const failed = compare({ legacy, candidate }, (launcher, name) => {
@@ -142,64 +114,25 @@ function compareProjects(directory, candidate) {
     });
 }
 
-function compareDemos(candidate) {
-    const manifest = require.resolve('@typescript/native-preview/package.json');
-    const preview = join(dirname(manifest), require(manifest).bin.tsgo);
-    verifyVersion(preview, require(manifest).version);
-
-    const expected = [];
-    for (const product of ['highcharts', 'stock', 'maps', 'gantt']) {
-        const config = resolve(`samples/tsconfig.${product}.json`);
-        const parsed = ts.getParsedCommandLineOfConfigFile(config, {}, {
-            ...ts.sys,
-            onUnRecoverableConfigFileDiagnostic(error) {
-                throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'));
-            }
-        });
-        const demos = parsed.fileNames.filter(file => basename(file) === 'demo.ts');
-        assert.ok(demos.length, `No demos for ${product}`);
-        log.message(`${product}: ${demos.length} demos`);
-        expected.push(...demos.map(file => relative('.', file)));
-    }
-
-    return compare({ preview, candidate }, launcher => {
-        const tsgo = resolveTsgoBinary({ HIGHCHARTS_TYPECHECK_TSGO: launcher });
-        assert.equal(tsgo?.args[0], launcher);
-        const checked = [];
-        typecheckSamples({}, {
-            tsgo,
-            onDemo(file, result) {
-                assert.equal(result.launcher, launcher, file);
-                if (result.error) {
-                    throw result.error;
-                }
-                assert.equal(result.signal, null, file);
-                checked.push(relative('.', file));
-            }
-        });
-        assert.deepEqual(checked.sort(), expected.sort());
-    });
-}
-
 function runComparison({ directory, smoke }) {
-    const candidate = installCandidate(directory);
-    assert.equal(ts.version, legacyVersion);
     const workspace = createRequire(resolve('tests/package.json'));
-    assert.equal(workspace('typescript').version, legacyVersion);
-    assert.equal(workspace.resolve('typescript/bin/tsc'), legacy);
-    log.message('Root and tests workspace TypeScript API', ts.version);
+    for (const load of [require, workspace]) {
+        assert.equal(load('typescript').version, legacyVersion);
+        assert.equal(typeof load('typescript').createProgram, 'function');
+        for (const pkg of ['typescript', '@typescript/native']) {
+            assert.equal(load.resolve(pkg + '/package.json'), require.resolve(pkg + '/package.json'));
+        }
+    }
+    log.message('Root and tests workspace TypeScript API', legacyVersion);
     verifyVersion(legacy, legacyVersion);
     verifyVersion(candidate, candidateVersion);
     checkFixture(directory, [legacy, candidate]);
     if (!smoke) {
-        const failed = [
-            ...compareProjects(directory, candidate),
-            ...compareDemos(candidate).map(name => `demos (${name})`)
-        ];
+        const failed = compareProjects(directory);
         if (failed.length) {
             throw new Error(`TypeScript comparison failed for ${failed.join(', ')}`);
         }
-        log.success('All projects and demos passed without diagnostics.');
+        log.success('Both compilers passed all three modern projects.');
     }
 }
 
@@ -212,10 +145,9 @@ async function main() {
     });
     if (values.help) {
         log.message(`Usage: node tools/compare-typescript.js [--smoke]
-Run after npm ci from the repository root. Installs the pinned RC temporarily.
+Run after npm ci from the repository root. Checks both installed compilers.
 --smoke checks versions, paths with spaces and positive/negative type fixtures.
-The full comparison also requires gulp scripts --force, gulp jsdoc-dts,
-gulp scripts --product Grid --force and gulp scripts --product Dashboards --force.`);
+The full comparison also typechecks Core, Grid and Dashboards without emitting files.`);
         return;
     }
 
@@ -271,5 +203,3 @@ if (require.main === module) {
         main();
     }
 }
-
-module.exports = { compareDemos };
