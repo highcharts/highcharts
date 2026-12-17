@@ -914,7 +914,7 @@ class Tooltip {
             { chart, options, split } = this,
             position = options.position,
             relativeToOption = position.relativeTo,
-            noPane = options.shared || series?.yAxis?.isRadial &&
+            noPane = (options.shared || series?.yAxis?.isRadial) &&
                 (relativeToOption === 'pane' || !relativeToOption),
             relativeTo = noPane ? 'plotBox' : relativeToOption,
             bounds = relativeTo === 'chart' ?
