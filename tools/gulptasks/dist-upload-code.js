@@ -399,7 +399,7 @@ async function distUploadCode() {
     }
 }
 
-distUploadCode.description = 'Uploads distribution files (zipped/binary) to code bucket.';
+distUploadCode.description = 'Uploads distribution files to S3. See tools/gulptasks/dist-upload-code.md for retries.';
 distUploadCode.flags = {
     '--bucket': 'S3 bucket to upload to. Is overridden if --use-git-ignore-me is defined.',
     '--dryrun': 'Writes the resulting file tree to ./tmp/s3/ instead of uploading. (optional)',
