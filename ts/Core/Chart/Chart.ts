@@ -59,10 +59,7 @@ import {
     setAnimation
 } from '../Animation/AnimationUtilities.js';
 import Axis from '../Axis/Axis.js';
-import D from '../Defaults.js';
-const {
-    defaultOptions
-} = D;
+import { defaultOptions } from '../Defaults.js';
 import DataTableCore from '../../Data/DataTableCore.js';
 import { DataTableOptionsObject } from '../../Data/DataTableOptions';
 import Templating from '../Templating.js';
@@ -168,7 +165,6 @@ declare module './ChartOptions' {
     interface ChartOptions {
         forExport?: boolean;
         renderer?: string;
-        skipClone?: boolean;
     }
 }
 
@@ -922,10 +918,9 @@ class Chart {
                 (this.renderTo.closest('[lang]') as HTMLDOMElement|null)?.lang;
 
             /**
-             * The `Time` object associated with the chart. Since v6.0.5,
-             * time settings can be applied individually for each chart. If
-             * no individual settings apply, the `Time` object is shared by
-             * all instances.
+             * The `Time` object associated with the chart. Time settings can be
+             * applied individually for each chart. Time rendering also depends
+             * on lang settings, particularly the `locale`.
              *
              * @name Highcharts.Chart#time
              * @type {Highcharts.Time}
@@ -1717,6 +1712,15 @@ class Chart {
              * @name Highcharts.Chart#subtitle
              * @type {Highcharts.SubtitleObject}
              */
+
+            /**
+             * The chart caption. The caption has an `update` method that
+             * allows modifying the options directly or indirectly via
+             * `chart.update`.
+             *
+             * @name Highcharts.Chart#caption
+             * @type {Highcharts.CaptionObject}
+             */
             this[key] = elem;
         }
 
@@ -1891,6 +1895,15 @@ class Chart {
      * @function Highcharts.Chart#getContainerBox
      */
     public getContainerBox(): { width: number, height: number } {
+
+        // No need for expensive calculations if width and height are explicitly
+        // set in options. Noticeable performance improvement for the sparkline
+        // demo.
+        const { width, height } = this.options.chart;
+        if (isNumber(width) && width && isNumber(height) && height) {
+            return { width, height };
+        }
+
         // Temporarily hide support divs from a11y and others, #21888
         const nonContainers = [].map.call(
                 this.renderTo.children,
@@ -2091,9 +2104,9 @@ class Chart {
         // If the container doesn't have an offsetWidth, it has or is a child of
         // a node that has display:none. We need to temporarily move it out to a
         // visible state to determine the size, else the legend and tooltips
-        // won't render properly. The skipClone option is used in sparklines as
-        // a micro optimization, saving about 1-2 ms each chart.
-        if (!optionsChart.skipClone && !renderTo.offsetWidth) {
+        // won't render properly.
+        if (!renderTo.offsetWidth) {
+
             chart.temporaryDisplay();
         }
 
@@ -2852,8 +2865,9 @@ class Chart {
 
     /**
      * Detect whether a certain chart property is needed based on inspecting its
-     * options and series. This mainly applies to the chart.inverted property,
-     * and in extensions to the chart.angular and chart.polar properties.
+     * options and series. The inspected properties are listed in
+     * `propsFromSeries`, which modules extend, for example highcharts-more
+     * with `angular` and `polar`.
      *
      * @internal
      * @function Highcharts.Chart#propFromSeries
@@ -2873,7 +2887,7 @@ class Chart {
          * @name Highcharts.Chart#inverted
          * @type {boolean|undefined}
          */
-        ['inverted', 'angular', 'polar'].forEach(function (key: string): void {
+        chart.propsFromSeries.forEach(function (key): void {
 
             // The default series type's class
             klass = seriesTypes[
@@ -2883,7 +2897,7 @@ class Chart {
             // Get the value from available chart-wide properties
             value =
                 // It is set in the options:
-                (optionsChart as any)[key] ||
+                optionsChart[key] ||
                 // The default series class:
                 (klass && (klass.prototype as any)[key]);
             // Requires it
@@ -3148,7 +3162,8 @@ class Chart {
         const chart = this,
             creds = merge(
                 true, this.options.credits as Chart.CreditsOptions, credits
-            );
+            ),
+            position = creds.position || {};
 
         if (creds.enabled && !this.credits) {
 
@@ -3188,7 +3203,7 @@ class Chart {
                     );
                 })
                 .attr({
-                    align: (creds.position as any).align,
+                    align: position.align,
                     zIndex: 8
                 });
 
@@ -3203,13 +3218,13 @@ class Chart {
 
             this.credits
                 .add()
-                .align(creds.position);
+                .align(position, false, position.relativeTo);
 
             // Dynamically update
             this.credits.update = function (
                 options: Chart.CreditsOptions
             ): void {
-                chart.credits = (chart.credits as any).destroy();
+                chart.credits = chart.credits?.destroy();
                 chart.addCredits(options);
             };
         }
@@ -3849,12 +3864,13 @@ class Chart {
             }
 
             if (
-                'inverted' in optionsChart ||
-                'polar' in optionsChart ||
-                'type' in optionsChart
+                'type' in optionsChart ||
+                chart.propsFromSeries.some(
+                    (key): boolean => key in optionsChart
+                )
             ) {
-                // Parse options.chart.inverted and options.chart.polar together
-                // with the available series.
+                // Parse options like chart.inverted together with the
+                // available series.
                 chart.propFromSeries();
                 updateAllAxes = true;
             }
@@ -3894,6 +3910,8 @@ class Chart {
                 chart.renderer.setStyle(chart.options.chart.style || {});
             }
         }
+
+        setAnimation(animation, chart);
 
         // Moved up, because tooltip needs updated plotOptions (#6218)
         if (!chart.styledMode && options.colors) {
@@ -4212,12 +4230,20 @@ class Chart {
         }
 
         fireEvent(this, 'pan', { originalEvent: event }, (): void => {
+            const {
+                lastPanX = 0, lastPanY = 0, mouseDownX = 0, mouseDownY = 0
+            } = chart;
+
             chart.transform({
                 axes,
                 event,
+                // Zero-size boxes, like a one-finger touch pan
+                from: { x: mouseDownX, y: mouseDownY, width: 0, height: 0 },
                 to: {
-                    x: event.chartX - (chart.mouseDownX || 0),
-                    y: event.chartY - (chart.mouseDownY || 0)
+                    x: mouseDownX + event.chartX - lastPanX,
+                    y: mouseDownY + event.chartY - lastPanY,
+                    width: 0,
+                    height: 0
                 },
                 trigger: 'pan'
             });
@@ -4293,8 +4319,12 @@ class Chart {
                 minPx = move;
 
             // Zooming in multiple panes, zoom only in the pane that receives
-            // the input
-            if (!reset && (fromCenter < 0 || fromCenter > axis.len)) {
+            // the input. Radial axes are not linear in screen space (#21809).
+            if (
+                !reset &&
+                !axis.isRadial &&
+                (fromCenter < 0 || fromCenter > len)
+            ) {
                 continue;
             }
 
@@ -4484,7 +4514,7 @@ class Chart {
                 }
 
                 if (event) {
-                    this[horiz ? 'mouseDownX' : 'mouseDownY'] =
+                    this[horiz ? 'lastPanX' : 'lastPanY'] =
                         event[horiz ? 'chartX' : 'chartY'];
                 }
             }
@@ -4543,6 +4573,8 @@ interface Chart extends ChartBase {
     /** @internal */
     collectionsWithUpdate: Array<string>;
     /** @internal */
+    propsFromSeries: Array<keyof ChartOptions>;
+    /** @internal */
     propsRequireDirtyBox: Array<string>;
     /** @internal */
     propsRequireReflow: Array<string>;
@@ -4580,6 +4612,13 @@ extend(Chart.prototype, {
         'yAxis',
         'series'
     ],
+
+    /**
+     * Chart properties that are set from chart options or required by series
+     * types, see `propFromSeries`. Can be extended from plugins.
+     * @internal
+     */
+    propsFromSeries: ['inverted'],
 
     /**
      * These properties cause isDirtyBox to be set to true when updating. Can be
@@ -4625,7 +4664,6 @@ extend(Chart.prototype, {
      */
     propsRequireUpdateSeries: [
         'chart.inverted',
-        'chart.polar',
         'chart.ignoreHiddenSeries',
         'chart.type',
         'colors',
@@ -4868,13 +4906,21 @@ namespace Chart {
             /** @default 'right' */
             align?: AlignObject['align'];
 
+            /**
+             * Which box to align the credits to. Can be either `chartBox`,
+             * `plotBox` or `spacingBox`.
+             * @default spacingBox
+             * @since next
+             */
+            relativeTo?: 'chartBox'|'plotBox'|'spacingBox';
+
             /** @default 'bottom' */
             verticalAlign?: AlignObject['verticalAlign'];
 
-            /** @default -10 */
+            /** @default 0 */
             x?: AlignObject['x'];
 
-            /** @default -5 */
+            /** @default 10 */
             y?: AlignObject['y'];
         };
 

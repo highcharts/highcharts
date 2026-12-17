@@ -712,6 +712,7 @@ declare module '../../Core/Series/SeriesOptions' {
 
 const Options: DeepPartial<OptionsType> = {
     /**
+     * @requires     modules/sonification
      * @optionparent sonification
      */
     sonification: {
@@ -1150,6 +1151,15 @@ const Options: DeepPartial<OptionsType> = {
              *
              * @type      {string}
              * @apioption sonification.defaultInstrumentOptions.activeWhen.prop
+             */
+
+            /**
+             * The point property to play context for when using
+             * `valueInterval`.
+             *
+             * @type      {string}
+             * @default   "x"
+             * @apioption sonification.defaultInstrumentOptions.activeWhen.valueProp
              */
 
             /**

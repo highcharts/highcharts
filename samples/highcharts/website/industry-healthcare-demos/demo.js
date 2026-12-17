@@ -616,7 +616,6 @@ function scatter() {
             x: 100,
             y: 70,
             floating: true,
-            backgroundColor: '#FFFFFF',
             borderWidth: 1
         },
         plotOptions: {

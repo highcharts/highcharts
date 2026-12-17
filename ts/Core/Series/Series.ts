@@ -26,6 +26,7 @@ import type ColorType from '../Color/ColorType';
 import type DataExtremesObject from './DataExtremesObject';
 import type DataLabelOptions from './DataLabelOptions';
 import type {
+    CellEvent,
     Column,
     ColumnCollection,
     ColumnEvent,
@@ -67,8 +68,7 @@ import {
     setAnimation
 } from '../Animation/AnimationUtilities.js';
 import DataTableCore from '../../Data/DataTableCore.js';
-import D from '../Defaults.js';
-const { defaultOptions } = D;
+import { defaultOptions } from '../Defaults.js';
 import F from '../Foundation.js';
 const { registerEventOptions } = F;
 import H from '../Globals.js';
@@ -300,6 +300,7 @@ class Series {
     public static keepProps = [
         'colorIndex',
         'eventOptions',
+        'hasBoundDataTableEvents',
         'navigatorSeries',
         'symbolIndex',
         'baseSeries'
@@ -540,7 +541,12 @@ class Series {
      */
     public linkedSeries!: Array<Series>;
 
-    /** @internal */
+    /**
+     * The SVG group containing point marker elements that should not be
+     * clipped.
+     *
+     * @readonly
+     */
     public markerGroup?: SVGElement;
 
     /**
@@ -745,6 +751,14 @@ class Series {
      * @readonly
      */
     /**
+     * The SVG group containing point marker elements that should not be
+     * clipped.
+     *
+     * @name Highcharts.Series#markerGroup
+     * @type {Highcharts.SVGElement}
+     * @readonly
+     */
+    /**
      * The series name as given in the options. Defaults to
      * "Series {n}".
      *
@@ -866,12 +880,12 @@ class Series {
         const options = series.options,
             visible = options.visible !== false;
 
-        // Create the data table or use the one passed as option
-        this.dataTable ??= isArray(options.dataTable) ?
-            new DataTableCore() :
-            options.dataTable?.isDataTable ?
-                options.dataTable :
-                new DataTableCore(options.dataTable);
+        // Create the data table
+        this.dataTable ??= new DataTableCore(
+            isArray(options.dataTable) || options.dataTable?.isDataTable ?
+                void 0 :
+                options.dataTable
+        );
 
         /**
          * All child series that are linked to the current series through the
@@ -1658,7 +1672,11 @@ class Series {
         // same, update one-to-one
         } else if (equalLength && !dataSorting?.enabled) {
             for (i = 0; i < dataTable.rowCount; i++) {
-                if (!oldData[i].destroyed && !oldData[i].condemned) {
+                if (
+                    oldData[i] &&
+                    !oldData[i].destroyed &&
+                    !oldData[i].condemned
+                ) {
                     const pOptions = dataTable.getRowObject(i);
                     if (pOptions) {
                         // Remove undefined properties, but preserve explicit
@@ -1806,9 +1824,7 @@ class Series {
         series.xIncrement = null;
         delete series.xColumn;
         delete series.xColumnIsNumbers;
-        if (table !== options.dataTable) {
-            delete table.columns.x;
-        }
+        delete table.columns.x;
 
         series.colorCounter = 0; // For series with colorByPoint (#1547)
 
@@ -2118,19 +2134,15 @@ class Series {
             return;
         }
 
-        const { chart, eventsToUnbind } = this,
+        const { chart } = this,
             queueRedraw = (): void => {
                 clearTimeout(chart.redrawTimeout);
                 chart.redrawTimeout = setTimeout(
                     (): void => chart.renderer && chart.redraw(),
                     0
                 );
-            };
-
-        eventsToUnbind.push(addEvent(
-            dataTable,
-            'afterSetRows',
-            (e: RowEvent): void => {
+            },
+            onSetRow = (e: CellEvent|RowEvent): void => {
                 const rowIndex = e.rowIndex;
 
                 if (isNumber(rowIndex)) {
@@ -2155,10 +2167,12 @@ class Series {
                         }
                     }
                 }
-            }
-        ));
+            };
 
-        eventsToUnbind.push(addEvent(
+        addEvent(dataTable, 'afterSetCell', onSetRow);
+        addEvent(dataTable, 'afterSetRows', onSetRow);
+
+        addEvent(
             dataTable,
             'afterDeleteRows',
             (e: RowEvent): void => {
@@ -2176,15 +2190,16 @@ class Series {
                     queueRedraw();
                 }
             }
-        ));
+        );
 
-        eventsToUnbind.push(addEvent(
+        addEvent(
             dataTable,
             'afterSetColumns',
             (e: ColumnEvent): void => {
-                this.setData(e.target);
+                this.setData(e.target, false);
+                queueRedraw();
             }
-        ));
+        );
 
         this.hasBoundDataTableEvents = true;
     }
@@ -3969,7 +3984,9 @@ class Series {
         // Call the afterAnimate function on animation complete (but don't
         // overwrite the animation.complete option which should be available
         // to the user).
-        if (!hasRendered) {
+        // An update during the initial animation keeps the pending timeout
+        // (#25439)
+        if (!hasRendered && series.animationTimeout === void 0) {
             // Additional time if defer is defined before afterAnimate
             // will be triggered
             if (animDuration && animOptions.defer) {
@@ -4742,7 +4759,7 @@ class Series {
      *
      * @function Highcharts.Series#update
      *
-     * @param {Highcharts.SeriesOptionsType} options
+     * @param {Partial<Highcharts.SeriesOptionsType>} options
      *        New options that will be merged with the series' existing options.
      *
      * @param {boolean} [redraw=true]
@@ -4878,6 +4895,11 @@ class Series {
             options.data = series.options.data;
         }
 
+        // Keep the pending afterAnimate of the initial animation (#25439)
+        if (!series.finishedAnimating) {
+            keepProps.push('animationTimeout');
+        }
+
         // Make sure preserved properties are not destroyed (#3094)
         keepProps = groups.concat(keepProps);
         keepProps.forEach(function (prop: string): void {
@@ -5000,7 +5022,7 @@ class Series {
         fireEvent(this, 'afterUpdate');
 
         if (redraw ?? true) {
-            chart.redraw(keepPoints ? void 0 : false);
+            chart.redraw();
         }
     }
 
@@ -5668,6 +5690,75 @@ export default Series;
  * Defaults to the first data table.
  * @name Highcharts.DataMappingItemObject#dataTable
  * @type {number|string|undefined}
+ */
+
+
+/**
+ * Function callback when adding a point
+ *
+ * @callback Highcharts.SeriesAddPointCallbackFunction
+ *
+ * @param {Highcharts.Series} this
+ *        The series where the event occurred.
+ *
+ * @param {Highcharts.SeriesAddPointEventObject} event
+ *        Event arguments.
+ *
+ * @param {Highcharts.Series} [ctx]
+ *        Since v12.6.0, the series context passed as an extra argument for
+ *        arrow functions.
+ */
+
+/**
+ * Event information regarding adding a point to a series.
+ *
+ * @interface Highcharts.SeriesAddPointEventObject
+ *//**
+ * Point that was added to the series.
+ * @name Highcharts.SeriesAddPointEventObject#point
+ * @type {Highcharts.Point}
+ *//**
+ * Series to which the point was added.
+ * @name Highcharts.SeriesAddPointEventObject#target
+ * @type {Highcharts.Series}
+ *//**
+ * Event type.
+ * @name Highcharts.SeriesAddPointEventObject#type
+ * @type {"addPoint"}
+ */
+
+/**
+ * Function callback when the series has set its options.
+ *
+ * @callback Highcharts.SeriesAfterSetOptionsCallbackFunction
+ *
+ * @param {Highcharts.Series} this
+ *        The series where the event occurred.
+ *
+ * @param {Highcharts.SeriesAfterSetOptionsEventObject} event
+ *        Event arguments.
+ *
+ * @param {Highcharts.Series} [ctx]
+ *        Since v12.6.0, the series context passed as an extra argument for
+ *        arrow functions.
+ */
+
+/**
+ * Event information regarding the options after a series has been set.
+ *
+ * @interface Highcharts.SeriesAfterSetOptionsEventObject
+ *//**
+ * Series whose options were updated.
+ * @name Highcharts.SeriesAfterSetOptionsEventObject#target
+ * @type {Highcharts.Series}
+ *//**
+ * The final merged series options.
+ * @name Highcharts.SeriesAfterSetOptionsEventObject#options
+ * @type {Highcharts.SeriesOptionsType}
+ *//**
+ * Event type.
+ * @name Highcharts.SeriesAfterSetOptionsEventObject#type
+ * @type {"afterSetOptions"}
  */
 
 /**
