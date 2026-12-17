@@ -18,11 +18,11 @@ Highcharts.setOptions({
 
 // Data sources
 const mapUrl = 'https://code.highcharts.com/mapdata/countries/us/us-all.topo.json';
-const elVoteUrl = 'https://www.highcharts.com/samples/data/us-2008-2020-president.csv';
+const elVoteUrl = 'https://www.highcharts.com/samples/data/us-2008-2024-president.csv';
 const elCollegeUrl = 'https://www.highcharts.com/samples/data/us-electorial_votes.csv';
 
 const commonTitle = 'U.S. Presidential Election';
-const electionYears = ['2020', '2016', '2012', '2008'];
+const electionYears = ['2024', '2020', '2016', '2012', '2008'];
 
 // Election data loaded from CSV and converted to JSON
 let electionData;
@@ -121,6 +121,7 @@ async function setupDashboard() {
             type: 'CustomHTML',
             html: `
             <select name="elections" id="election-year">
+                <option value="2024">2024 - Harris vs Trump</option>
                 <option value="2020">2020 - Biden vs Trump</option>
                 <option value="2016">2016 - Clinton vs Trump</option>
                 <option value="2012">2012 - Obama vs Romney</option>

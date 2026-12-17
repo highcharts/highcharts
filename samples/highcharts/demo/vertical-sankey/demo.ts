@@ -46,8 +46,6 @@ Highcharts.chart('container', {
                 return name;
             },
             style: {
-                color: 'contrast',
-                textOutline: 'none',
                 textTransform: 'uppercase'
             }
         },
