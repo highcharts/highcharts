@@ -6,7 +6,6 @@
 
     // create the chart
     Highcharts.stockChart('container', {
-         chart: { animation : { duration: 1500 } },
         rangeSelector: {
             selected: 1
         },
@@ -86,7 +85,7 @@
             enabled: false
         },
 
-        navigator: { enabled: false,
+        navigator: {
             height: 72,
             maskFill: 'rgba(44, 175, 254, 0.15)',
             handles: {
