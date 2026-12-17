@@ -93,17 +93,24 @@ QUnit.test('Legend aligned to the plot box', function (assert) {
                 layout: 'vertical'
             },
             series: [{
-                data: [1, 3, 2, 4]
+                data: [1, 3, 2, 4],
+                showCheckbox: true
             }, {
                 data: [2, 4, 1, 3]
             }]
         }),
-        legend = chart.legend;
+        legend = chart.legend,
+        // The checkbox is HTML, so it is not moved with the legend group
+        getCheckboxOffset = () => parseFloat(
+            chart.series[0].checkbox.style.top
+        ) - legend.group.translateY;
 
     assert.ok(
         legend.group.translateY < chart.plotTop,
         'By default, a vertical legend is aligned to the spacing box'
     );
+
+    const checkboxOffset = getCheckboxOffset();
 
     legend.update({ relativeTo: 'plotBox' });
 
@@ -113,12 +120,24 @@ QUnit.test('Legend aligned to the plot box', function (assert) {
         'A vertical legend is aligned to the top of the plot area (#25611)'
     );
 
+    assert.strictEqual(
+        getCheckboxOffset(),
+        checkboxOffset,
+        'The checkbox is moved with the legend'
+    );
+
     chart.setTitle({ text: 'A title<br>on two lines' });
 
     assert.strictEqual(
         legend.group.translateY,
         chart.plotTop,
         'The legend follows the plot area when the title grows'
+    );
+
+    assert.strictEqual(
+        getCheckboxOffset(),
+        checkboxOffset,
+        'The checkbox follows the legend when the title grows'
     );
 
     legend.update({ verticalAlign: 'middle' });

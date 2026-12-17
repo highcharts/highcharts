@@ -403,10 +403,12 @@ class Legend {
 
         // The legend is rendered before the margins are known, so it is
         // aligned again when the plot box changes. This runs before the range
-        // selector moves the legend on redraw.
+        // selector moves the legend on redraw. The checkboxes are HTML, so
+        // they are moved separately.
         addEvent(this.chart, 'afterSetChartSize', (): void => {
             if (this.display && this.options.relativeTo === 'plotBox') {
                 this.align();
+                this.positionCheckboxes();
             }
         });
     }
