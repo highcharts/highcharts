@@ -1,3 +1,10 @@
+---
+description: >-
+  Load daily or monthly Alpha, Beta, and R-squared values for a security with
+  the InvestmentsConnector, including their non-dividend variants, and use
+  table columns to create a chart of the results.
+---
+
 # Equity Residual Risk and Return Sensitivity
 
 The **Equity Residual Risk and Return Sensitivity** view reports a stock's
@@ -97,12 +104,8 @@ Highcharts.chart('container-daily', {
 You will find examples of how to use `EquityResidualRisk` converter in our
 demos.
 
-- **Highcharts Core + Morningstar Equity Residual Risk**
+- [Highcharts Core + Morningstar Equity Residual Risk](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/stock/financial/dws-equity-residual-risk/)
 
 ## Morningstar API Reference
 
-For more details, see [Morningstar's Investment Details API].
-
-<!-- Links -->
-[Morningstar's Investment Details API]:
-https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/investment-details---managed-investments/overview
+For more details, see [Morningstar's Investment Details API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/investment-details---managed-investments/overview).

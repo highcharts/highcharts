@@ -189,3 +189,55 @@ test('Sonification: mapping functions', async ({ page }) => {
         );
     });
 });
+
+for (const [chartState, errorName] of [
+    ['destroyed', 'InvalidStateError'],
+    ['live', 'InvalidStateError'],
+    ['destroyed', 'NotAllowedError']
+] as const) {
+    const title = `Audio resume ${errorName} on a ${chartState} chart (#25724)`;
+
+    test(title, async ({ page }) => {
+        const checkpoint = 'Finished reporting audio resume errors';
+        const message = `Test audio resume failure: ${errorName}`;
+        await page.addInitScript(({
+            chartState, errorName, message, checkpoint
+        }) => {
+            window.AudioContext = class extends AudioContext {
+                private rejectResume?: () => void;
+
+                public override resume(): Promise<void> {
+                    return new Promise((_, reject) => {
+                        this.rejectResume = () => {
+                            reject(new DOMException(message, errorName));
+                            // Report the control after the resume handler.
+                            queueMicrotask(() => {
+                                void Promise.reject(new Error(checkpoint));
+                            });
+                        };
+                        queueMicrotask(chartState === 'live' ?
+                            this.rejectResume :
+                            () => window.Highcharts.charts[0].destroy()
+                        );
+                    });
+                }
+
+                public override close(): Promise<void> {
+                    this.rejectResume?.();
+                    return super.close();
+                }
+            };
+        }, { chartState, errorName, message, checkpoint });
+        const reported = page.waitForEvent('pageerror', error =>
+            error.message.includes(checkpoint)
+        );
+        await page.goto('/highcharts/sonification/chart-sequential');
+        const control = await reported;
+        const errors = (await page.pageErrors()).map(e => e.message);
+        expect(errors).toEqual(
+            chartState === 'destroyed' && errorName === 'InvalidStateError' ?
+                [control.message] :
+                [expect.stringContaining(message), control.message]
+        );
+    });
+}

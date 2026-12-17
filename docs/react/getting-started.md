@@ -1,3 +1,10 @@
+---
+description: >-
+  Install @highcharts/react, create a chart with a series component, add chart
+  elements or module components, and use the linked guides for chart options,
+  series types, and bundling.
+---
+
 # Getting started
 
 > **Tip:** Want to see what's new? Check the [Highcharts React changelog](https://github.com/highcharts/highcharts-react/blob/master/CHANGELOG.md) for the latest features, improvements, and fixes.
@@ -22,7 +29,7 @@ npm install @highcharts/react
 
 ## 2. Create your chart
 
-Start by creating a simple chart using a series component:
+Every chart starts with a [chart component](https://www.highcharts.com/docs/react/components/chart), and all other components go inside it. Start by creating a simple chart using a series component:
 
 ```tsx
 import { Chart } from "@highcharts/react";
@@ -111,7 +118,7 @@ export default function MarkerClustersChart() {
           [1, 5],
           [1, 6],
         ]}
-        cluster={{ enabled: true }}
+        options={{ cluster: { enabled: true } }}
       />
     </Chart>
   );

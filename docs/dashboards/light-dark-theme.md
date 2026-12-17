@@ -1,3 +1,10 @@
+---
+description: >-
+  Load the Dashboards stylesheet and choose system-based or forced light and
+  dark themes. Configure chart components using Highcharts color-scheme
+  classes, palette options, or styled mode with the required CSS.
+---
+
 # Light and Dark Theme
 
 The Light and Dark adaptive theme allows you to switch between a light and dark theme for the dashboard.
@@ -8,7 +15,7 @@ To use the Light and Dark theme, you need to import the `dashboards.css` file.
 ```
 
 Next, if your dashboard contains components with **Highcharts** charts, you want
-to apply an adaptive Highcharts theme two. There are two options for that:
+to apply an adaptive Highcharts theme too. There are two options for that:
 
 1. Highcharts from v13 adapts to browser color scheme preferences by default. Light or dark modes can be forced
 through top-level class names (`highcharts-light` or `highcharts-dark`), or by setting the

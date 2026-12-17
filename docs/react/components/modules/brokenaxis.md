@@ -1,3 +1,10 @@
+---
+description: >-
+  Add the broken-axis module with its React component, configure axis breaks
+  and series gaps through chart options, and see an example that omits an
+  interval on the x-axis.
+---
+
 # BrokenAxis
 
 You can add the broken-axis module to your chart using the `BrokenAxis` component:
@@ -21,7 +28,10 @@ export default function BrokenAxisChart() {
           },
         ]}
       />
-      <LineSeries data={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]} gapSize={1} />
+      <LineSeries
+        data={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+        options={{ gapSize: 1 }}
+      />
     </Chart>
   );
 }

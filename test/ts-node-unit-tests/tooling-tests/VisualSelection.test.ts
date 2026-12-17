@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { load } from 'js-yaml';
+import { JSON_SCHEMA, load } from 'js-yaml';
 import { selectVisualSamples } from '../../../tests/visual/visual-samples.ts';
 import { getSample } from '../../../tests/utils.ts';
 
@@ -51,6 +51,20 @@ test('discovery excludes Karma ignores and manual/skip metadata', () => {
         throws(() => selectVisualSamples(root, {
             filter: 'samples/highcharts/demo/gauge-clock'
         }), /No eligible Karma/);
+    });
+});
+
+test('product path filters share discovery and exclusion rules', () => {
+    withSamples(root => {
+        deepStrictEqual(selectVisualSamples(root, {
+            filter: 'samples/highcharts/,samples/gantt/'
+        }).map(sample => sample.id), [
+            'gantt/demo/allowed',
+            'highcharts/demo/area-missing'
+        ]);
+        deepStrictEqual(selectVisualSamples(root, {
+            filter: 'samples/gantt/'
+        }).map(sample => sample.id), ['gantt/demo/allowed']);
     });
 });
 
@@ -122,7 +136,9 @@ test('discovery excludes module-only samples that Karma does not load', () => {
 
 test('CI selects only samples eligible in both revisions', () => {
     const workflow = load(readFileSync(join(__dirname,
-        '../../../.github/workflows/visual-compare-playwright.yml'), 'utf8')) as {
+        '../../../.github/workflows/visual-compare-playwright.yml'), 'utf8'), {
+        schema: JSON_SCHEMA
+    }) as {
         jobs: { visual_playwright_compare: {
             steps: { name?: string; run?: string }[];
         } };

@@ -32,11 +32,10 @@ const { parse: color } = Color;
 import D from '../Defaults.js';
 const { defaultOptions: genericDefaultOptions } = D;
 import Fx from '../Animation/Fx.js';
-import Math3D from '../Math3D.js';
-const {
+import {
     perspective,
     shapeArea3D
-} = Math3D;
+} from '../Math3D.js';
 import Series from '../Series/Series.js';
 import {
     addEvent,
@@ -134,7 +133,6 @@ interface ChartOptions3D {
      *
      * @since    4.0
      * @product  highcharts
-     * @requires highcharts-3d
      */
     frame?: Chart3D.FrameOptions;
     viewDistance?: number;
@@ -181,7 +179,6 @@ namespace Chart3D {
      *
      * @since    4.0
      * @product  highcharts
-     * @requires highcharts-3d
      */
     export interface FrameOptions {
 
@@ -240,7 +237,6 @@ namespace Chart3D {
      *
      * @since    4.0
      * @product  highcharts
-     * @requires highcharts-3d
      */
     export interface FrameSideOptions {
 
@@ -383,7 +379,6 @@ namespace Chart3D {
                  *
                  * @since    4.0
                  * @product  highcharts
-                 * @requires highcharts-3d
                  */
                 frame: {
 
@@ -402,7 +397,6 @@ namespace Chart3D {
                      *
                      * @since    4.0
                      * @product  highcharts
-                     * @requires highcharts-3d
                      */
 
                     /**
@@ -2169,7 +2163,6 @@ export default Chart3D;
  * @deprecated 5.0.12
  * @since     4.0
  * @product   highcharts
- * @requires  highcharts-3d
  * @apioption chart.options3d.frame.side
  */
 

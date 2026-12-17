@@ -24,6 +24,8 @@
 
 import type DataTable from './DataTable';
 
+import { objectEach } from '../Shared/Utilities.js';
+
 
 /* *
  *
@@ -60,8 +62,20 @@ class DataCursor {
         stateMap: StateMap = {}
     ) {
         this.emittingRegister = [];
-        this.listenerMap = {};
-        this.stateMap = stateMap;
+        // Table IDs and states are used as keys, so keep all maps
+        // prototype-less, also when a map is given, for example from JSON.
+        this.listenerMap = Object.create(null);
+        this.stateMap = Object.create(null);
+
+        // Copy own keys plainly. `extend` would skip `__proto__` and
+        // `constructor`, which are safe keys on prototype-less maps.
+        objectEach(stateMap, (states, tableId): void => {
+            const copy = this.stateMap[tableId] = Object.create(null);
+
+            objectEach(states, (cursors, state): void => {
+                copy[state] = cursors;
+            });
+        });
     }
 
 
@@ -130,7 +144,7 @@ class DataCursor {
     ): this {
         const listenerMap = this.listenerMap[tableId] = (
             this.listenerMap[tableId] ||
-            {}
+            Object.create(null)
         );
         const listeners = listenerMap[state] = (
             listenerMap[state] ||
@@ -215,7 +229,7 @@ class DataCursor {
 
         if (listeners) {
             const stateMap = this.stateMap[tableId] = (
-                this.stateMap[tableId] ?? {}
+                this.stateMap[tableId] ?? Object.create(null)
             );
 
             const cursors = stateMap[cursor.state] || [];

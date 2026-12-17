@@ -40,8 +40,10 @@ import type Cell from './Table/Cell';
 import type Column from './Table/Column';
 import type TableCell from './Table/Body/TableCell';
 import type {
-    CellContextMenuOptions
-} from './Table/CellContextMenu/CellContextMenuOptions';
+    CellMenuTarget,
+    TableMenuTarget
+} from './ContextMenu/ContextMenuTarget';
+import type { ContextMenuOptions } from './ContextMenu/ContextMenuOptions';
 import type { IconRegistryValue } from './UI/SvgIcons';
 import type { LangOptionsCore } from '../../Shared/LangOptionsCore';
 import type {
@@ -230,6 +232,11 @@ export interface RenderingSettings {
      * Options to control the header rendering.
      */
     header?: HeaderSettings;
+
+    /**
+     * Options to control how popups are rendered.
+     */
+    popups?: PopupsSettings;
 
     /**
      * Options to control the table rendering.
@@ -443,11 +450,36 @@ export interface HeaderSettings {
 /**
  * Options to control the table rendering.
  */
+export interface PopupsSettings {
+
+    /**
+     * Whether popups, such as context menus and the column filter, are laid
+     * out inside the Grid container, which hides its overflow and so cuts
+     * them off at its edges.
+     *
+     * Defaults to whether the browser lacks the Popover API: where popovers
+     * are available, popups are laid out against the window instead, where
+     * nothing clips them, and close when their anchor scrolls off screen.
+     *
+     * @internal
+     */
+    insideContainer?: boolean;
+}
+
 export interface TableSettings {
     /**
      * The custom CSS class name for the table.
      */
     className?: string;
+
+    /**
+     * Options for the context menu of the table body, which opens next to the
+     * cells rather than on one, and so on the whole of the body while the
+     * table holds no row.
+     *
+     * @sample grid-pro/options/table-editing-empty Adding the first row
+     */
+    contextMenu?: ContextMenuOptions<TableMenuTarget>;
 }
 
 /**
@@ -602,7 +634,7 @@ export interface ColumnCellOptions {
      * @sample grid-lite/demo/cell-context-menu Cell context menu
      * @sample grid-pro/basic/cell-context-menu Cell context menu with built-ins
      */
-    contextMenu?: CellContextMenuOptions;
+    contextMenu?: ContextMenuOptions<CellMenuTarget>;
 
     /**
      * CSS styles for table body cells in the column.
@@ -1119,6 +1151,70 @@ export interface ColumnFilteringOptions {
      * @default false
      */
     inline?: boolean;
+
+    /**
+     * Delay in milliseconds between the last keystroke in the filter input and
+     * applying the filter. Each keystroke restarts the delay, so the filter is
+     * applied once when the user stops typing. Changing the operator applies
+     * the filter immediately. Set to `0` to filter on every keystroke.
+     *
+     * @example
+     * ```js
+     * columnDefaults: {
+     *   filtering: {
+     *     enabled: true,
+     *     debounce: 500
+     *   }
+     * }
+     * ```
+     *
+     * @sample grid-lite/options/filtering-debounce
+     *         Debounced filtering
+     *
+     * @default 300 for remote data, otherwise 0
+     */
+    debounce?: number;
+
+    /**
+     * Minimum number of characters in the filter input before the filter is
+     * applied. Shorter input clears the column filter, so no query is sent
+     * for values a remote API would reject. Combined with
+     * {@link ColumnFilteringOptions.debounce}, the delay only starts once the
+     * input is long enough.
+     *
+     * @example
+     * ```js
+     * columnDefaults: {
+     *   filtering: {
+     *     enabled: true,
+     *     minLength: 3
+     *   }
+     * }
+     * ```
+     *
+     * @sample grid-lite/options/filtering-min-length
+     *         Minimum filter input length
+     *
+     * @default 0
+     */
+    minLength?: number;
+
+    /**
+     * Whether the filter of the column can be combined with filters on other
+     * columns. When `false`, applying a filter to the column clears the
+     * filters on all other columns, and applying a filter to another column
+     * clears the filter on this one.
+     *
+     * Set it in `columnDefaults` to allow only one filtered column in the
+     * grid, for example when the data source can't filter on several columns
+     * at once.
+     *
+     * @sample grid-lite/options/filtering-multi-column
+     *         Single-column filtering
+     *
+     * @default true
+     */
+    multiColumn?: boolean;
 
     /**
      * Hides the operator select in filtering UI.

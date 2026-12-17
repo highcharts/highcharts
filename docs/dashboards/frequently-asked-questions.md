@@ -1,3 +1,10 @@
+---
+description: >-
+  Find examples for connecting DataPool data and components, placing
+  components in built-in or custom layouts, synchronizing shared events,
+  styling responsive dashboards, and diagnosing chart series-name sync issues.
+---
+
 # Frequently asked questions
 
 ## How do you connect `DataPool` to the other components?
@@ -177,7 +184,7 @@ You need to import the default CSS stylesheet to your project so that the dashbo
 
 ```css
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
-@import url("https://cdn.jsdelivr.net/npm/@highcharts/grid-pro/css/grid-pro.css");
+@import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
 ```
 
 However, you can customize the dashboard style by adding your custom CSS stylesheet.

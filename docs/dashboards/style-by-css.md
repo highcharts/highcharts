@@ -1,3 +1,10 @@
+---
+description: >-
+  Import Dashboards stylesheets and target the provided classes or custom IDs
+  to style rows, cells, components, edit-mode controls, and component content;
+  custom HTML layouts disable edit mode.
+---
+
 # Style by CSS
 
 Each dashboard and most child elements are styled using CSS by default. This method offers
@@ -24,7 +31,7 @@ using a custom HTML layout.
 The CSS must be explicitly imported, as shown here:
 ```css
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
-@import url("https://cdn.jsdelivr.net/npm/@highcharts/grid-pro/css/grid-pro.css");
+@import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
 ```
 
 The file `grid-pro.css` is needed only if the Grid component is used in the dashboard.

@@ -36,8 +36,7 @@ import Cell from '../../Core/Table/Cell.js';
 import { defined } from '../../../Shared/Utilities.js';
 
 const {
-    makeDiv,
-    setHTMLContent
+    makeDiv
 } = GridUtils;
 
 /* *
@@ -73,11 +72,13 @@ class Validator {
             notification: 'Value cannot be empty.'
         },
         number: {
-            validate: ({ rawValue }): boolean => !isNaN(+rawValue),
+            validate: ({ rawValue }): boolean => Number.isFinite(+rawValue),
             notification: 'Value has to be a number.'
         },
         datetime: {
-            validate: ({ value }): boolean => !defined(value) || !isNaN(+value),
+            validate: ({ value }): boolean => (
+                !defined(value) || Number.isFinite(+value)
+            ),
             notification: 'Value has to be parsed to a valid timestamp.'
         },
         'boolean': {
@@ -285,6 +286,13 @@ class Validator {
             let err: ValidationNotification|undefined;
 
             if (typeof rule === 'string') {
+                if (!Object.hasOwnProperty.call(
+                    Validator.rulesRegistry,
+                    rule
+                )) {
+                    continue;
+                }
+
                 ruleDef = Validator.rulesRegistry[rule];
                 err = validationNotifications?.[rule];
             } else {
@@ -295,16 +303,18 @@ class Validator {
                 continue;
             }
 
-            let validateFn: ValidateFunction;
+            let validateFn: RuleKey|ValidateFunction|undefined;
 
             if (typeof ruleDef.validate === 'string') {
-                const predefinedRules = (
-                    Validator.rulesRegistry[ruleDef.validate]
-                ) as RuleDefinition;
-                validateFn =
-                    predefinedRules?.validate as ValidateFunction;
+                const predefinedRules = Object.hasOwnProperty.call(
+                    Validator.rulesRegistry,
+                    ruleDef.validate
+                ) ?
+                    Validator.rulesRegistry[ruleDef.validate] :
+                    void 0;
+                validateFn = predefinedRules?.validate;
             } else {
-                validateFn = ruleDef.validate as ValidateFunction;
+                validateFn = ruleDef.validate;
             }
 
             const { editModeContent } = cell.column.viewport.cellEditing || {};
@@ -344,8 +354,19 @@ class Validator {
         // Set error container position
         this.reflow();
 
-        // Set width and content
-        setHTMLContent(this.notifContainer, errors.join('<br />'));
+        // Text nodes rather than markup, as a notification may echo the
+        // value the user typed
+        this.notifContainer.replaceChildren();
+        for (let i = 0, iEnd = errors.length; i < iEnd; ++i) {
+            if (i) {
+                this.notifContainer.appendChild(
+                    document.createElement('br')
+                );
+            }
+            this.notifContainer.appendChild(
+                document.createTextNode(errors[i])
+            );
+        }
 
         // A11y announcement
         if (grid.options?.accessibility?.announcements?.cellEditing) {

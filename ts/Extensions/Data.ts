@@ -641,6 +641,36 @@ function hasURLOption(options: DataOptions): boolean {
     return !!(options.rowsURL || options.csvURL || options.columnsURL);
 }
 
+/**
+ * Gets the polling interval in milliseconds from the `dataRefreshRate`
+ * option. Missing, invalid or nonfinite rates fall back to two seconds, and
+ * rates above the largest timer delay browsers support are capped to it, as
+ * longer delays fire immediately (#25572).
+ *
+ * @internal
+ *
+ * @param {Highcharts.DataOptions} options
+ * The data options to read the refresh rate from.
+ *
+ * @param {number} minimum
+ * The minimum polling interval in milliseconds.
+ *
+ * @return {number}
+ * The polling interval in milliseconds.
+ */
+function getRefreshInterval(options: DataOptions, minimum: number): number {
+    const refreshRate = Number(options.dataRefreshRate);
+
+    return Math.min(
+        Math.max(
+            (isNumber(refreshRate) && refreshRate || 2) * 1000,
+            minimum
+        ),
+        // Largest delay a timer can hold, 2^31 - 1 ms (~24.8 days)
+        2147483647
+    );
+}
+
 /* *
  *
  *  Class
@@ -776,6 +806,13 @@ class Data {
     public firstRowAsNames?: boolean;
 
     /**
+     * Whether the chart owning this data parser has been destroyed. Pending
+     * live data requests are ignored when it has.
+     * @internal
+     */
+    public destroyed?: boolean;
+
+    /**
      * The timeout id for fetching live data.
      * @internal
      */
@@ -862,9 +899,7 @@ class Data {
         );
 
         // Always stop old polling when we have new options
-        if (this.liveDataTimeout !== void 0) {
-            internalClearTimeout(this.liveDataTimeout);
-        }
+        this.stopPolling();
 
         // This is a two-dimensional array holding the raw, trimmed string
         // values with the same organization as the columns array. It makes it
@@ -1054,6 +1089,12 @@ class Data {
      * Parse a CSV input string
      *
      * @function Highcharts.Data#parseCSV
+     *
+     * @param {Highcharts.DataOptions} [inOptions]
+     *        The data options.
+     *
+     * @return {Array<Array<Highcharts.DataValueType>>}
+     *         The parsed columns.
      */
     public parseCSV(inOptions?: DataOptions): NonNullable<Data['columns']> {
         const self = this,
@@ -1619,7 +1660,7 @@ class Data {
 
                             columns[colNo - startColumn][
                                 rowNo - startRow
-                            ] = item.innerHTML;
+                            ] = item.textContent;
 
                             // Loop over all previous indices and make sure
                             // they are nulls, not undefined.
@@ -1655,17 +1696,15 @@ class Data {
             options = this.options,
             maxRetries = 3,
             pollingEnabled = options.enablePolling,
-            originalOptions = merge(options);
+            originalOptions = merge(options),
+            // Do not allow polling more than once a second
+            updateIntervalMs = getRefreshInterval(options, 1000);
 
-        let currentRetries = 0,
-            updateIntervalMs = (options.dataRefreshRate || 2) * 1000;
+        let currentRetries = 0;
 
         if (!hasURLOption(options)) {
             return false;
         }
-
-        // Do not allow polling more than once a second
-        updateIntervalMs = Math.max(updateIntervalMs, 1000);
 
         delete options.csvURL;
         delete options.rowsURL;
@@ -1705,7 +1744,7 @@ class Data {
                 }
 
                 if (initialFetch) {
-                    internalClearTimeout(data.liveDataTimeout);
+                    data.stopPolling();
                     chart.liveDataURL = url;
                 }
 
@@ -1717,7 +1756,12 @@ class Data {
                 function poll(): void {
                     // Poll
                     if (pollingEnabled && chart.liveDataURL === url) {
-                        // We need to stop doing this if the URL has changed
+                        // We need to stop doing this if the URL has changed.
+                        // Updating the chart above re-enters `Data#init`,
+                        // which may have started a poller of its own. Drop it
+                        // so that a single pending timeout is left to keep
+                        // track of, and to clear on destroy (#25115).
+                        data.stopPolling();
                         data.liveDataTimeout =
                             setTimeout(performFetch, updateIntervalMs);
                     }
@@ -1729,6 +1773,13 @@ class Data {
                     success: function (
                         res: (string|JSON.Type)
                     ): void {
+                        if (data.destroyed) {
+                            // The chart was destroyed while the request was
+                            // in flight, so there is nothing left to update
+                            // (#25115)
+                            return;
+                        }
+
                         if (chart?.series) {
                             done(res);
                         }
@@ -1797,6 +1848,21 @@ class Data {
 
 
     /**
+     * Stop polling for live data, clearing the pending timeout if there is
+     * one.
+     *
+     * @function Highcharts.Data#stopPolling
+     * @internal
+     */
+    public stopPolling(): void {
+        if (this.liveDataTimeout !== void 0) {
+            internalClearTimeout(this.liveDataTimeout);
+            this.liveDataTimeout = void 0;
+        }
+    }
+
+
+    /**
      * Parse a Google spreadsheet.
      *
      * @function Highcharts.Data#parseGoogleSpreadsheet
@@ -1809,7 +1875,7 @@ class Data {
             options = this.options,
             googleSpreadsheetKey = options.googleSpreadsheetKey,
             chart = this.chart,
-            refreshRate = Math.max((options.dataRefreshRate || 2) * 1000, 4000);
+            refreshRate = getRefreshInterval(options, 4000);
 
         /**
          * Form the `values` field after range settings, unless the
@@ -1854,6 +1920,12 @@ class Data {
                 url,
                 dataType: 'json',
                 success: function (json: (string|JSON.Type)): void {
+                    if (data.destroyed) {
+                        // The chart was destroyed while the request was in
+                        // flight, so there is nothing left to update (#25115)
+                        return;
+                    }
+
                     fn(json);
 
                     if (options.enablePolling) {
@@ -2701,6 +2773,21 @@ addEvent(
     }
 );
 
+// Stop live data polling when the chart goes away, so that no request is
+// fired and no response is handled after teardown (#25115).
+addEvent(
+    Chart,
+    'destroy',
+    function (): void {
+        const data = this.data;
+
+        if (data) {
+            data.destroyed = true;
+            data.stopPolling();
+        }
+    }
+);
+
 /**
  * Creates a new SeriesBuilder. A SeriesBuilder consists of a number
  * of ColumnReaders that reads columns and give them a name.
@@ -2923,6 +3010,13 @@ export default Data;
  *
  * @param {Highcharts.Options} chartOptions
  *        The chart options that were used.
+ */
+
+/**
+ * The final parsed columns.
+ *
+ * @name Highcharts.Data#columns
+ * @type {Array<Array<Highcharts.DataValueType>>|undefined}
  */
 
 /**

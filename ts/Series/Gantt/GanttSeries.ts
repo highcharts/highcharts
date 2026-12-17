@@ -29,13 +29,9 @@ import type Tick from '../../Core/Axis/Tick';
 import GanttPoint from './GanttPoint.js';
 import GanttSeriesDefaults from './GanttSeriesDefaults.js';
 import Pathfinder from '../../Gantt/Pathfinder.js';
+import Series from '../../Core/Series/Series.js';
+import XRangeSeries from '../XRange/XRangeSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    series: Series,
-    seriesTypes: {
-        xrange: XRangeSeries
-    }
-} = SeriesRegistry;
 import { composeStaticScale } from '../../Extensions/StaticScale.js';
 import TreeGridAxis from '../../Core/Axis/TreeGrid/TreeGridAxis.js';
 import { extend, isNumber, merge } from '../../Shared/Utilities.js';
@@ -47,7 +43,6 @@ import { extend, isNumber, merge } from '../../Shared/Utilities.js';
  * */
 
 /**
- * @private
  * @class
  * @name Highcharts.seriesTypes.gantt
  *
@@ -141,9 +136,9 @@ class GanttSeries extends XRangeSeries {
      * This override draws the point as a diamond if point.options.milestone
      * is true, and uses the original drawPoint() if it is false or not set.
      *
-     * @requires highcharts-gantt
+     * @requires modules/gantt
      *
-     * @private
+     * @internal
      * @function Highcharts.seriesTypes.gantt#drawPoint
      *
      * @param {Highcharts.Point} point
@@ -206,7 +201,7 @@ class GanttSeries extends XRangeSeries {
 
     /**
      * Handle milestones, as they have no x2.
-     * @private
+     * @internal
      */
     public translatePoint(point: GanttPoint): void {
         let shapeArgs: SVGAttributes,

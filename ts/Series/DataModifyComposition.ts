@@ -64,6 +64,7 @@ declare module '../Core/Series/PointBase' {
 
 declare module '../Core/Series/SeriesBase' {
     interface SeriesBase {
+        /** @internal */
         dataModify?: DataModifyComposition.Additions;
         setCompare(compare?: 'percent'|'value'|null, redraw?: boolean): void;
         setCumulative(cumulative?: boolean|null, redraw?: boolean): void;
@@ -72,11 +73,95 @@ declare module '../Core/Series/SeriesBase' {
 
 declare module '../Core/Series/SeriesOptions' {
     interface SeriesOptions {
+
+        /**
+         * Compare the values of the series against the first non-null,
+         * non-zero value in the visible range. The y axis will show percentage
+         * or absolute change depending on whether `compare` is set to
+         * `"percent"` or `"value"`. When this is applied to multiple series,
+         * it allows comparing the development of the series against each
+         * other. Adds a `change` field to every point object. If a `compare`
+         * value is not set on a linked series, it will be inherited from the
+         * parent series.
+         *
+         * @see [compareBase](#plotOptions.series.compareBase)
+         *
+         * @sample {highstock} stock/plotoptions/series-compare-percent/
+         *         Percent
+         *
+         * @since 1.0.1
+         *
+         * @product highstock
+         *
+         * @validvalue ["percent", "value"]
+         */
         compare?: 'percent'|'value'|null;
+
+        /**
+         * When [compare](#plotOptions.series.compare) is `percent`, this
+         * option dictates whether to use 0 or 100 as the base of comparison.
+         *
+         * @sample {highstock} stock/plotoptions/series-comparebase/
+         *         Compare base is 100
+         *
+         * @default 0
+         *
+         * @since 5.0.6
+         *
+         * @product highstock
+         *
+         * @validvalue [0, 100]
+         */
         compareBase?: (0|100);
+
+        /**
+         * Defines if comparison should start from the first point within the
+         * visible range or should start from the last point **before** the
+         * range.
+         *
+         * @sample {highstock} stock/plotoptions/series-comparestart/
+         *         Calculate compare within visible range
+         *
+         * @default false
+         *
+         * @since 6.0.0
+         *
+         * @product highstock
+         */
         compareStart?: boolean;
+
+        /**
+         * Cumulative Sum feature replaces points' values with the following
+         * formula: `sum of all previous points' values + current point's
+         * value`. Works only for points in a visible range.
+         *
+         * @sample {highstock} stock/plotoptions/series-cumulative-sum/
+         *         Cumulative Sum
+         *
+         * @default false
+         *
+         * @since 9.3.0
+         *
+         * @product highstock
+         */
         cumulative?: boolean;
+
+        /**
+         * Defines if cumulation should start from the first point within the
+         * visible range or should start from the last point **before** the
+         * range.
+         *
+         * @sample {highstock} stock/plotoptions/series-cumulativestart/
+         *         Cumulative Start
+         *
+         * @default false
+         *
+         * @since 11.4.2
+         *
+         * @product highstock
+         */
         cumulativeStart?: boolean;
+
     }
 }
 
@@ -86,6 +171,7 @@ declare module '../Core/Series/SeriesOptions' {
  *
  * */
 
+/** @internal */
 namespace DataModifyComposition {
 
     /* *
@@ -118,6 +204,7 @@ namespace DataModifyComposition {
     }
 
     export declare class SeriesComposition extends Series {
+        /** @internal */
         dataModify: Additions;
         setCompare(
             this: Series,
@@ -141,7 +228,7 @@ namespace DataModifyComposition {
      * Extends the series, axis and point classes with
      * compare and cumulative support.
      *
-     * @private
+     * @internal
      */
     export function compose<T extends typeof Series>(
         SeriesClass: T,
@@ -158,7 +245,6 @@ namespace DataModifyComposition {
 
             addEvent(SeriesClass, 'afterInit', afterInit);
             addEvent(SeriesClass, 'afterGetExtremes', afterGetExtremes);
-            addEvent(SeriesClass, 'afterProcessData', afterProcessData);
         }
 
         if (!axisProto.setCompare) {
@@ -167,6 +253,8 @@ namespace DataModifyComposition {
             axisProto.setCumulative = axisSetCumulative;
 
             pointProto.tooltipFormatter = tooltipFormatter;
+
+            addEvent(AxisClass, 'postProcessData', postProcessData);
         }
 
         return SeriesClass as (typeof SeriesComposition&T);
@@ -179,7 +267,7 @@ namespace DataModifyComposition {
     /**
      * Shared code for the axis.setCompare() and the axis.setCumulative()
      * methods. Inits the 'compare' or the 'cumulative' mode.
-     * @private
+     * @internal
      */
     function setModifier(
         this: Axis,
@@ -292,7 +380,7 @@ namespace DataModifyComposition {
 
     /**
      * Adjust the extremes (compare and cumulative modify the data).
-     * @private
+     * @internal
      */
     function afterGetExtremes(this: Series, e: AnyRecord|Event): void {
         const dataExtremes: DataExtremesObject = (e as any).dataExtremes,
@@ -370,13 +458,12 @@ namespace DataModifyComposition {
     }
 
     /**
-     * Extend series.processData by finding the first y value in the plot area,
-     * used for comparing the following values
+     * Set the series compare base by finding the first non-zero value in the
+     * visible x range and storing it on `dataModify.compareValue`.
      *
      * @ignore
-     * @function Highcharts.Series#processData
      */
-    function afterProcessData(this: Series): void {
+    function updateCompareValue(this: Series): void {
         const series = this,
 
             // For series with more than one value (range, OHLC etc), compare
@@ -407,6 +494,44 @@ namespace DataModifyComposition {
                     series.dataModify.compareValue = compareValue;
                     break;
                 }
+            }
+        }
+    }
+
+    /**
+     * Recalculate compareValue for a series, then for its linkedSeries
+     * (parent before children, so compareToMain can copy a fresh base).
+     *
+     * @internal
+     */
+    function recalculateCompareValueTree(series: Series): void {
+        if (series.dataModify) {
+            const parentModify = series.linkedParent?.dataModify,
+                compareToMain = 'compareToMain' in series.options &&
+                    !!series.options.compareToMain;
+
+            if (compareToMain && parentModify?.compareValue) {
+                series.dataModify.compareValue = parentModify.compareValue;
+            } else if (!compareToMain) {
+                updateCompareValue.call(series);
+            }
+        }
+
+        for (const linkedSeries of series.linkedSeries) {
+            recalculateCompareValueTree(linkedSeries);
+        }
+    }
+
+    /**
+     * After data grouping, refresh compareValue on each unlinked
+     * series and its linked descendants (#25538).
+     *
+     * @internal
+     */
+    function postProcessData(this: Axis): void {
+        for (const series of this.series) {
+            if (!series.linkedParent) {
+                recalculateCompareValueTree(series);
             }
         }
     }
@@ -523,7 +648,7 @@ namespace DataModifyComposition {
      * */
 
     /**
-     * @private
+     * @internal
      */
     export class Additions {
 
@@ -534,7 +659,7 @@ namespace DataModifyComposition {
          * */
 
         /**
-         * @private
+         * @internal
          */
         public constructor(series: SeriesComposition) {
             this.series = series;
@@ -562,7 +687,7 @@ namespace DataModifyComposition {
         * */
 
         /**
-         * @private
+         * @internal
          */
         public modifyValue(): number {
             return 0;
@@ -701,6 +826,7 @@ namespace DataModifyComposition {
  *
  * */
 
+/** @internal */
 export default DataModifyComposition;
 
 /* *

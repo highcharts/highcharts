@@ -1,3 +1,10 @@
+---
+description: >-
+  Configure the DWS TimeSeriesConnector with security identifiers, category,
+  data point, and date bounds; request up to 25 securities at once; then pair
+  Date with the returned value columns in a Stock chart.
+---
+
 # Time Series Connector
 
 The `HighchartsConnectors.MorningstarDWS.TimeSeriesConnector` is a connector
@@ -34,7 +41,7 @@ The `TimeSeriesConnector` allows you to fetch most recent data from up to 25
 securities per one request.
 
 You can fetch time series data of various kinds. For more details regarding
-available categories and dataPoints, see [Morningstar’s Time Series API].
+available categories and dataPoints, see [Morningstar's Time Series API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/time-series---sync/overview).
 
 The `category` and `dataPoint` values can be directly extracted from the
 request path, where the two path segments immediately after `time-series/v1/`
@@ -123,15 +130,6 @@ Highcharts.stockChart('container', {
 });
 ```
 
-## Relevant demos
-
-Examples of using the **Time Series Connector** are available in our demos:
-
-- **Highcharts Stock + Morningstar Time Series**
-
 ## Morningstar API Reference
 
-For more details, see [Morningstar’s Time Series API].
-
-<!-- Links -->
-[Morningstar’s Time Series API]: https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/time-series---sync/overview
+For more details, see [Morningstar's Time Series API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/time-series---sync/overview).
