@@ -135,6 +135,25 @@ empty.
 
 ## Measured
 
+- Against the two renderers it is meant to replace. A million rows as
+  `Float64Array` columns, the same data and the same chart size given
+  to each, median of three on real hardware in a headed browser:
+
+                     SVG        boost      gpuline
+      first render   1535 ms     336 ms      64 ms
+      zoom            845 ms     237 ms      14 ms
+      one point      1513 ms     307 ms      13 ms
+      1000 points    1420 ms     309 ms      27 ms
+
+  Adding a point costs SVG and boost a full redraw, which is why their
+  update rows read like their load rows. Only this series tells the two
+  apart, and that is the chunked upload rather than the shader.
+
+  Each renderer was made to prove it drew: 33.8 MB of path data for
+  SVG, `boosted` for boost, a canvas and a count of a million here. The
+  columns are doubles, so these are the converting path, not the f32
+  one that copies straight to the card.
+
 - Appending rows sends only the tail. `afterSetRows` reports the row a
   change starts at, and the buffer carries a block of headroom, so a
   feed does not rebuild per point: 15 ms down to 5 ms for one row added
