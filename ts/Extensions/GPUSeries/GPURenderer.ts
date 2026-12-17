@@ -23,7 +23,6 @@ import type Point from '../../Core/Series/Point';
 import type PointerEvent from '../../Core/PointerEvent';
 import type Series from '../../Core/Series/Series';
 
-import dataShader from './Shaders/DataShader.js';
 import GPUContext from './GPUContext.js';
 import GPUSurface from './GPUSurface.js';
 import { BLOCK, BLOCK_SHIFT } from './Shaders/Prelude.js';
@@ -31,8 +30,7 @@ import {
     DASH_SLOTS,
     passes,
     resolveColor,
-    rowsBefore,
-    splitPair
+    rowsBefore
 } from './GPUUtilities.js';
 import { addEvent, isNumber, splat } from '../../Shared/Utilities.js';
 
@@ -41,11 +39,6 @@ import { addEvent, isNumber, splat } from '../../Shared/Utilities.js';
  *  Declarations
  *
  * */
-
-/** @internal */
-declare const GPUMapMode: {
-    readonly READ: GPUFlagsConstant;
-};
 
 /**
  * Everything `struct U` of the shaders holds, under the names it gives
@@ -115,18 +108,6 @@ abstract class GPURenderer {
 
     /* *
      *
-     *  Static Properties
-     *
-     * */
-
-    /**
-     * Whether the data pass runs on the device.
-     * @internal
-     */
-    public static devicePass = true;
-
-    /* *
-     *
      *  Constructor
      *
      * */
@@ -177,46 +158,6 @@ abstract class GPURenderer {
      */
     protected arcBuffer?: GPUBuffer;
 
-    /** Raw x and y columns, as the bytes a double occupies. @internal */
-    protected rawXBuffer?: GPUBuffer;
-
-    /** @internal */
-    protected rawYBuffer?: GPUBuffer;
-
-    /** @internal */
-    protected rawCapacity = 0;
-
-    /** Per-block min, max and spread, written by the data pass. @internal */
-    protected boundsBuffer?: GPUBuffer;
-
-    /** @internal */
-    protected boundsRead?: GPUBuffer;
-
-    /** @internal */
-    protected boundsCapacity = 0;
-
-    /** Origins as pairs of f32, which the pass subtracts. @internal */
-    protected originPairBuffer?: GPUBuffer;
-
-    /** @internal */
-    protected dataParams?: GPUBuffer;
-
-    /** @internal */
-    protected dataGroup?: GPUBindGroup;
-
-    /** Column width the bind group was built for. @internal */
-    protected dataWide?: boolean;
-
-    /**
-     * Set while a readback of the bounds is in flight, so that a redraw
-     * in between does not start a second one.
-     * @internal
-     */
-    protected boundsPending = false;
-
-    /** Whether the buffer was built by the data pass. @internal */
-    protected usingDevicePass = false;
-
     /**
      * Whether the columns reached the device as their own bytes, with
      * no walk over the rows to convert or interleave them.
@@ -233,13 +174,6 @@ abstract class GPURenderer {
 
     /** Releases the table listener. @internal */
     private unwatch: Function;
-
-    /**
-     * False until the data pass has reported its bounds. The extremes
-     * are unknown until then, which the axis is told rather than guessed.
-     * @internal
-     */
-    protected boundsKnown = false;
 
     /** Graph, in the clipped and animated series group. @internal */
     protected surface?: GPUSurface;
@@ -425,10 +359,7 @@ abstract class GPURenderer {
         this.invalidate();
         this.hovered = void 0;
 
-        if (
-            this.uploadDirect(xData, yData, length, connect) ||
-            this.buildOnDevice(xData, yData, length, connect)
-        ) {
+        if (this.uploadDirect(xData, yData, length, connect)) {
             return;
         }
 
@@ -490,9 +421,7 @@ abstract class GPURenderer {
 
         this.blockMin = blockMin;
         this.blockMax = blockMax;
-        this.usingDevicePass = false;
         this.directUpload = false;
-        this.boundsKnown = true;
 
         this.ensureColumns(Math.max(16, (written + BLOCK) * 4));
 
@@ -625,13 +554,6 @@ abstract class GPURenderer {
      * @internal
      */
     public extremes(): DataExtremesObject {
-        // The data pass reports the bounds a frame after it runs, and
-        // an axis handles not knowing them better than being told a
-        // wrong pair: it draws no ticks until the readback lands.
-        if (!this.boundsKnown && this.usingDevicePass) {
-            return {} as DataExtremesObject;
-        }
-
         const series = this.series,
             xAxis = series.xAxis,
             xData = series.getColumn('x'),
@@ -1018,8 +940,7 @@ abstract class GPURenderer {
             !this.buffer ||
             !this.yBuffer ||
             this.capacity < length * 4 ||
-            blocks > this.blockOriginX.length ||
-            this.usingDevicePass
+            blocks > this.blockOriginX.length
         ) {
             return false;
         }
@@ -1151,9 +1072,7 @@ abstract class GPURenderer {
         this.sourceX = xData;
         this.sourceY = yData;
         this.sourceConnect = connect;
-        this.usingDevicePass = false;
         this.directUpload = true;
-        this.boundsKnown = true;
 
         return true;
     }
@@ -1170,244 +1089,7 @@ abstract class GPURenderer {
             this.yBuffer = GPUContext.createStorageBuffer(bytes);
             this.capacity = bytes;
             this.bindGroup = this.markerBindGroup = void 0;
-            this.dataGroup = void 0;
         }
-    }
-
-    /**
-     * Build the vertex buffer on the device, which is possible when both
-     * columns are double arrays and no null has to be compacted away.
-     * The CPU then reads one row per block, for the origins, instead of
-     * every row; the pass does the rest and reports the bounds back.
-     *
-     * Returns false where the columns are of a shape the pass cannot
-     * take, leaving the caller to walk them here.
-     *
-     * @internal
-     */
-    private buildOnDevice(
-        xData: ArrayLike<number>,
-        yData: ArrayLike<number>,
-        length: number,
-        connect: boolean
-    ): boolean {
-        // Compacting nulls away renumbers the rows, which a pass cannot
-        // do without a prefix sum over the whole column.
-        // Off by default: the pass is correct but costs the device
-        // after a handful of charts, which is the open defect in the
-        // TODO. The CPU walk below is what ships until that is found.
-        if (!GPURenderer.devicePass) {
-            return false;
-        }
-
-        // Doubles are walked here rather than on the device: the pass
-        // reassembles them from their halves and the result drifts, by
-        // 59 392 ms on a timestamp column, which shows as marks beside
-        // the axis once zoomed in. See the TODO.
-        const wide = false &&
-            xData instanceof Float64Array &&
-            yData instanceof Float64Array,
-            narrow = xData instanceof Float32Array &&
-                yData instanceof Float32Array;
-
-        if (connect || !(wide || narrow) || !length) {
-            return false;
-        }
-
-        const blocks = Math.ceil(length / BLOCK),
-            originX = new Float64Array(blocks),
-            originY = new Float64Array(blocks),
-            // Each origin as the two f32 that sum to it, which is what
-            // lets the pass subtract without losing the low bits.
-            pairs = new Float32Array(blocks * 4);
-
-        // One row per block, so this walk is a thousandth of the column.
-        for (let b = 0; b < blocks; b++) {
-            const at = b << BLOCK_SHIFT,
-                x = xData[at],
-                y = yData[at],
-                baseY = isNumber(y) ? y : 0;
-
-            originX[b] = x;
-            originY[b] = baseY;
-
-            const splitX = splitPair(x),
-                splitY = splitPair(baseY);
-
-            pairs[b * 4] = splitX[0];
-            pairs[b * 4 + 1] = splitX[1];
-            pairs[b * 4 + 2] = splitY[0];
-            pairs[b * 4 + 3] = splitY[1];
-        }
-
-        const device = GPUContext.device!,
-            // An f32 column crosses at half the width of a double, and
-            // needs no reassembly on the far side.
-            rawBytes = length * (wide ? 8 : 4),
-            boundsBytes = blocks * 16;
-
-        // Switching column width changes the pipeline, and with it the
-        // layout the bind group was made against.
-        if (this.dataWide !== wide) {
-            this.dataWide = wide;
-            this.dataGroup = void 0;
-        }
-
-        if (!this.rawXBuffer || this.rawCapacity < rawBytes) {
-            this.rawXBuffer?.destroy();
-            this.rawYBuffer?.destroy();
-            this.rawXBuffer = GPUContext.createStorageBuffer(rawBytes);
-            this.rawYBuffer = GPUContext.createStorageBuffer(rawBytes);
-            this.rawCapacity = rawBytes;
-            this.dataGroup = void 0;
-        }
-
-        if (!this.boundsBuffer || this.boundsCapacity < boundsBytes) {
-            this.boundsBuffer?.destroy();
-            this.boundsRead?.destroy();
-            this.originPairBuffer?.destroy();
-            this.boundsBuffer = GPUContext.createResultBuffer(boundsBytes);
-            this.boundsRead = GPUContext.createReadBuffer(boundsBytes);
-            this.originPairBuffer =
-                GPUContext.createStorageBuffer(blocks * 16);
-            this.boundsCapacity = boundsBytes;
-            this.dataGroup = void 0;
-        }
-
-        this.ensureColumns(Math.max(16, (length + BLOCK) * 4));
-
-        // The drawing pipelines read the origins as offsets from the
-        // domain, which `placeOrigins` refreshes on every zoom.
-        const originBytes = Math.max(ORIGIN_BYTES, blocks * ORIGIN_BYTES);
-
-        if (!this.originBuffer || this.originCapacity < originBytes) {
-            this.originBuffer?.destroy();
-            this.originBuffer = GPUContext.createStorageBuffer(originBytes);
-            this.originCapacity = originBytes;
-            this.bindGroup = this.markerBindGroup = void 0;
-        }
-
-        // A struct in the uniform address space takes 16-byte alignment.
-        this.dataParams ||= GPUContext.createUniformBuffer(16);
-
-        // The columns go over as they are; no walk, no copy.
-        device.queue.writeBuffer(this.rawXBuffer!, 0, xData);
-        device.queue.writeBuffer(this.rawYBuffer!, 0, yData);
-        device.queue.writeBuffer(this.originPairBuffer!, 0, pairs);
-        device.queue.writeBuffer(
-            this.dataParams, 0, new Uint32Array([length, 0, 0, 0])
-        );
-
-        const pipeline = GPUContext.computePipeline(
-            wide ? 'gpu-data-f64' : 'gpu-data-f32',
-            dataShader(wide)
-        );
-
-        this.dataGroup ||= device.createBindGroup({
-            layout: pipeline.getBindGroupLayout(0),
-            entries: [
-                { binding: 0, resource: { buffer: this.rawXBuffer! } },
-                { binding: 1, resource: { buffer: this.rawYBuffer! } },
-                { binding: 2, resource: { buffer: this.originPairBuffer! } },
-                { binding: 3, resource: { buffer: this.buffer! } },
-                { binding: 4, resource: { buffer: this.boundsBuffer! } },
-                { binding: 5, resource: { buffer: this.dataParams } },
-                { binding: 6, resource: { buffer: this.yBuffer! } }
-            ]
-        });
-
-        const encoder = device.createCommandEncoder(),
-            pass = encoder.beginComputePass();
-
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, this.dataGroup);
-        pass.dispatchWorkgroups(blocks);
-        pass.end();
-        encoder.copyBufferToBuffer(
-            this.boundsBuffer!, 0, this.boundsRead!, 0, boundsBytes
-        );
-        device.queue.submit([encoder.finish()]);
-
-        this.blockOriginX = originX;
-        this.blockOriginY = originY;
-        this.originData = new Float32Array(blocks * 2);
-        this.count = length;
-        this.sourceX = xData;
-        this.sourceY = yData;
-        this.sourceConnect = connect;
-
-        // Until the readback lands the axis has nothing to scale to.
-        this.usingDevicePass = true;
-        this.directUpload = false;
-        this.boundsKnown = false;
-        this.readBounds(blocks);
-
-        return true;
-    }
-
-    /**
-     * Collect the bounds the data pass wrote. The axis is left without
-     * extremes until they arrive, and the chart redrawn once they do,
-     * which is one frame rather than a stall on the main thread.
-     *
-     * @internal
-     */
-    private readBounds(blocks: number): void {
-        if (this.boundsPending) {
-            return;
-        }
-
-        const read = this.boundsRead!;
-
-        this.boundsPending = true;
-
-        const collected = (): void => {
-            this.boundsPending = false;
-
-            // Released here where the series was destroyed meanwhile.
-            if (this.boundsRead !== read) {
-                read.unmap();
-                read.destroy();
-                return;
-            }
-
-            const series = this.series,
-                chart = series.chart;
-
-
-            const got = new Float32Array(read.getMappedRange().slice(0));
-
-            read.unmap();
-
-            const min = new Float64Array(blocks),
-                max = new Float64Array(blocks);
-            let spreadX = 0,
-                spreadY = 0;
-
-            for (let b = 0; b < blocks; b++) {
-                min[b] = got[b * 4];
-                max[b] = got[b * 4 + 1];
-                spreadX = Math.max(spreadX, got[b * 4 + 2]);
-                spreadY = Math.max(spreadY, got[b * 4 + 3]);
-            }
-
-            this.blockMin = min;
-            this.blockMax = max;
-            this.spread.x = spreadX;
-            this.spread.y = spreadY;
-            this.boundsKnown = true;
-
-            if (chart && typeof chart.index !== 'undefined') {
-                series.isDirty = true;
-                chart.redraw(false);
-            }
-        };
-
-        // A destroyed buffer rejects the map; there is nothing to
-        // collect then, and nothing to report.
-        void read.mapAsync(GPUMapMode.READ).then(collected, (): void => {
-            this.boundsPending = false;
-        });
     }
 
     /**
@@ -1423,26 +1105,6 @@ abstract class GPURenderer {
         }
         this.labelled = {};
         this.hovered = void 0;
-
-        this.rawXBuffer?.destroy();
-        this.rawYBuffer?.destroy();
-        this.boundsBuffer?.destroy();
-        this.originPairBuffer?.destroy();
-        this.dataParams?.destroy();
-        this.rawXBuffer = this.rawYBuffer = void 0;
-        this.boundsBuffer = void 0;
-        this.originPairBuffer = this.dataParams = void 0;
-        this.dataGroup = void 0;
-
-        // Destroying a buffer whose map is still in flight loses the
-        // device, so the readback is left to release its own.
-        const read = this.boundsRead;
-
-        this.boundsRead = void 0;
-
-        if (read && !this.boundsPending) {
-            read.destroy();
-        }
 
         this.buffer?.destroy();
         this.yBuffer?.destroy();

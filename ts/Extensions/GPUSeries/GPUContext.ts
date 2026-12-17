@@ -91,9 +91,6 @@ class GPUContext {
     private static pipelines: Record<string, GPURenderPipeline> = {};
 
     /** @internal */
-    private static computePipelines: Record<string, GPUComputePipeline> = {};
-
-    /** @internal */
     private static waiters: Array<() => void> = [];
 
     /** @internal */
@@ -175,7 +172,6 @@ class GPUContext {
             this.ready = false;
             this.device = void 0;
             this.pipelines = {};
-            this.computePipelines = {};
             this.layout = this.pipelineLayout = void 0;
             this.promise = void 0;
         });
@@ -245,44 +241,6 @@ class GPUContext {
         return (this.pipelines[key] ||= factory(
             this.device!, this.format!, this.pipelineLayout
         ));
-    }
-
-    /**
-     * Compute pipelines take their bindings from the shader rather than
-     * the shared layout, since the data pass reads and writes buffers
-     * the drawing pipelines never see.
-     * @internal
-     */
-    public static computePipeline(
-        key: string,
-        code: string
-    ): GPUComputePipeline {
-        return (this.computePipelines[key] ||=
-            this.device!.createComputePipeline({
-                layout: 'auto',
-                compute: {
-                    module: this.device!.createShaderModule({ code }),
-                    entryPoint: 'main'
-                }
-            }));
-    }
-
-    /** A buffer the CPU can read, for results coming back from a pass. */
-    public static createReadBuffer(size: number): GPUBuffer {
-        return this.device!.createBuffer({
-            size,
-            usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
-        });
-    }
-
-    /** A storage buffer a pass can also copy out of. */
-    public static createResultBuffer(size: number): GPUBuffer {
-        return this.device!.createBuffer({
-            size,
-            usage: GPUBufferUsage.STORAGE |
-                GPUBufferUsage.COPY_DST |
-                GPUBufferUsage.COPY_SRC
-        });
     }
 
     /** @internal */

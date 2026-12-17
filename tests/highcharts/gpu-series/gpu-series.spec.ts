@@ -189,10 +189,9 @@ test.describe('GPU series data updates', () => {
     });
 
     /**
-     * Double columns are walked on the main thread: the compute pass
-     * reassembles them from their halves and the result drifts, which
-     * shows as marks beside the axis once zoomed in. What this holds is
-     * that the extremes are right whichever path built the buffer.
+     * A double column is converted here, so the buffer holds f32 and the
+     * extremes have to land within that resolution of the values the
+     * column carried, not within the resolution of a double.
      */
     test('reports the extremes of double columns correctly', async ({
         page
@@ -204,7 +203,7 @@ test.describe('GPU series data updates', () => {
 
         type Report = Record<string, unknown>;
 
-        const result = await chart.evaluate(async (c): Promise<Report> => {
+        const result = await chart.evaluate((c): Report => {
             const N = 100000,
                 x = new Float64Array(N),
                 y = new Float64Array(N);
@@ -223,22 +222,7 @@ test.describe('GPU series data updates', () => {
 
             series.update({ dataTable: { columns: { x, y } } } as any, true);
 
-            await new Promise((done): void => {
-                const poll = (): void => {
-                    if ((series as any).gpu?.boundsKnown) {
-                        done(null);
-                        return;
-                    }
-                    requestAnimationFrame(poll);
-                };
-
-                poll();
-            });
-
-            const gpu = (series as any).gpu;
-
             return {
-                onDevice: gpu.usingDevicePass,
                 dataMin: c.yAxis[0].dataMin,
                 dataMax: c.yAxis[0].dataMax,
                 low,
@@ -247,11 +231,6 @@ test.describe('GPU series data updates', () => {
             };
         });
 
-        expect(result.onDevice, 'doubles take the walk for now')
-            .toBe(false);
-
-        // f32 is what the buffer holds, so the bounds land within its
-        // resolution of the double the column carried.
         expect(
             Math.abs((result.dataMin as number) - (result.low as number))
         ).toBeLessThan(0.01);
