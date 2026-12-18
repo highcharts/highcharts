@@ -1,6 +1,6 @@
 import { describe, it, before } from 'node:test';
 import { ok } from 'node:assert';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 
 import { exec } from '../libs/process.js';
 
@@ -47,6 +47,7 @@ describe('dist-examples package indexes', async () => {
         await exec('npx gulp dist-clean');
         await exec('npx gulp dist-examples --product Dashboards');
 
+        ok((await stat('build/dist/dashboards/examples/minimal/index.html')).isFile());
         await expectIndex({
             indexPath: 'build/dist/dashboards/index.html',
             heading: 'Basic',

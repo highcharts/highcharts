@@ -59,6 +59,7 @@ jobs:
         run: npm ci
 
       - name: Run test
+        shell: bash
         run: node --test "./tools/gulptasks-tests/*.mjs"
 
       - name: Run Node tooling tests

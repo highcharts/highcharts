@@ -11,6 +11,23 @@ const processLib = require('../libs/process');
  * */
 const PRODUCTS = ['Highcharts', 'Grid', 'Dashboards'];
 
+function getBuildProperties(product = 'Highcharts') {
+    switch (product) {
+        case 'Highcharts':
+            return { family: 'Highcharts', properties: require('../../build-properties.json') };
+        case 'Grid':
+            return { family: 'Grid', properties: require('./grid/build-properties.json') };
+        case 'Dashboards':
+            return { family: 'Dashboards', properties: require('./dashboards/build-properties.json') };
+        default:
+            throw new Error(`The specified product '${product}' is not valid.`);
+    }
+}
+
+function getZipFileName(productName, version) {
+    return `${productName.replace(/ /gu, '-')}-${version}.zip`;
+}
+
 /**
  * The validation of product name.
  * @param {string} name
@@ -58,6 +75,8 @@ async function buildCode(products) {
 
 
 module.exports = {
+    getBuildProperties,
+    getZipFileName,
     validateProduct,
     buildCode
 };

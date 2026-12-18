@@ -3,7 +3,9 @@
  */
 
 const gulp = require('gulp');
+const fs = require('node:fs');
 const Path = require('path');
+const { getBuildProperties, getZipFileName } = require('./utils');
 
 /* *
  *
@@ -14,87 +16,41 @@ const Path = require('path');
 const TARGET_FILE = Path.join('build', 'dist', 'products.js');
 const JS_PREFIX = 'var products = ';
 
-const PRODUCT_NAMES = {
-    Highcharts: [
-        'Highcharts',
-        'Highcharts Stock',
-        'Highcharts Maps',
-        'Highcharts Gantt'
-    ],
-    Dashboards: ['Highcharts Dashboards'],
-    Grid: [
-        'Highcharts Grid Lite',
-        'Highcharts Grid Pro'
-    ]
-};
-
 /* *
  *
  *  Tasks
  *
  * */
 
-function getZipLocation(productName, version) {
-    const zipName = productName.replace(' ', '-');
+function getManifestVersion(family, version) {
+    return family === 'Highcharts' ? version.split('-')[0] : version;
+}
 
-    if (productName === 'Highcharts Dashboards') {
-        const { cdnFolder } = require('./scripts-dts/dashboards/_config.json');
-        return `https://code.highcharts.com/${cdnFolder.length ? cdnFolder : ''}zips/${zipName}-${version}.zip`;
+function validateProductVersion(name, entry) {
+    if (typeof entry?.date !== 'string' || typeof entry.nr !== 'string' || !entry.nr.trim()) {
+        throw new Error(`Invalid date or version for ${name} in products.json`);
     }
-
-    return `https://code.highcharts.com/zips/${zipName}-${version}.zip`;
 }
 
-function fetchCurrentProducts() {
-    return global
-        .fetch('https://code.highcharts.com/products.js', {
-            // Avoid blocking from lack of referer
-            headers: {
-                Referer: 'https://www.highcharts.com/'
-            }
-        })
-        .then(response => response.text())
-        .then(content => {
-            try {
-                return JSON.parse(content.substring(JS_PREFIX.length));
-            } catch (err) {
-                throw new Error(
-                    'Failed to parse https://code.highcharts.com/products.js content.\n' +
-                    'Are you connected to the Highsoft VPN?\n' +
-                    'Error message: ' + err.message
-                );
-            }
-        });
-}
-
-function withZipURL(products) {
-    const newProducts = global.structuredClone(products);
-
-    Object.entries(newProducts).forEach(([productName, productObj]) => {
-        productObj.zipURL = getZipLocation(productName.split(' ').join('-'), productObj.nr);
-    });
-
-    return newProducts;
+function formatLegacyProducts(products) {
+    const entries = Object.entries(products).map(([name, { date, nr }]) => [name, { date, nr }]);
+    return JS_PREFIX + JSON.stringify(Object.fromEntries(entries), null, 4) + '\n';
 }
 
 async function writeProducts(products) {
-    const { writeFile } = require('node:fs/promises');
-
-    await writeFile(
+    await fs.promises.writeFile(
         TARGET_FILE,
-        JS_PREFIX + JSON.stringify(products, void 0, '    ') + '\n'
+        formatLegacyProducts(products)
     );
 
-    const jsonProducts = withZipURL(products);
-
-    await writeFile(
+    await fs.promises.writeFile(
         TARGET_FILE.replace('products.js', 'products.json'),
-        JSON.stringify(jsonProducts, void 0, '    ') + '\n'
+        JSON.stringify(products, void 0, '    ') + '\n'
     );
 }
 
 /**
- * Creates a products.js file with version numbers for each product.
+ * Writes local versions and ZIP metadata for the product family being built.
  *
  * @param  {object} options
  *         Options in case of dashboards.
@@ -105,43 +61,47 @@ async function writeProducts(products) {
 async function distProductsJS(options) {
     const LogLib = require('../libs/log');
     const argv = require('yargs').argv;
-    const distProduct = argv.product || (
-        options.dashboards ? 'Dashboards' : 'Highcharts'
+    const { family, properties } = getBuildProperties(
+        argv.product ?? (options?.dashboards ? 'Dashboards' : void 0)
     );
-    const release = options.release || argv.release;
 
-    LogLib.message(`Creating ${TARGET_FILE} for ${distProduct} ...`);
-    const products = await fetchCurrentProducts();
+    LogLib.message(`Creating ${TARGET_FILE} for ${family} ...`);
+    const products = {};
 
-    let date, nr;
+    const date = family === 'Highcharts' ?
+        properties.date || '' :
+        new Date().toISOString().split('T')[0];
+    const version = family === 'Highcharts' ?
+        properties.version || require('../../package.json').version :
+        properties.version;
 
-    if (distProduct === 'Highcharts') {
-        const buildProperties = require('../../build-properties.json');
-        const packageJson = require('../../package.json');
-        date = buildProperties.date || '';
-        nr = (buildProperties.version || packageJson.version || '').split('-')[0];
-    } else if (distProduct === 'Grid') {
-        const buildProperties = require('./grid/build-properties.json');
-
-        date = new Date().toISOString().split('T')[0];
-        nr = buildProperties.version;
-    } else if (distProduct === 'Dashboards') {
-        const buildProperties = require('./dashboards/build-properties.json');
-
-        date = new Date().toISOString().split('T')[0];
-        nr = buildProperties.version;
-    } else {
-        if (!release) {
-            throw new Error('No `--release x.x.x` provided.');
+    const nr = getManifestVersion(family, version);
+    for (const name of Object.keys(properties.products)) {
+        const zipName = getZipFileName(name, version);
+        const zipURL = `https://code.highcharts.com/zips/${zipName}`;
+        const product = { date, nr, zipURL };
+        if (!argv.skipDistCompress) {
+            const sidecar = Path.join(Path.dirname(TARGET_FILE), zipName + '.sha512');
+            let checksum;
+            try {
+                checksum = fs.readFileSync(sidecar, 'utf8');
+            } catch (error) {
+                if (error.code === 'ENOENT') {
+                    throw new Error(
+                        `Missing ZIP checksum ${sidecar}. Run gulp dist-compress --product ${family} first.`,
+                        { cause: error }
+                    );
+                }
+                throw error;
+            }
+            const match = /^([a-f0-9]{128}) {2}(.+)\n$/u.exec(checksum);
+            if (!match || match[2] !== zipName) {
+                throw new Error(`Invalid ZIP checksum in ${sidecar}`);
+            }
+            product.zipSha512 = match[1];
         }
-
-        date = new Date().toISOString().split('T')[0];
-        nr = release;
+        products[name] = product;
     }
-
-    PRODUCT_NAMES[distProduct].forEach(productName => {
-        products[productName] = { date, nr };
-    });
 
     await writeProducts(products);
 
@@ -152,7 +112,9 @@ async function distProductsJS(options) {
 gulp.task('dist-productsjs', distProductsJS);
 
 module.exports = {
+    formatLegacyProducts,
+    getManifestVersion,
+    validateProductVersion,
     writeProducts,
-    fetchCurrentProducts,
     distProductsJS
 };
