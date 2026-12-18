@@ -2043,8 +2043,73 @@ QUnit.test(
         );
 
         series.show();
+        series.setData([{
+            start: 1,
+            end: 2,
+            name: 'Task F',
+            assignee: 'Person 6',
+            y: 0
+        }]);
+
+        const assigneeColumn = chart.yAxis[0].grid.columns.find(
+            column => column.options.labels.format === '{point.assignee}'
+        );
+
+        assert.strictEqual(
+            assigneeColumn.ticks[0].label.textStr,
+            'Person 6',
+            'The column label should follow the point options after setData'
+        );
     }
 );
+
+QUnit.test('Label levels with different font sizes', assert => {
+    const chart = Highcharts.ganttChart('container', {
+            yAxis: {
+                labels: {
+                    levels: [{
+                        level: 1,
+                        style: {
+                            fontSize: '24px'
+                        }
+                    }, {
+                        level: 2,
+                        style: {
+                            fontSize: '10px'
+                        }
+                    }]
+                }
+            },
+            series: [{
+                data: [{
+                    id: 'parent',
+                    name: 'Parent',
+                    start: 0,
+                    end: 4
+                }, {
+                    parent: 'parent',
+                    name: 'Child',
+                    start: 0,
+                    end: 4
+                }]
+            }]
+        }),
+        axis = chart.yAxis[0],
+        containerTop = chart.container.getBoundingClientRect().top;
+
+    axis.tickPositions.forEach(pos => {
+        const label = axis.ticks[pos].label,
+            box = label.element.getBoundingClientRect();
+
+        assert.close(
+            box.top - containerTop + box.height / 2,
+            axis.toPixels(pos),
+            2,
+            `The ${label.styles.fontSize} label "${label.textStr}" should ` +
+            'be centered in its row'
+        );
+    });
+});
 
 QUnit.test('yAxis label adjustment #10281', assert => {
     const chart = Highcharts.ganttChart('container', {
