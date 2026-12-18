@@ -64,7 +64,9 @@ function test_grid() {
     const grid = Grid.grid('container', {
         data: {
             providerType: 'remote',
-            fetchCallback: async () => {
+            fetchCallback: async (query) => {
+                query.search?.toLowerCase();
+
                 return {
                     columns: {
                         x: ['A', 'B', 'C'],
