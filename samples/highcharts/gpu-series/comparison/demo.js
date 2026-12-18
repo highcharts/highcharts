@@ -41,16 +41,47 @@ const renderers = [{
 
 const charts = {};
 
-function options(series) {
+function options(renderer) {
+    // Timed from the drag rather than from a scripted zoom, so the
+    // figure comes from the same gesture on all three.
+    let zoomStart = 0;
+
     return {
-        chart: { animation: false, height: 260 },
+        chart: {
+            animation: false,
+            height: 260,
+            zooming: { type: 'x' },
+            events: {
+                redraw: function () {
+                    if (zoomStart) {
+                        const elapsed = performance.now() - zoomStart;
+
+                        zoomStart = 0;
+                        cell(renderer.id, 'zoom', ms(elapsed));
+                    }
+                }
+            }
+        },
         plotOptions: { series: { animation: false } },
         title: { text: null },
-        xAxis: { type: 'datetime' },
+        xAxis: {
+            type: 'datetime',
+            events: {
+                // Runs before the redraw it triggers; `afterSetExtremes`
+                // lands after it and would time the wait instead. Reset
+                // zoom arrives here too, with no bounds, and must not
+                // overwrite what the zoom in measured.
+                setExtremes: function (e) {
+                    if (typeof e.min === 'number') {
+                        zoomStart = performance.now();
+                    }
+                }
+            }
+        },
         yAxis: { title: { text: '' } },
         legend: { enabled: false },
         credits: { enabled: false },
-        series: [Highcharts.merge(series, {
+        series: [Highcharts.merge(renderer.series, {
             lineWidth: 1,
             name: 'Measurement',
             dataTable: { columns: columns() }
@@ -77,22 +108,14 @@ function measure(renderer) {
 
     const t0 = performance.now();
 
-    charts[renderer.id] = Highcharts.chart(
-        container, options(renderer.series)
-    );
+    charts[renderer.id] = Highcharts.chart(container, options(renderer));
     cell(renderer.id, 'load', ms(performance.now() - t0));
 
+    // The zoom row is filled by dragging across a plot, not from here.
+    cell(renderer.id, 'zoom', 'drag the plot');
+
     const chart = charts[renderer.id],
-        axis = chart.xAxis[0],
-        { dataMin, dataMax } = axis.getExtremes(),
-        span = dataMax - dataMin,
-        t1 = performance.now();
-
-    axis.setExtremes(dataMin + span * 0.25, dataMin + span * 0.75);
-    cell(renderer.id, 'zoom', ms(performance.now() - t1));
-    axis.setExtremes(void 0, void 0);
-
-    const series = chart.series[0],
+        series = chart.series[0],
         table = series.dataTable,
         at = table.rowCount,
         t2 = performance.now();
