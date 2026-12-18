@@ -1257,11 +1257,12 @@ class TreemapSeries extends ScatterSeries {
     }
     /**
      * Define hasData function for non-cartesian series. Returns true if the
-     * series has points at all.
+     * series is visible and has points at all. Hidden series do not count
+     * as data.
      * @internal
      */
     public hasData(): boolean {
-        return !!this.dataTable.rowCount;
+        return this.visible && !!this.dataTable.rowCount;
     }
 
     /** @internal */
