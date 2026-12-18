@@ -29,7 +29,7 @@ QUnit.test('Gauge background(#3318)', function (assert) {
     );
 });
 
-QUnit.test('Gauge with empty pane background array (#25723)', function (assert) {
+QUnit.test('Gauge with empty pane background (#25723)', function (assert) {
     const chart = Highcharts.chart('container', {
         chart: {
             type: 'gauge'
