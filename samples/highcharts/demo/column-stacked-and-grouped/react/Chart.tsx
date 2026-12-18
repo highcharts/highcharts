@@ -41,6 +41,10 @@ export default function ColumnStackedAndGroupedChart() {
                     stacking: 'normal',
                     dataMapping: {
                         name: 'Medal'
+                    },
+                    // Shown only on series hover, see App.css
+                    dataLabels: {
+                        enabled: true
                     }
                 }}
             />
