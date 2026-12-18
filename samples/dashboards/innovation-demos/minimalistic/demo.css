@@ -51,18 +51,16 @@
     filter: url(#neonCyan);
 }
 
-/* First donut slice */
-#donut-chart .highcharts-point.highcharts-color-0 {
+/* Donut slices glow only while hovered */
+#donut-chart .highcharts-point-hover.highcharts-color-0 {
     filter: url(#neonPink);
 }
 
-/* Second donut slice */
-#donut-chart .highcharts-point.highcharts-color-1 {
+#donut-chart .highcharts-point-hover.highcharts-color-1 {
     filter: url(#neonBlue);
 }
 
-/* Third donut slice */
-#donut-chart .highcharts-point.highcharts-color-2 {
+#donut-chart .highcharts-point-hover.highcharts-color-2 {
     filter: url(#neonCyan);
 }
 

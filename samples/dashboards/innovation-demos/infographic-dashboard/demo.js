@@ -36,26 +36,33 @@ const sharedAxisOptions = {
  *        Color at the start of the slice, clockwise.
  * @param {string} toColor
  *        Color at the end of the slice.
+ * @param {number} [gap=0]
+ *        Gap in pixels between this slice and its neighbours. Together with
+ *        the series' `borderRadius`, the slice is clipped to a rounded shape.
  * @param {number} [steps=64]
  *        Number of segments, more gives a smoother gradient.
  */
-function drawConicGradient(point, fromColor, toColor, steps = 64) {
+function drawConicGradient(point, fromColor, toColor, gap = 0, steps = 64) {
     const { series, shapeArgs } = point,
         renderer = series.chart.renderer,
         from = Highcharts.color(fromColor),
         to = Highcharts.color(toColor);
 
-    // Remove segments from the previous render
+    // Remove segments and clip shape from the previous render
     if (point.conicGradient) {
         point.conicGradient.destroy();
+        delete point.conicGradient;
+    }
+    if (point.conicClip) {
+        point.conicClip.destroy();
+        delete point.conicClip;
     }
 
     if (!point.visible || !shapeArgs) {
-        delete point.conicGradient;
         return;
     }
 
-    const { x, y, r, innerR, start, end } = shapeArgs,
+    const { x, y, r, innerR, start, end, borderRadius } = shapeArgs,
         step = (end - start) / steps;
 
     // Not interactive, so hover and tooltip still go to the slice below
@@ -63,6 +70,25 @@ function drawConicGradient(point, fromColor, toColor, steps = 64) {
         .attr({ zIndex: 1 })
         .css({ pointerEvents: 'none' })
         .add(series.group);
+
+    if (gap || borderRadius) {
+        // Half the gap on each side, measured at the middle of the ring
+        const gapAngle = gap / (r + innerR);
+
+        point.conicClip = renderer.arc({
+            x,
+            y,
+            r,
+            innerR,
+            start: start + gapAngle,
+            end: end - gapAngle,
+            borderRadius
+        });
+
+        // Clip the slice too, so its flat color doesn't show in the gap
+        point.conicGradient.clip(point.conicClip);
+        point.graphic?.clip(point.conicClip);
+    }
 
     for (let i = 0; i < steps; i++) {
         const segmentStart = start + i * step,
@@ -102,11 +128,11 @@ Dashboards.board('container', {
                     width: SIZE,
                     height: SIZE
                 }, {
-                    id: 'chart-1-1',
+                    id: 'chart-bar',
                     width: SIZE,
                     height: SIZE
                 }, {
-                    id: 'chart-1-2',
+                    id: 'chart-pie-2',
                     width: SIZE,
                     height: SIZE
                 }]
@@ -274,7 +300,7 @@ Dashboards.board('container', {
         }
     }, {
         type: 'Highcharts',
-        renderTo: 'chart-1-1',
+        renderTo: 'chart-bar',
         chartOptions: {
             chart: {
                 ...sharedChartOptions,
@@ -286,16 +312,37 @@ Dashboards.board('container', {
             xAxis: sharedAxisOptions,
             yAxis: sharedAxisOptions,
             series: [{
+                // Wider bars: less space between points and groups
+                pointPadding: 0.08,
+                groupPadding: 0.05,
+                borderRadius: 16,
+                // Vertical gradient, from the top to the bottom of each column
+                color: {
+                    linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
+                    stops: [
+                        [0, '#23DAD3'],
+                        [1, '#057CFF']
+                    ]
+                },
                 data: [20, 10, 30, 50]
             }]
         }
     }, {
         type: 'Highcharts',
-        renderTo: 'chart-1-2',
+        renderTo: 'chart-pie-2',
         chartOptions: {
             chart: {
                 ...sharedChartOptions,
-                type: 'bar'
+                type: 'pie',
+                events: {
+                    render() {
+                        const points = this.series[0].points;
+
+                        drawConicGradient(points[0], '#F9B333', '#FB5963', 6);
+                        drawConicGradient(points[1], '#27E9D5', '#0C8EF2', 6);
+                        drawConicGradient(points[2], '#EA48DB', '#8530E1', 6);
+                    }
+                }
             },
             title: false,
             legend: false,
@@ -303,7 +350,27 @@ Dashboards.board('container', {
             xAxis: sharedAxisOptions,
             yAxis: sharedAxisOptions,
             series: [{
-                data: [20, 10, 30, 50]
+                dataLabels: {
+                    enabled: false
+                },
+                // Gaps are cut out by drawConicGradient, not by a border
+                borderWidth: 0,
+                // Rounded slice corners, also applied by drawConicGradient
+                borderRadius: 4,
+                // Hollow center turns the pie into a donut
+                innerSize: '80%',
+                data: [{
+                    y: 60,
+                    // Painted over by drawConicGradient, also used by tooltips
+                    color: '#F9B333'
+                }, {
+                    y: 30,
+                    color: '#27E9D5'
+                }, {
+                    y: 20,
+                    // Painted over by drawConicGradient, also used by tooltips
+                    color: '#EA48DB'
+                }]
             }]
         }
     }]

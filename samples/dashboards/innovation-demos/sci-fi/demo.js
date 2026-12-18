@@ -16,9 +16,9 @@
 function createGlowFilter(name, lightColor, ambientColor, options = {}) {
     const {
         innerBlur = 2,
-        outerBlur = 10,
+        outerBlur = 6,
         innerOpacity = 1,
-        outerOpacity = 1
+        outerOpacity = 0.8
     } = options;
 
     const dropShadow = (stdDeviation, color, opacity, result) => ({

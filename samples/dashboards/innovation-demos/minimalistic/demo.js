@@ -15,10 +15,10 @@
  */
 function createGlowFilter(name, lightColor, ambientColor, options = {}) {
     const {
-        innerBlur = 2,
-        outerBlur = 10,
+        innerBlur = 1,
+        outerBlur = 6,
         innerOpacity = 1,
-        outerOpacity = 1
+        outerOpacity = 0.7
     } = options;
 
     const dropShadow = (stdDeviation, color, opacity, result) => ({
@@ -77,9 +77,6 @@ function glowEvents(...filters) {
 }
 
 (async () => {
-    const topology = await fetch(
-        'https://code.highcharts.com/mapdata/custom/europe.topo.json'
-    ).then(response => response.json());
 
     Dashboards.board('container', {
         gui: {
@@ -95,11 +92,6 @@ function glowEvents(...filters) {
                     }, {
                         id: 'line-chart',
                         height: 200
-                    }]
-                }, {
-                    cells: [{
-                        id: 'world-map',
-                        height: 400
                     }]
                 }, {
                     cells: [{
@@ -131,10 +123,22 @@ function glowEvents(...filters) {
                 yAxis: {
                     visible: false
                 },
+                tooltip: {
+                    enabled: false
+                },
                 series: [{
-                // White at the top, fading into the base color
-                    color: '#E0FFF3',
-                    borderWidth: 0,
+                    // Outlined columns: no fill, only the border
+                    color: 'transparent',
+                    borderColor: '#E0FFF3',
+                    borderWidth: 1,
+                    // The base sits on the plot edge, so don't clip its border
+                    clip: false,
+                    states: {
+                        hover: {
+                            // Fill the hovered column solid with the line color
+                            color: '#E0FFF3'
+                        }
+                    },
                     borderRadius: {
                         radius: 5,
                         where: 'all'
@@ -150,14 +154,18 @@ function glowEvents(...filters) {
                     type: 'pie',
                     backgroundColor: 'transparent',
                     events: glowEvents(
-                        createGlowFilter('neonPink', '#FFDCF3FF', '#F69FD8'),
-                        createGlowFilter('neonBlue', '#CCE4FFFF', '#90C4FF'),
-                        createGlowFilter('neonCyan', '#DBFFFBFF', '#00E3CCFF')
+                        createGlowFilter('neonPink', '#F1FDFE', '#F69FD8'),
+                        createGlowFilter('neonBlue', '#F1FDFE', '#90C4FF'),
+                        createGlowFilter('neonCyan', '#F1FDFE', '#00E3CCFF')
                     )
                 },
-                colors: ['#FFDCF3FF', '#CCE4FFFF', '#DBFFFBFF'],
+                // Normal colors, the light hover colors are set per point
+                colors: ['#FC41CF', '#8052F2', '#4BCACF'],
                 title: false,
                 credits: false,
+                tooltip: {
+                    enabled: false
+                },
                 series: [{
                     dataLabels: {
                         enabled: false
@@ -167,7 +175,33 @@ function glowEvents(...filters) {
                     borderColor: null,
                     borderRadius: 0,
                     slicedOffset: 0,
-                    data: [20, 10, 30]
+                    states: {
+                        // No default brightening or halo, the CSS glow on
+                        // .highcharts-point-hover is the only hover effect
+                        hover: {
+                            brightness: 0,
+                            halo: false
+                        },
+                        // Dim the other slices while one is hovered
+                        inactive: {
+                            opacity: 0.3
+                        }
+                    },
+                    // Each slice turns to its light color while hovered,
+                    // border included, since borderColor null follows fill
+                    data: [
+                        [20, '#FFDCF3FF'],
+                        [10, '#CCE4FFFF'],
+                        [30, '#DBFFFBFF']
+                    ].map(([y, hoverColor]) => ({
+                        y,
+                        states: {
+                            hover: {
+                                color: hoverColor,
+                                borderColor: hoverColor
+                            }
+                        }
+                    }))
                 }]
             }
         }, {
@@ -190,35 +224,14 @@ function glowEvents(...filters) {
                 yAxis: {
                     visible: false
                 },
+                tooltip: {
+                    enabled: false
+                },
                 series: [{
                     marker: {
                         enabled: false
                     },
                     data: [20, 10, 30, 50]
-                }]
-            }
-        }, {
-            type: 'Highcharts',
-            renderTo: 'world-map',
-            chartConstructor: 'mapChart',
-            chartOptions: {
-                chart: {
-                    map: topology,
-                    backgroundColor: 'transparent'
-                },
-                title: false,
-                legend: false,
-                credits: false,
-                mapView: {
-
-                },
-                mapNavigation: {
-                    enabled: false
-                },
-                series: [{
-                    name: 'Europe',
-                    nullColor: '#DBFFFBFF',
-                    borderWidth: 0
                 }]
             }
         }]
