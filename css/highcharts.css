@@ -537,7 +537,8 @@ text.highcharts-data-label {
 }
 
 .highcharts-column-series .highcharts-point-hover,
-.highcharts-bar-series .highcharts-point-hover {
+.highcharts-bar-series .highcharts-point-hover,
+.highcharts-dotplot-series .highcharts-point-hover {
     fill-opacity: 0.75;
     transition: fill-opacity 50ms;
 }

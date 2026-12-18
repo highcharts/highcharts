@@ -232,3 +232,4 @@ supertrend
 williamsr
 overscan
 multicolumn
+dotplot
