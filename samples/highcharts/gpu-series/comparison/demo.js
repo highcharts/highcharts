@@ -1,16 +1,23 @@
 const n = 1e6,
     start = Date.UTC(2020, 0, 1);
 
-// Each renderer gets its own copy, since appending mutates the columns.
+// Each renderer gets its own copy, since appending mutates the columns,
+// and its own run of the same generator, so the three draw one series.
 function columns() {
     const x = new Float64Array(n),
         y = new Float64Array(n);
 
-    let value = 0;
+    let seed = 1,
+        value = 0;
+
+    const random = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+    };
 
     for (let i = 0; i < n; i++) {
         x[i] = start + i * 1000;
-        value += Math.sin(i / 1500) * 0.05 + ((i * 7919) % 100 - 50) / 100;
+        value += Math.sin(i / 1500) * 0.05 + (random() - 0.5);
         y[i] = value;
     }
 

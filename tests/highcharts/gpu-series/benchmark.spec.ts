@@ -104,12 +104,18 @@ function bench(
                 x = new Column(n),
                 y = new Column(n);
 
-            let value = 0;
+            // Seeded, so every renderer and every run draws one series.
+            let seed = 1,
+                value = 0;
+
+            const random = (): number => {
+                seed = (seed * 1664525 + 1013904223) % 4294967296;
+                return seed / 4294967296;
+            };
 
             for (let i = 0; i < n; i++) {
                 x[i] = wide ? start + i * 1000 : i;
-                value += Math.sin(i / 1500) * 0.05 +
-                    ((i * 7919) % 100 - 50) / 100;
+                value += Math.sin(i / 1500) * 0.05 + (random() - 0.5);
                 y[i] = value;
             }
             return { x, y };
