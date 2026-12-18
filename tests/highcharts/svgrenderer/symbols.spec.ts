@@ -92,4 +92,34 @@ test.describe('SVGRenderer', () => {
 
         await renderer.dispose();
     });
+
+    test('Load event fires when a symbol image fails to load (#25735)', async ({
+        page
+    }) => {
+        const chart = await createChart(page, {});
+
+        const loaded = await chart.evaluate(() => new Promise<boolean>(
+            (resolve): void => {
+                setTimeout((): void => resolve(false), 3000);
+
+                Highcharts.chart('container', {
+                    chart: {
+                        events: {
+                            load: (): void => resolve(true)
+                        }
+                    },
+                    series: [{
+                        type: 'line',
+                        data: [1, 2, 3],
+                        marker: {
+                            // Invalid image data, so the image errors out
+                            symbol: 'url(data:image/png;base64,broken)'
+                        }
+                    }]
+                });
+            }
+        ));
+
+        expect(loaded, 'events.load should fire').toBe(true);
+    });
 });
