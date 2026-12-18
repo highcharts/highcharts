@@ -12,6 +12,7 @@ import "highcharts/modules/series-label";
 test_borderRadius();
 test_chartPromise();
 test_legend();
+test_pointStackTotal();
 test_selectEvent();
 test_seriesArea();
 test_seriesBar();
@@ -63,6 +64,30 @@ function test_legend() {
             }
         }
     });
+}
+
+/**
+ * Tests the declared type of `point.stackTotal` in a stacked series. #25739
+ */
+function test_pointStackTotal() {
+    const chart = Highcharts.chart('container', {
+        plotOptions: {
+            series: {
+                stacking: 'normal'
+            }
+        },
+        series: [{
+            type: 'column',
+            data: [1]
+        }, {
+            type: 'column',
+            data: [2]
+        }]
+    });
+    const stackTotal: (number|undefined) =
+        chart.series[0].points[0].stackTotal;
+
+    stackTotal?.toFixed();
 }
 
 /**
