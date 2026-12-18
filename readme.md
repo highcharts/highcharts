@@ -65,7 +65,7 @@ Run these commands from the repository root after `npm ci`.
 
 | Task | Compiler | Example |
 | --- | --- | --- |
-| Core, Grid and Dashboards builds, sample and declaration checks | Native TypeScript 7.1 RC | `npx tsc -p ts --noEmit` |
+| Core, Grid and Dashboards builds, sample and declaration checks | Native TypeScript 7.1.2 | `npx tsc -p ts --noEmit` |
 | ES5 output, the optional assembler and browser test helpers | TypeScript 6 | `npx tsc6 -p ts/masters-es5 --noEmit` |
 | Config parsing, tooling that imports `typescript`, ESLint and TypeDoc | TypeScript 6 JavaScript API | `node -p "require('typescript').version"` |
 

@@ -94,7 +94,7 @@
     "@types/yargs": "^17.0.32",
     "@typescript-eslint/eslint-plugin": "8.70.0",
     "@typescript-eslint/parser": "8.70.0",
-    "@typescript/native": "npm:typescript@7.1.1-rc",
+    "@typescript/native": "npm:typescript@7.1.2",
     "browserify": "^17.0.0",
     "bundle-declarations-webpack-plugin": "^5.1.1",
     "cloudflare": "^3.2.0",

@@ -19,7 +19,7 @@ const log = require('./libs/log');
 const legacy = getCompiler(true).launcher;
 const candidate = getCompiler().launcher;
 const legacyVersion = '6.0.3';
-const candidateVersion = '7.1.1-rc';
+const candidateVersion = '7.1.2';
 
 function verifyVersion(launcher, expected) {
     const version = execFileSync(process.execPath, [launcher, '--version'], {

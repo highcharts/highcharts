@@ -55,8 +55,8 @@ jobs:
       - name: Check compiler CLIs in the root and tests workspace
         shell: bash
         run: |
-          npm exec --offline -- tsc --version | tr -d '\r' | grep -Fx 'Version 7.1.1-rc'
-          npm exec --offline --workspace tests -- tsc --version | tr -d '\r' | grep -Fx 'Version 7.1.1-rc'
+          npm exec --offline -- tsc --version | tr -d '\r' | grep -Fx 'Version 7.1.2'
+          npm exec --offline --workspace tests -- tsc --version | tr -d '\r' | grep -Fx 'Version 7.1.2'
           npm exec --offline -- tsc6 --version | tr -d '\r' | grep -Fx 'Version 6.0.3'
 
       - name: Compare modern projects with both compilers
