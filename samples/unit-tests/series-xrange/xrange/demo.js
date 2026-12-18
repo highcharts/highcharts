@@ -299,6 +299,135 @@ QUnit.test('X-Range', function (assert) {
     );
 });
 
+QUnit.test('Moving points while dragging', assert => {
+    let preventDrop = false;
+
+    const chart = Highcharts.chart('container', {
+            xAxis: {
+                min: 0,
+                max: 10
+            },
+            yAxis: {
+                min: 0,
+                max: 1
+            },
+            series: [{
+                type: 'xrange',
+                dragDrop: {
+                    draggableX: true,
+                    dragMaxX: 6,
+                    dragPrecisionX: 1
+                },
+                point: {
+                    events: {
+                        drop: () => !preventDrop
+                    }
+                },
+                data: [{
+                    id: 'first',
+                    x: 1,
+                    x2: 3,
+                    y: 0,
+                    connect: 'second'
+                }, {
+                    id: 'second',
+                    x: 5,
+                    x2: 7,
+                    y: 1
+                }]
+            }]
+        }),
+        point = chart.series[0].points[0],
+        controller = new TestController(chart),
+        unit = chart.xAxis[0].toPixels(1) - chart.xAxis[0].toPixels(0),
+        connectorVisibility = () =>
+            chart.pathfinder.connections[0].graphics.path.visibility,
+        drag = (...moves) => {
+            const { x, y, width, height } = point.shapeArgs,
+                startX = chart.plotLeft + x + width / 4,
+                startY = chart.plotTop + y + height / 4;
+
+            controller.moveTo(startX, startY);
+            controller.mouseDown(startX, startY);
+            for (const units of moves) {
+                controller.mouseMove(startX + units * unit, startY);
+            }
+        };
+
+    drag(1.4);
+
+    assert.strictEqual(
+        point.x,
+        1,
+        'The point should keep its values while dragging'
+    );
+    assert.close(
+        point.graphic.translateX,
+        unit,
+        0.5,
+        'The point graphic should move by the dragged distance, snapped to ' +
+        '`dragPrecisionX`, give or take subpixel rounding'
+    );
+    assert.strictEqual(
+        connectorVisibility(),
+        'hidden',
+        'The connector of the point should be hidden while dragging'
+    );
+
+    controller.mouseUp();
+
+    assert.strictEqual(point.x, 2, 'The point should be updated on drop');
+    assert.notOk(
+        point.graphic.translateX,
+        'The point graphic should be placed by the new values after drop'
+    );
+    assert.notStrictEqual(
+        connectorVisibility(),
+        'hidden',
+        'The connector of the point should be shown after drop'
+    );
+
+    preventDrop = true;
+    drag(1.4);
+    controller.mouseUp();
+
+    assert.strictEqual(
+        point.x,
+        2,
+        'The point should keep its values when the drop is prevented'
+    );
+    assert.notOk(
+        point.graphic.translateX,
+        'The point graphic should move back when the drop is prevented'
+    );
+
+    preventDrop = false;
+    drag(1.4, 3.4);
+
+    assert.deepEqual(
+        [point.x, point.x2],
+        [5, 6],
+        'The point should be updated while dragging when `dragMaxX` stops ' +
+        'one end of it'
+    );
+    assert.notOk(
+        point.graphic.translateX,
+        'The point graphic should not keep the moved distance when the point ' +
+        'is updated while dragging'
+    );
+
+    controller.mouseUp();
+    drag(-1.4);
+    chart.series[0].setData([]);
+    controller.mouseUp();
+
+    assert.notOk(
+        chart.dragDropData,
+        'Removing the dragged point while dragging should end the drag ' +
+        '(#15537)'
+    );
+});
+
 QUnit.test('Partial fill reversed', assert => {
     const chart = Highcharts.chart('container', {
         chart: {
