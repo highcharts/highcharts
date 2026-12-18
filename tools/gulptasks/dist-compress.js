@@ -24,9 +24,9 @@ const DIST_DIR = 'build/dist';
  * @return {Promise<*> | Promise | Promise} Promise to keep
  */
 function distZip() {
-    const { properties: { products, version } } = getBuildProperties(yargs.argv.product);
-    // ZIP DOS timestamps store local calendar fields.
-    const modifiedTime = new Date(1980, 0, 1);
+    const { properties: { date, products, version } } = getBuildProperties(yargs.argv.product);
+    // ZIP stores local calendar fields. Use local noon to avoid midnight DST changes.
+    const modifiedTime = date ? new Date(`${date}T12:00:00`) : new Date(1980, 0, 1);
 
     const zipTasks = Object.keys(products).map(key => {
         const product = products[key];

@@ -303,6 +303,8 @@ test('defaults to every configured Highcharts product and publishes suffixed ZIP
         join(root, 'offline.cjs'),
         `const properties = require(${JSON.stringify(propertiesPath)});
         properties.version = ${JSON.stringify(release)};
+        properties.date = '2026-09-20';
+        process.env.TZ = 'America/Los_Angeles';
         properties.products[${JSON.stringify(additionalProduct)}] = {
             cdnpath: '/test-product',
             distpath: '/test-product'
@@ -329,6 +331,8 @@ test('defaults to every configured Highcharts product and publishes suffixed ZIP
         const name = `${prefix}-${release}.zip`;
         const archive = join(dist, name);
         const zip = await readFile(archive);
+        // The first ZIP local header stores the DOS date at byte 12.
+        assert.equal(zip.readUInt16LE(12), ((2026 - 1980) << 9) | (9 << 5) | 20);
         // Git Bash can put GNU tar, which cannot extract ZIPs, first on PATH.
         const [command, flag] = process.platform === 'win32' ?
             [join(process.env.SystemRoot, 'System32', 'tar.exe'), '-xOf'] :
