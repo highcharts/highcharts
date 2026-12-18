@@ -18,13 +18,19 @@ function columns(index) {
     const x = new Float64Array(POINTS),
         y = new Float64Array(POINTS);
 
+    // Period and swing vary with the chart, so a wall of them reads as
+    // two hundred series rather than as one repeated.
+    const period = 60 + (index % 7) * 55,
+        swing = 0.3 + (index % 5) * 0.4;
+
     let seed = index + 1,
         value = 0;
 
     for (let i = 0; i < POINTS; i++) {
         seed = (seed * 1664525 + 1013904223) % 4294967296;
         x[i] = start + i * 60000;
-        value += Math.sin(i / 200) * 0.6 + (seed / 4294967296 - 0.5) * 2;
+        value += Math.sin(i / period) * swing +
+            (seed / 4294967296 - 0.5) * 2;
         y[i] = value;
     }
 
