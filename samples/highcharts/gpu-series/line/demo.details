@@ -1,0 +1,6 @@
+---
+ name: GPU series - line series on WebGPU
+ authors:
+   - Dawid Dragula
+ js_wrap: b
+...
