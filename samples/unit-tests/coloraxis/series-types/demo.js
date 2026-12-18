@@ -30,7 +30,11 @@ QUnit.module('Color axis for series types', function () {
                         colorAxis: {},
                         chart: {
                             options3d: {
-                                enabled: type === 'scatter3d'
+                                enabled: [
+                                    'scatter3d',
+                                    'line3d',
+                                    'spline3d'
+                                ].includes(type)
                             }
                         },
                         series: [
