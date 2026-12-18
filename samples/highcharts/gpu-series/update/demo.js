@@ -47,6 +47,30 @@ const readout = document.getElementById('readout');
 let rows = initial,
     streaming = null;
 
+/**
+ * Rows held in view. The buffer keeps every row whatever this says; the
+ * window only decides how much of the tail the axis shows. Half a
+ * million rows across one plot makes a thousand appended points a
+ * fifth of a percent of the width, which is why the view has to follow
+ * the tail for an update to be visible at all.
+ */
+function windowRows() {
+    return Number(document.getElementById('window').value);
+}
+
+function follow() {
+    const span = windowRows();
+
+    if (!span) {
+        chart.xAxis[0].setExtremes(void 0, void 0, false);
+        return;
+    }
+
+    const last = start + (rows - 1) * step;
+
+    chart.xAxis[0].setExtremes(last - span * step, last, false);
+}
+
 function report(label, ms) {
     readout.textContent = rows.toLocaleString('en-US') + ' rows — ' +
         label + ' in ' + ms.toFixed(1) + ' ms';
@@ -83,6 +107,7 @@ function append(count) {
     // What `addPoint` would have set.
     series.isDirty = true;
     series.isDirtyData = true;
+    follow();
     chart.redraw(false);
 
     report(
@@ -108,7 +133,9 @@ function replaceAll() {
 
     chart.series[0].update({
         dataTable: { columns: { x: nextX, y: nextY } }
-    }, true);
+    }, false);
+    follow();
+    chart.redraw(false);
 
     report('replaced every row', performance.now() - t0);
 }
@@ -119,6 +146,11 @@ document.getElementById('thousand').addEventListener(
 );
 document.getElementById('replace').addEventListener('click', replaceAll);
 
+document.getElementById('window').addEventListener('change', () => {
+    follow();
+    chart.redraw(false);
+});
+
 document.getElementById('stream').addEventListener('click', function () {
     if (streaming) {
         clearInterval(streaming);
@@ -127,6 +159,11 @@ document.getElementById('stream').addEventListener('click', function () {
         return;
     }
 
-    streaming = setInterval(() => append(10), 100);
+    // Twenty a tick carries the line across the default window in ten
+    // seconds, which reads as a feed rather than as a drift.
+    streaming = setInterval(() => append(20), 100);
     this.textContent = 'Stop';
 });
+
+follow();
+chart.redraw(false);
