@@ -1725,16 +1725,30 @@ class SVGElement implements SVGElementBase {
         box: BBoxObject,
         rotation: number
     ): BBoxObject {
-        const { x: boxX, y: boxY, width, height } = box,
+        const { width, height } = box,
             {
                 alignValue,
+                foreignObject,
                 translateY,
                 rotationOriginX = 0,
-                rotationOriginY = 0
+                rotationOriginY = 0,
+                x: posX = 0,
+                xCorr = 0,
+                y: posY = 0,
+                yCorr = 0
             } = this,
+            // The box of a useHTML element is relative to its foreignObject.
+            // Move it to the element position and take the baseline from `y`,
+            // like for SVG text, so that overlap detection compares the real
+            // positions (#25767).
+            boxX = box.x + (foreignObject ? posX + xCorr : 0),
+            boxY = box.y + (foreignObject ? posY + yCorr : 0),
             alignFactor = getAlignFactor(alignValue),
-            baseline = Number(this.element.getAttribute('y') || 0) -
-                (translateY ? 0 : boxY),
+            baseline = (
+                foreignObject ?
+                    posY :
+                    Number(this.element.getAttribute('y') || 0)
+            ) - (translateY ? 0 : boxY),
             rad = rotation * deg2rad,
             rad90 = (rotation - 90) * deg2rad,
             cosRad = Math.cos(rad),
