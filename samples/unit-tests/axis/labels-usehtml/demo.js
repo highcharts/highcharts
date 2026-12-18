@@ -256,6 +256,10 @@ QUnit.test('Auto rotated labels with useHTML', function (assert) {
 
     var labelLength = chart.xAxis[0].ticks[0].label.element.offsetWidth;
     assert.ok(labelLength > 20, 'Label has length');
+    assert.ok(
+        chart.plotHeight > 0,
+        'Plot height should be valid on first render (#25767)'
+    );
 
     chart.setSize(300, 400, false);
 

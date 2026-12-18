@@ -1732,15 +1732,16 @@ class SVGElement implements SVGElementBase {
                 translateY,
                 rotationOriginX = 0,
                 rotationOriginY = 0,
-                x: posX = 0,
                 xCorr = 0,
-                y: posY = 0,
                 yCorr = 0
             } = this,
             // The box of a useHTML element is relative to its foreignObject.
             // Move it to the element position and take the baseline from `y`,
             // like for SVG text, so that overlap detection compares the real
-            // positions (#25767).
+            // positions (#25767). The position is NaN until the element is
+            // placed (#25277).
+            posX = this.x || 0,
+            posY = this.y || 0,
             boxX = box.x + (foreignObject ? posX + xCorr : 0),
             boxY = box.y + (foreignObject ? posY + yCorr : 0),
             alignFactor = getAlignFactor(alignValue),
