@@ -135,24 +135,34 @@ empty.
 
 ## Measured
 
-- Against the two renderers it is meant to replace. A million rows as
-  `Float64Array` columns, the same data and the same chart size given
-  to each, median of three on real hardware in a headed browser:
+- Against the two renderers it is meant to replace. A million rows, the
+  same columns and chart size given to each, median of three on real
+  hardware in a headed browser. `benchmark.spec.ts` reproduces it:
 
-                     SVG        boost      gpuline
-      first render   1535 ms     336 ms      64 ms
-      zoom            845 ms     237 ms      14 ms
-      one point      1513 ms     307 ms      13 ms
-      1000 points    1420 ms     309 ms      27 ms
+                     SVG       boost     gpuline
+      doubles
+        first render  1507 ms    337 ms     74 ms
+        zoom           770 ms    237 ms     17 ms
+        one point     1384 ms    303 ms     13 ms
+      floats
+        first render  1517 ms    325 ms     56 ms
+        zoom           765 ms    237 ms     14 ms
+        one point     1393 ms    304 ms     12 ms
+
+  SVG and boost vary by about 15% between runs; this series does not.
 
   Adding a point costs SVG and boost a full redraw, which is why their
   update rows read like their load rows. Only this series tells the two
   apart, and that is the chunked upload rather than the shader.
 
-  Each renderer was made to prove it drew: 33.8 MB of path data for
-  SVG, `boosted` for boost, a canvas and a count of a million here. The
-  columns are doubles, so these are the converting path, not the f32
-  one that copies straight to the card.
+  The f32 rows are the path that copies columns to the card untouched,
+  the f64 rows the one that converts them, which is the whole of the
+  difference in first render: 74 ms against 56 ms.
+
+  Each renderer is made to prove it drew before its timings are kept:
+  33.8 MB of path data for SVG, `boosted` for boost, a count of a
+  million rows on the card here. A renderer that silently failed would
+  otherwise report the best numbers on the page.
 
 - Appending rows sends only the tail. `afterSetRows` reports the row a
   change starts at, and the buffer carries a block of headroom, so a

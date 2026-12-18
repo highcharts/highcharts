@@ -38,6 +38,8 @@ import type GPULineSeriesOptions from './GPULineSeriesOptions';
  *
  * @sample highcharts/gpu-series/line/
  *         A million points, with the options the series supports
+ * @sample highcharts/gpu-series/comparison/
+ *         Beside the SVG and boost renderers
  * @sample highcharts/gpu-series/extremes/
  *         Ten million points
  * @sample highcharts/gpu-series/update/
