@@ -71,6 +71,9 @@ const StreamgraphSeriesDefaults: StreamgraphSeriesOptions = {
         enabled: false
     },
 
+    /**
+     * @type {Highcharts.OptionsStackingValue}
+     */
     stacking: 'stream'
 
 };
