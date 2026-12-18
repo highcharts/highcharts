@@ -1,0 +1,54 @@
+.page {
+    max-width: 1100px;
+    margin: 1em auto;
+    padding: 0 10px;
+    font-family: Helvetica, Arial, sans-serif;
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    flex-wrap: wrap;
+}
+
+fieldset {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 0.3em 0.8em 0.5em;
+}
+
+legend {
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #666;
+}
+
+label {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+}
+
+#rebuild {
+    padding: 0.4em 1em;
+}
+
+#readout {
+    font-family: monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+#grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 4px;
+}
+
+.cell {
+    border: 1px solid #eee;
+}
