@@ -3,27 +3,16 @@
  */
 
 const gulp = require('gulp');
-const path = require('path');
+const { rmSync } = require('node:fs');
+const {
+    forgetBuild,
+    getBuildInputs,
+    hasMatchingBuildInputs,
+    readBuildCache,
+    rememberBuild
+} = require('./lib/scripts-cache');
 
 require('./grid/deprecated-options');
-
-/* *
- *
- *  Constants
- *
- * */
-
-const CODE_DIRECTORY = 'code';
-
-const CONFIGURATION_FILE = path.join('node_modules', '_gulptasks_scripts.json');
-
-const CSS_DIRECTORY = 'css';
-
-const GFX_DIRECTORY = 'gfx';
-
-const JS_DIRECTORY = 'js';
-
-const TS_DIRECTORY = 'ts';
 
 /* *
  *
@@ -32,105 +21,21 @@ const TS_DIRECTORY = 'ts';
  * */
 
 /**
- * Saves run.
+ * Captures the checked source and output directories.
  *
- * @return {void}
+ * @return {string[]} Directory hashes
  */
-function saveRun() {
+function getBuildHashes() {
+    const { getDirectoryHash } = require('../libs/fs');
+    const { removeComments } = require('./lib/string');
 
-    const fs = require('fs');
-    const fslib = require('../libs/fs');
-    const logLib = require('../libs/log');
-    const stringlib = require('./lib/string');
-    const argv = require('yargs').argv;
-
-    const product = argv.product || 'Highcharts';
-
-    let config;
-    try {
-        config = JSON.parse(fs.readFileSync(CONFIGURATION_FILE).toString());
-    } catch {
-        logLib.message('Cannot read scripts hashes config file. Loading empty config.');
-        config = {};
-    }
-
-    const latestCodeHash = fslib.getDirectoryHash(
-        CODE_DIRECTORY, true, stringlib.removeComments
-    );
-    const latestCSSHash = fslib.getDirectoryHash(
-        CSS_DIRECTORY, true, stringlib.removeComments
-    );
-    const latestGFXHash = fslib.getDirectoryHash(GFX_DIRECTORY);
-    const latestJSHash = fslib.getDirectoryHash(
-        JS_DIRECTORY, true, stringlib.removeComments
-    );
-    const latestTSHash = fslib.getDirectoryHash(TS_DIRECTORY, true);
-
-    config[product] = {
-        latestCodeHash,
-        latestCSSHash,
-        latestGFXHash,
-        latestJSHash,
-        latestTSHash
-    };
-
-    fs.writeFileSync(CONFIGURATION_FILE, JSON.stringify(config));
-}
-
-/**
- * Tests whether code and js directory are in sync.
- *
- * @return {boolean}
- *         True, if code is out of sync.
- */
-function shouldRun() {
-
-    const fs = require('fs');
-    const fslib = require('../libs/fs');
-    const argv = require('yargs').argv;
-    const log = require('../libs/log');
-    const stringlib = require('./lib/string');
-
-    const product = argv.product || 'Highcharts';
-
-    let config = {};
-    if (fs.existsSync(CONFIGURATION_FILE)) {
-        config = JSON.parse(
-            fs.readFileSync(CONFIGURATION_FILE).toString()
-        );
-    }
-
-    config = config[product] || {};
-
-    const latestCodeHash = fslib.getDirectoryHash(
-        // TODO: Code directory should be dependent on the product
-        CODE_DIRECTORY, true, stringlib.removeComments
-    );
-    const latestCSSHash = fslib.getDirectoryHash(
-        CSS_DIRECTORY, true, stringlib.removeComments
-    );
-    const latestGFXHash = fslib.getDirectoryHash(GFX_DIRECTORY);
-    const latestJSHash = fslib.getDirectoryHash(
-        JS_DIRECTORY, true, stringlib.removeComments
-    );
-    const latestTSHash = fslib.getDirectoryHash(TS_DIRECTORY, true);
-
-    if (latestCodeHash === config.latestCodeHash &&
-        latestCSSHash === config.latestCSSHash &&
-        latestGFXHash === config.latestGFXHash &&
-        latestJSHash === config.latestJSHash &&
-        latestTSHash === config.latestTSHash
-    ) {
-
-        log.success(
-            '✓ Source code has not been modified' +
-            ' since the last successful run.'
-        );
-
-        return false;
-    }
-
-    return true;
+    return [
+        getDirectoryHash('code', true, removeComments),
+        getDirectoryHash('css', true, removeComments),
+        getDirectoryHash('gfx'),
+        getDirectoryHash('js', true, removeComments),
+        getDirectoryHash('ts', true)
+    ];
 }
 
 /* *
@@ -145,16 +50,17 @@ function shouldRun() {
  * @return {Promise<void>}
  *         Promise to keep
  */
-function task() {
+async function task() {
 
     const argv = require('yargs').argv;
     const fsLib = require('../libs/fs');
+    const gulpLib = require('./lib/gulp');
     const logLib = require('../libs/log');
     const processLib = require('../libs/process');
     const utils = require('./utils');
 
     if (!utils.validateProduct(argv.product)) {
-        return Promise.resolve();
+        return;
     }
 
     if (processLib.isRunning('scripts-watch')) {
@@ -162,72 +68,72 @@ function task() {
         if (argv.force) {
             processLib.isRunning('scripts-watch', false, true);
         } else {
-            return Promise.resolve();
+            return;
         }
     }
 
     if (argv.debug && !argv.force) {
         logLib.warn('Skipping task in debug mode...');
-        return Promise.resolve();
+        return;
     }
 
-    return new Promise((resolve, reject) => {
+    const root = process.cwd();
+    const product = argv.product || 'Highcharts';
+    const inputs = getBuildInputs(root, product, Boolean(argv.assembler));
+    const cache = readBuildCache(root, product);
+    const matches = hasMatchingBuildInputs(cache, inputs);
 
-        if (
-            argv.assembler ||
-            argv.force ||
-            shouldRun() ||
-            processLib.isRunning('scripts_incomplete')
-        ) {
-            processLib.isRunning('scripts_incomplete', true, true);
+    if (!argv.assembler && !argv.force && !argv.clear && matches &&
+        !processLib.isRunning('scripts_incomplete') &&
+        getBuildHashes().every((hash, index) => hash === cache.hashes?.[index])
+    ) {
+        logLib.success('✓ Sources and toolchain match the last successful build.');
+        logLib.message(
+            'Hint: Run the `scripts-watch` task to watch the js ' +
+            'and ts directories.'
+        );
+        return;
+    }
 
-            if (argv.clear) {
-                fsLib.deleteDirectory('code');
+    // Failed builds can modify output before returning an error.
+    forgetBuild(root, product);
+    processLib.isRunning('scripts_incomplete', true, true);
+
+    try {
+        if (argv.clear) {
+            for (const otherProduct of ['Highcharts', 'Grid', 'Dashboards']) {
+                forgetBuild(root, otherProduct);
             }
-
-            const taskNames = argv.assembler ?
-                [
-                    'scripts-ts',
-                    'scripts-es5',
-                    'scripts-js',
-                    'scripts-code',
-                    'scripts-css'
-                ] :
-                [
-                    'scripts-css',
-                    'scripts-ts',
-                    'scripts-webpack',
-                    'scripts-code'
-                ];
-
-            if (argv.product === 'Grid') {
-                taskNames.unshift('grid/deprecated-options');
-            }
-
-            gulp.series(...taskNames)(
-                function (error) {
-
-                    processLib.isRunning('scripts_incomplete', false, true);
-
-                    saveRun();
-
-                    if (error) {
-                        reject(error);
-                    } else {
-                        resolve();
-                    }
-                }
-            );
-        } else {
-
-            logLib.message(
-                'Hint: Run the `scripts-watch` task to watch the js ' +
-                'and ts directories.'
-            );
-
-            resolve();
+            fsLib.deleteDirectory('code');
         }
-    });
+        if (product === 'Highcharts' && !matches) {
+            rmSync('code/es-modules/tsconfig.tsbuildinfo', { force: true });
+        }
+
+        const taskNames = argv.assembler ?
+            [
+                'scripts-ts',
+                'scripts-es5',
+                'scripts-js',
+                'scripts-code',
+                'scripts-css'
+            ] :
+            [
+                'scripts-css',
+                'scripts-ts',
+                'scripts-webpack',
+                'scripts-code'
+            ];
+
+        if (product === 'Grid') {
+            taskNames.unshift('grid/deprecated-options');
+        }
+
+        await gulpLib.run(...taskNames);
+        rememberBuild(root, product, { inputs, hashes: getBuildHashes() });
+    } finally {
+        processLib.isRunning('scripts_incomplete', false, true);
+    }
 }
 
 gulp.task('scripts', task);

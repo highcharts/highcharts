@@ -26,6 +26,7 @@ async function task() {
     const fsLib = require('../libs/fs');
     const logLib = require('../libs/log');
     const processLib = require('../libs/process');
+    const { runCompiler } = require('../libs/typescript');
 
     logLib.message('Generating ES5 code...');
 
@@ -34,7 +35,7 @@ async function task() {
 
         fsLib.deleteDirectory('js/');
 
-        await processLib.exec('npx tsc -p ts/masters-es5 --outDir js/');
+        await runCompiler(['-p', 'ts/masters-es5', '--outDir', 'js/'], true);
 
         fsLib.deleteDirectory('js/Dashboards/');
         fsLib.deleteDirectory('js/Grid/');

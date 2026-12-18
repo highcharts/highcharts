@@ -59,6 +59,24 @@ npm ci
 gulp
 ```
 
+### TypeScript for contributors
+
+Run these commands from the repository root after `npm ci`.
+
+| Task | Compiler | Example |
+| --- | --- | --- |
+| Core, Grid and Dashboards builds, sample and declaration checks | Native TypeScript 7.1.2 | `npx tsc -p ts --noEmit` |
+| ES5 output, the optional assembler and browser test helpers | TypeScript 6 | `npx tsc6 -p ts/masters-es5 --noEmit` |
+| Config parsing, tooling that imports `typescript`, ESLint and TypeDoc | TypeScript 6 JavaScript API | `node -p "require('typescript').version"` |
+
+Use `npx tsc --version` and `npx tsc6 --version` to check the installed CLIs.
+Your editor can use a different version. In VS Code, open a TypeScript file
+and click the TypeScript version in the status bar to see the active version.
+
+After building declarations, `npx gulp lint-dts --compatibility` checks them
+with both compilers. Use `npx gulp typecheck-samples --legacy --path samples/highcharts/demo/all-instruments/demo.ts`
+to investigate an individual sample with the TypeScript 6 API.
+
 ### Node setup for Apple Mx CPU
 
 When running Node natively on ARM64 MacOS, some Node packages like [node-canvas](https://github.com/Automattic/node-canvas#compiling) with integrated compiling might fail. Install additional tools to resolve the problem:

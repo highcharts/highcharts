@@ -18,7 +18,7 @@
     "@typescript-eslint/parser": "8.70.0",
     "eslint-plugin-n": "^17.21.0",
     "eslint-plugin-playwright": "^2.2.0",
-    "typescript": "~6.0.2",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "^8.70.0"
   },
   "dependencies": {

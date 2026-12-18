@@ -50,73 +50,62 @@ function isAllowedTestFolder(folder) {
  * @return {Promise<void>}
  *         Promise to keep
  */
-function lintDTS(argv) {
+async function lintDTS(argv) {
     const fsLib = require('../libs/fs');
     const logLib = require('../libs/log');
-    const processLib = require('../libs/process');
+    const { runCompiler } = require('../libs/typescript');
     const product = argv.product || 'Highcharts';
 
-    return new Promise((resolve, reject) => {
+    logLib.message(`Linting TypeScript declarations (.d.ts) for ${product} ...`);
 
-        logLib.message(`Linting TypeScript declarations (.d.ts) for ${product} ...`);
+    let directories = fsLib.getDirectoryPaths(TEST_FOLDER, false);
 
-        let directories = fsLib.getDirectoryPaths(TEST_FOLDER, false);
+    // Check if all directories are in the whitelist
+    const disallowedDirectories = directories.filter(
+        folder => !isAllowedTestFolder(folder)
+    );
 
-        // Check if all directories are in the whitelist
-        const disallowedDirectories = directories.filter(
-            folder => !isAllowedTestFolder(folder)
+    if (disallowedDirectories.length > 0) {
+        logLib.failure(
+            'Some directories are not in the whitelist:',
+            disallowedDirectories.join(', ')
         );
+        throw new Error(
+            'Some directories are not in the whitelist: ' +
+            disallowedDirectories.join(', ')
+        );
+    }
 
-        if (disallowedDirectories.length > 0) {
-            logLib.failure(
-                'Some directories are not in the whitelist:',
-                disallowedDirectories.join(', ')
-            );
-            reject(new Error(
-                'Some directories are not in the whitelist: ' +
-                disallowedDirectories.join(', ')
-            ));
-            return;
+    if (product === 'Highcharts') {
+        directories = directories.filter(folder => !(
+            folder.includes('dashboards') ||
+            folder.includes('grid')
+        ));
+    } else if (product === 'Grid') {
+        directories = [path.join(TEST_FOLDER, 'grid')];
+    } else if (product === 'Dashboards') {
+        directories = [path.join(TEST_FOLDER, 'dashboards')];
+    }
+
+    try {
+        for (const folder of directories) {
+            await runCompiler(['-p', folder]);
+            if (argv.compatibility) {
+                await runCompiler(['-p', folder], true);
+            }
         }
-
-        if (product === 'Highcharts') {
-            directories = directories.filter(folder => !(
-                folder.includes('dashboards') ||
-                folder.includes('grid')
-            ));
-        } else if (product === 'Grid') {
-            directories = [path.join(TEST_FOLDER, 'grid')];
-        } else if (product === 'Dashboards') {
-            directories = [path.join(TEST_FOLDER, 'dashboards')];
+        logLib.success('Finished linting');
+    } catch (error) {
+        if (product === 'Dashboards') {
+            logLib.failure('Build the Highcharts declarations first using "npx gulp jsdoc-dts".');
         }
-
-        let promiseChain = Promise.resolve();
-
-        // Run tsc via Node directly (no shell / npx) so folder paths stay
-        // literal arguments and Windows avoids DEP0190.
-        directories.forEach(folder => {
-            promiseChain = promiseChain.then(
-                () => processLib.execFile(process.execPath, [
-                    require.resolve('typescript/bin/tsc'), '-p', folder
-                ])
-            );
-        });
-
-        promiseChain
-            .then(() => logLib.success('Finished linting'))
-            .then(resolve)
-            .catch(error => {
-                if (product === 'Dashboards') {
-                    logLib.failure('Linting failed, make sure you have built the Highcharts declarations first using "npx gulp dist"');
-                }
-
-                reject(error);
-            });
-    });
+        throw error;
+    }
 }
 
 lintDTS.description = 'Test TypeScript declarations in the code folder using tsconfig.json';
 lintDTS.flags = {
+    '--compatibility': 'Also check the same declarations with TypeScript 6',
     '--product': 'Test project TypeScript declarations only: Highcharts (default), Grid, Dashboards'
 };
 gulp.task('lint-dts', () => lintDTS(require('yargs').argv));

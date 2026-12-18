@@ -2,7 +2,7 @@
  *
  *  Copyright (c) Highsoft AS. All rights reserved.
  * 
- *  Transpile with `npx gulp scripts && npx gulp jsdoc-dts && npx tsc -b test`.
+ *  Transpile with `npx gulp scripts && npx gulp jsdoc-dts && npx tsc6 -p test`.
  *
  *!*/
 

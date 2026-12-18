@@ -174,6 +174,7 @@ async function scriptsTS(argv) {
     const fsLib = require('../libs/fs');
     const logLib = require('../libs/log');
     const processLib = require('../libs/process');
+    const { runCompiler } = require('../libs/typescript');
 
     try {
         const product = argv.product || 'Highcharts';
@@ -228,8 +229,7 @@ async function scriptsTS(argv) {
         }
 
         if (product === 'Dashboards') {
-            await processLib
-                .exec(`npx tsc -p ${fsLib.path(['ts', 'masters-dashboards'])}`);
+            await runCompiler(['-p', fsLib.path(['ts', 'masters-dashboards'])]);
             removeHighcharts(true, product);
             // Copy Dashboards DTS files to dashboards es-modules
             [
@@ -272,8 +272,7 @@ async function scriptsTS(argv) {
 
             logLib.success('Completed Dashboards TypeScript compilation');
         } else if (product === 'Grid') {
-            await processLib
-                .exec(`npx tsc -p ${fsLib.path(['ts', 'masters-grid'])}`);
+            await runCompiler(['-p', fsLib.path(['ts', 'masters-grid'])]);
             removeHighcharts(true, product);
 
             [ // Copy dts files from the folders to the grid es-modules:
@@ -342,13 +341,10 @@ async function scriptsTS(argv) {
                 );
             }
         } else if (argv.assembler) {
-            await processLib
-                .exec('npx tsc -p ts --outDir js');
+            await runCompiler(['-p', 'ts', '--outDir', 'js'], true);
         } else {
-            await processLib
-                .exec('npx tsc -p ts');
-            await processLib
-                .exec('npx tsc -p ' + fsLib.path(['ts', 'masters-es5']));
+            await runCompiler(['-p', 'ts']);
+            await runCompiler(['-p', fsLib.path(['ts', 'masters-es5'])], true);
 
             const buildPropertiesJSON =
                 fsLib.getFile('build-properties.json', true);

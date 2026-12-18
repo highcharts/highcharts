@@ -2,13 +2,28 @@ name: Linting
 
 on:
   pull_request:
-    branches: [ 'master', 'dash/**', 'grid/**' ]
+    branches: [ 'master', 'dash/**', 'grid/**', 'codex/ts71-source-compatibility' ]
     paths:
+      - '.gulp.js'
+      - '.npmrc'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/package.json'
+      - 'tools/docs-preview/package.json'
+      - 'tsconfig.json'
       - 'ts/**'
       - 'samples/**'
+      - 'test/typescript-dts/**'
       - 'gulpfile.ts'
+      - 'tools/gulptasks/jsdoc-*.js'
+      - 'tools/gulptasks/lib/scripts-cache.js'
+      - 'tools/gulptasks/lint-dts.js'
       - 'tools/gulptasks/lint-samples.js'
+      - 'tools/gulptasks/scripts.js'
+      - 'tools/gulptasks/scripts-*.js'
+      - 'tools/gulptasks/scripts-dts/**'
       - 'tools/gulptasks/typecheck-samples.js'
+      - 'tools/libs/typescript.js'
       - '.github/workflows/lint.yml'
 
 permissions:
@@ -27,10 +42,12 @@ jobs:
         node-version: [lts/*]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -53,10 +70,12 @@ jobs:
         node-version: [lts/*]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -68,10 +87,18 @@ jobs:
         run: npx gulp jsdoc-dts
 
       - name: Lint definitions
-        run: npx gulp lint-dts
+        run: npx gulp lint-dts --compatibility
 
       - name: Typecheck samples
         run: npx gulp typecheck-samples
+
+      - name: Build Grid and Dashboards scripts
+        run: |
+          npx gulp scripts --product Grid
+          npx gulp scripts --product Dashboards
+
+      - name: Lint Dashboards definitions
+        run: npx gulp lint-dts --product Dashboards --compatibility
 
   lint_samples:
     timeout-minutes: 10
@@ -81,10 +108,12 @@ jobs:
         node-version: [lts/*]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'

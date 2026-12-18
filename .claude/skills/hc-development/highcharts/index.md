@@ -38,7 +38,7 @@ If a module needs to change core behavior, add a `fireEvent` hook to core and ke
 
 ### Commands
 
-Build `npx gulp scripts`. Type-check `npx tsc -p ts --noEmit`, and `npx tsc -p ts/masters-es5 --noEmit` for the ES5 limits. Lint changed files: `cd ts && npx eslint --quiet <files>`.
+Build `npx gulp scripts`. Type-check `npx tsc -p ts --noEmit`, and `npx tsc6 -p ts/masters-es5 --noEmit` for the ES5 limits. Lint changed files: `cd ts && npx eslint --quiet <files>`.
 
 ### Samples
 

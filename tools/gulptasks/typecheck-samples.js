@@ -8,11 +8,11 @@ const path = require('node:path');
 const Colors = require('colors');
 const { spawnSync } = require('node:child_process');
 
-function resolveTsgoBinary() {
+function resolveTsgoBinary(env = process.env) {
     const candidates = [
-        process.env.HIGHCHARTS_TYPECHECK_TSGO,
-        process.env.TSGO_BIN,
-        process.env.TS_GO_BIN
+        env.HIGHCHARTS_TYPECHECK_TSGO,
+        env.TSGO_BIN,
+        env.TS_GO_BIN
     ].filter(Boolean);
 
     for (const candidate of candidates) {
@@ -25,23 +25,8 @@ function resolveTsgoBinary() {
         }
     }
 
-    try {
-        const packageJsonPath = require.resolve('@typescript/native-preview/package.json');
-        const binaryPath = path.join(path.dirname(packageJsonPath), 'bin', 'tsgo');
-        if (fs.existsSync(binaryPath)) {
-            return {
-                name: 'tsgo',
-                binary: process.execPath,
-                args: [binaryPath]
-            };
-        }
-    } catch (error) {
-        if (!['MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND'].includes(error.code)) {
-            throw error;
-        }
-    }
-
-    return null;
+    const { launcher, version } = require('../libs/typescript').getCompiler();
+    return { name: version, binary: process.execPath, args: [launcher] };
 }
 
 function normalizeTsgoConfigOption(key, value) {
@@ -160,12 +145,7 @@ function createTsgoConfig(configPath, config, demoParsed, demo, declarations, ba
     return { configFile, tempDir };
 }
 
-function runTsgoTypecheck(configPath, config, demoParsed, demo, declarations, batchFiles = null) {
-    const tsgo = resolveTsgoBinary();
-    if (!tsgo) {
-        return null;
-    }
-
+function runTsgoTypecheck(tsgo, configPath, config, demoParsed, demo, declarations, batchFiles = null) {
     const { configFile, tempDir } = createTsgoConfig(
         configPath,
         config,
@@ -185,6 +165,9 @@ function runTsgoTypecheck(configPath, config, demoParsed, demo, declarations, ba
             }
         );
         return {
+            launcher: tsgo.args[0],
+            error: result.error,
+            signal: result.signal,
             status: result.status ?? 1,
             output: [result.stdout, result.stderr].filter(Boolean).join('\n').trim()
         };
@@ -195,7 +178,7 @@ function runTsgoTypecheck(configPath, config, demoParsed, demo, declarations, ba
 
 function resolveTypeScript(log = { message: () => {} }) {
     const ts = require('typescript');
-    log.message('Using TypeScript compiler: typescript');
+    log.message(`Parsing sample configs with TypeScript ${ts.version}`);
     return ts;
 }
 
@@ -320,15 +303,18 @@ function formatDiagnosticList(diagnostics, ts) {
  *
  * @param {object} argv
  *        Task options, including a path glob or an array of globs.
+ * @param {object} [options]
+ *        Programmatic options for checking samples.
+ * @param {object} [options.tsgo]
+ *        Resolved native compiler for the entire run.
+ * @param {Function} [options.onDemo]
+ *        Observe individual native compiler runs.
  */
-function typecheckSamples(argv = {}) {
+function typecheckSamples(argv = {}, { tsgo = argv.legacy ? null : resolveTsgoBinary(), onDemo } = {}) {
     const glob = require('glob');
     const log = require('../libs/log');
     const ts = resolveTypeScript(log);
-    const tsgo = resolveTsgoBinary();
-    if (tsgo) {
-        log.message(`Using TypeScript compiler: ${tsgo.name}`);
-    }
+    log.message(`Checking samples with TypeScript ${tsgo ? tsgo.name : ts.version + ' (legacy API)'}`);
     const products = ['highcharts', 'stock', 'maps', 'gantt'];
     const batchMode = Boolean(argv.batch);
     const selectedPath = argv.p || argv.path;
@@ -396,6 +382,9 @@ function typecheckSamples(argv = {}) {
             const normalized = path.resolve(file);
             return selected.has(normalized) || selected.has(file);
         });
+        if (!selected && !demos.length) {
+            throw new Error(`No demo.ts samples found for ${product}.`);
+        }
         let diagnostics = [
             ...(productConfig.error ? [productConfig.error] : []),
             ...parsed.errors
@@ -428,7 +417,8 @@ function typecheckSamples(argv = {}) {
                     );
 
                     if (tsgo) {
-                        const result = runTsgoTypecheck(
+                        const { output, status } = runTsgoTypecheck(
+                            tsgo,
                             configPath,
                             config,
                             demoParsed,
@@ -436,25 +426,19 @@ function typecheckSamples(argv = {}) {
                             declarations,
                             batchDemos
                         );
-                        const output = result && result.output ? result.output : '';
-                        const hasTsgoErrors = result && result.status !== 0 || /error TS\d+:/.test(output);
+                        const hasTsgoErrors = status !== 0 || /error TS\d+:/.test(output);
                         const tsgoFailureCount = countTsErrors(output);
                         tsgoErrorCount += tsgoFailureCount;
                         diagnostics = diagnostics.concat(
                             ...(config.error ? [config.error] : []),
                             ...demoParsed.errors,
-                            ...normalizeTsgoFailure(
-                                config,
-                                demoParsed,
-                                output,
-                                result && result.status !== void 0 ? result.status : 1
-                            )
+                            ...normalizeTsgoFailure(config, demoParsed, output, status)
                         );
                         if (hasTsgoErrors) {
                             const discoveredFiles = collectFailedFiles(output, batchDemos);
                             discoveredFiles.forEach(file => failedFiles.add(file));
                         }
-                        process.stdout.write(result && result.status === 0 ? '.' : 'F');
+                        process.stdout.write(status === 0 ? '.' : 'F');
                     } else {
                         const host = ts.createCompilerHost(demoParsed.options);
                         const getSourceFile = host.getSourceFile.bind(host);
@@ -504,30 +488,27 @@ function typecheckSamples(argv = {}) {
 
                     if (tsgo) {
                         const result = runTsgoTypecheck(
+                            tsgo,
                             configPath,
                             config,
                             demoParsed,
                             demo,
                             declarations
                         );
-                        const output = result && result.output ? result.output : '';
-                        const hasDemoErrors = result && result.status !== 0 || /error TS\d+:/.test(output);
+                        onDemo?.(demo, result);
+                        const { output, status } = result;
+                        const hasDemoErrors = status !== 0 || /error TS\d+:/.test(output);
                         const tsgoFailureCount = countTsErrors(output);
                         tsgoErrorCount += tsgoFailureCount;
                         diagnostics = diagnostics.concat(
                             ...(config.error ? [config.error] : []),
                             ...demoParsed.errors,
-                            ...normalizeTsgoFailure(
-                                config,
-                                demoParsed,
-                                output,
-                                result && result.status !== void 0 ? result.status : 1
-                            )
+                            ...normalizeTsgoFailure(config, demoParsed, output, status)
                         );
                         if (hasDemoErrors) {
                             failedFiles.add(demo);
                         }
-                        process.stdout.write(result && result.status === 0 ? '.' : 'F');
+                        process.stdout.write(status === 0 ? '.' : 'F');
                         continue;
                     }
 
@@ -598,6 +579,7 @@ function task() {
 
 task.description = 'Typecheck demo.ts samples after running gulp jsdoc-dts';
 task.flags = {
+    '--legacy': 'Check samples locally with the TypeScript 6 API',
     '--path': 'Check matching demo.ts files (repeat for multiple globs)',
     '-p': 'Alias for --path',
     '--batch': 'Bundle matched demo.ts files into one project (expected to expose duplicate symbol errors)'
