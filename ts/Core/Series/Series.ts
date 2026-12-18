@@ -2436,6 +2436,7 @@ class Series {
             ),
             // Create a configuration object out of a data row
             dataColumnKeys = this.getDataColumnKeys();
+
         let dataLength,
             cursor,
             point: Point,
@@ -2528,10 +2529,9 @@ class Series {
                 if (i === cropStart && !hasGroupedData) {
                     i += processedDataLength;
                 }
-                if (data[i]) {
-                    data[i].destroyElements();
-                    data[i].plotX = void 0; // #1003
-                }
+                data[i]?.destroy();
+                // eslint-disable-next-line @typescript-eslint/no-array-delete
+                delete data[i];
             }
         }
 
