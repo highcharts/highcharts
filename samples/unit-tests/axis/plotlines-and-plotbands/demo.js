@@ -1320,32 +1320,56 @@ QUnit.test(
                         from,
                         to: from + 1
                     })),
-                    plotLines: [2, 4].map(value => ({ id: 'line', value }))
+                    plotLines: [
+                        { id: 'line', value: 2 },
+                        { id: 'band', value: 3 },
+                        { id: 'line', value: 4 },
+                        { id: 'other', value: 6 }
+                    ]
                 },
                 series: [{
                     data: [1, 2, 3, 4, 5, 6, 7]
                 }]
             }),
             axis = chart.xAxis[0],
-            count = () => [
-                axis.plotBands.length,
-                axis.plotLines.length,
-                axis.options.plotBands.length,
-                axis.options.plotLines.length
-            ];
+            ids = () => [
+                axis.plotBands,
+                axis.plotLines,
+                axis.options.plotBands,
+                axis.options.plotLines
+            ].map(items => items.map(item => item.id));
+
+        axis.removePlotBand('missing');
+        assert.deepEqual(
+            ids(),
+            [
+                ['band', 'band', 'band'],
+                ['line', 'band', 'line', 'other'],
+                ['band', 'band', 'band'],
+                ['line', 'band', 'line', 'other']
+            ],
+            'Removing a missing id should not change anything'
+        );
 
         axis.removePlotBand('band');
-        axis.removePlotLine('line');
         assert.deepEqual(
-            count(),
-            [0, 0, 0, 0],
+            ids(),
+            [[], ['line', 'line', 'other'], [], ['line', 'line', 'other']],
             'All plot bands and lines sharing the id should be removed'
         );
 
-        axis.update({ title: { text: 'Updated' } });
+        axis.removePlotLine('line');
         assert.deepEqual(
-            count(),
-            [0, 0, 0, 0],
+            ids(),
+            [[], ['other'], [], ['other']],
+            'All plot lines sharing the id should be removed'
+        );
+
+        axis.update({ title: { text: 'Updated' } });
+        chart.update({ title: { text: 'Updated' } });
+        assert.deepEqual(
+            ids(),
+            [[], ['other'], [], ['other']],
             'Removed plot bands and lines should not be restored by update'
         );
     }
