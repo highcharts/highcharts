@@ -1841,9 +1841,11 @@ class Chart {
                         scaleX: scale,
                         scaleY: scale,
                         'transform-origin': `${
+                            // Scale around the alignment anchor. For wrapped
+                            // titles, `textPxLength * scale` exceeds the box
+                            // width (#25797).
                             alignTo.x +
-                            textPxLength *
-                            scale *
+                            alignTo.width *
                             getAlignFactor(alignAttr.align)
                         } ${lineHeight}`
                     });
