@@ -192,6 +192,33 @@ empty.
   A core table that grew in blocks, or a batch append on it, would make
   that the ordinary path; nothing in this module can.
 
+- Small data spread over many charts is where boost turns around. Two
+  hundred charts of five thousand points, the same columns to each, on
+  real hardware:
+
+                     SVG       boost     gpuline
+      built         1837 ms   2582 ms     602 ms
+      on screen     1844 ms   2707 ms     627 ms
+      all redrawn   1313 ms    877 ms      65 ms
+
+  Boost costs more than plain SVG here: its per-chart setup outweighs
+  what it saves on five thousand points. This series shares one device
+  and one pipeline cache across the page, so only the canvas is per
+  chart, and a second build of the same page takes 481 ms.
+
+  Two hundred WebGPU canvases hold a million points between them and
+  survive being torn down and rebuilt.
+
+  The measurement was audited rather than trusted: at the instant the
+  clock stops, before any frame is composited, all two hundred charts
+  report drawn, and for this series that means the full five thousand
+  rows on the card. Each renderer leaves a different mark, so none can
+  pass for another - two hundred canvases here, two hundred `<image>`
+  elements for boost, which blits one shared WebGL canvas into the SVG,
+  and two hundred graph paths for SVG. What is not covered is the card
+  itself: the clock stops when the main thread is free, and the frame
+  that follows is what `on screen` adds.
+
 - Extremes come from the block index, not a scan, and that is what made
   the asynchronous reporting unnecessary rather than merely absent.
   Average of twenty calls, real hardware:
