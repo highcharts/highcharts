@@ -90,6 +90,27 @@ QUnit.test('Testing exportChart', async function (assert) {
     }
 });
 
+QUnit.test('Image loading for export', function (assert) {
+    const OriginalImage = window.Image;
+
+    try {
+        window.Image = class {
+            set src(url) {
+                assert.strictEqual(
+                    this.crossOrigin,
+                    'anonymous',
+                    `Anonymous CORS should be set before loading ${url}`
+                );
+                this.onload();
+            }
+        };
+
+        return Highcharts.Exporting.loadImage('chart.png');
+    } finally {
+        window.Image = OriginalImage;
+    }
+});
+
 QUnit.test('webfont inlining', async function (assert) {
     const originalInlineFonts = Highcharts.Exporting.inlineFonts;
     let inlineFontsCallCount = 0;
