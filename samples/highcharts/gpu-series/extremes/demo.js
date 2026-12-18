@@ -41,7 +41,10 @@ const chart = Highcharts.chart('container', {
     },
     xAxis: {
         events: {
-            afterSetExtremes: function () {
+            // `setExtremes` runs before the redraw it triggers, which
+            // `afterSetExtremes` does not: that one lands after it, and
+            // timing from there reports the wait since the last zoom.
+            setExtremes: function () {
                 zoomStart = performance.now();
             }
         }
