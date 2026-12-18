@@ -1730,8 +1730,8 @@ class SVGElement implements SVGElementBase {
                 alignValue,
                 foreignObject,
                 translateY,
-                rotationOriginX = 0,
-                rotationOriginY = 0,
+                rotationOriginX,
+                rotationOriginY,
                 xCorr = 0,
                 yCorr = 0
             } = this,
@@ -1750,6 +1750,14 @@ class SVGElement implements SVGElementBase {
                     posY :
                     Number(this.element.getAttribute('y') || 0)
             ) - (translateY ? 0 : boxY),
+            // The rotation origin is relative to the aligned baseline start.
+            // The foreignObject rotates around the absolute origin or the
+            // element position, which is off that point when the width
+            // changed after `xCorr` was computed.
+            [originX, originY] = foreignObject ? [
+                (rotationOriginX ?? posX) - boxX - alignFactor * width,
+                (rotationOriginY ?? posY) - boxY - baseline
+            ] : [rotationOriginX || 0, rotationOriginY || 0],
             rad = rotation * deg2rad,
             rad90 = (rotation - 90) * deg2rad,
             cosRad = Math.cos(rad),
@@ -1768,8 +1776,8 @@ class SVGElement implements SVGElementBase {
                     yOriginSinRad
                 ]
             ] = [
-                rotationOriginX,
-                rotationOriginY
+                originX,
+                originY
             ].map((rotOrigin): number[] => [
                 rotOrigin - (rotOrigin * cosRad),
                 rotOrigin * sinRad
