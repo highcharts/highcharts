@@ -23,6 +23,6 @@ Lite.setOptions(lite.defaultOptions);
 Pro.setOptions(pro.defaultOptions);
 
 // @ts-expect-error Grid creation requires a render target or options.
-createLite(42);
+lite.grid(42);
 // @ts-expect-error Grid creation requires a render target or options.
-createPro(42);
+pro.grid(42);

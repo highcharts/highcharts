@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -6,14 +8,29 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import cache from '../gulptasks/lib/scripts-cache.js';
+import gulpLib from '../gulptasks/lib/gulp.js';
 import processLib from '../libs/process.js';
 import compiler from '../libs/typescript.js';
 import { shouldBuild } from '../../tests/setup-build-utils.mts';
 import '../gulptasks/scripts.js';
+import '../gulptasks/scripts-messages.js';
+import '../gulptasks/scripts-watch.js';
 
 const require = createRequire(import.meta.url);
 const gulp = require('gulp');
 const yargs = require('yargs');
+
+test('native watch targets the compiler itself so abort stops it', async t => {
+    const args = ['-p', 'ts', '--watch'];
+    const run = t.mock.method(processLib, 'execFile', () => {});
+    const { signal } = new AbortController();
+    await compiler.runCompiler(args, false, { signal });
+    const [file, options, config] = run.mock.calls[0].arguments;
+    assert.deepEqual(options, args);
+    assert.equal(config.signal, signal);
+    assert.equal(execFileSync(file, ['--version'], { encoding: 'utf8' }).trim(),
+        'Version ' + compiler.getCompiler().version);
+});
 
 function useBuildFixture(t) {
     const cwd = process.cwd();
@@ -60,6 +77,44 @@ function useBuildFixture(t) {
 
     return { argv, check, root, run, writeInput };
 }
+
+test('product watch queues startup edits and invalidates cached bundles', async t => {
+    const { argv, root, check, writeInput } = useBuildFixture(t);
+    argv.product = 'Dashboards';
+    const output = 'code/dashboards/dashboards.src.js';
+    writeInput(output, 'old bundle');
+    cache.rememberBuild(root, argv.product, {
+        inputs: cache.getBuildInputs(root, argv.product)
+    });
+    assert.equal(check(output), false);
+
+    const watcher = new EventEmitter();
+    watcher.close = () => watcher.emit('close');
+    t.mock.method(processLib, 'onExit', () => {});
+    let checkStartup;
+    t.mock.method(gulp, 'watch', (globs, options, callback) => {
+        assert.ok(options.events.includes('ready'));
+        checkStartup = callback;
+        return watcher;
+    });
+    const builds = [];
+    t.mock.method(gulpLib, 'run', async (...tasks) => {
+        builds.push(tasks);
+        if (builds.length === 1) {
+            writeInput('ts/source.ts', 'edited while packing');
+        } else {
+            writeInput(output, 'partial bundle');
+            throw new Error('layout module failed');
+        }
+    });
+    const watching = gulp.task('scripts-watch')();
+    await new Promise(resolve => setImmediate(resolve));
+    await checkStartup();
+    watcher.close();
+    await watching;
+    assert.deepEqual(builds[1], ['scripts-ts', 'scripts-webpack']);
+    assert.equal(check(output), true);
+});
 
 test('Gulp rebuilds on compiler and mode changes and retries after failure', async t => {
     const { argv, check, root, run, writeInput } = useBuildFixture(t);

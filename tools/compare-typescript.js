@@ -154,13 +154,17 @@ The full comparison also typechecks Core, Grid and Dashboards without emitting f
     // Synchronous compiler calls block signal handling. Let the parent stop
     // the entire comparison tree before removing its temporary files.
     const windows = process.platform === 'win32';
-    const signals = windows ? ['SIGINT', 'SIGTERM', 'SIGBREAK'] : ['SIGINT', 'SIGTERM'];
-    let child, cancelled;
+    const exitCodes = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
+    if (windows) {
+        exitCodes.SIGBREAK = 130;
+    }
+    const signals = Object.keys(exitCodes);
+    let child, cancelled, directory;
     function cancel(signal) {
-        if (cancelled || !child.pid) {
+        if (cancelled || !child?.pid) {
             return;
         }
-        cancelled = signal === 'SIGTERM' ? 143 : 130;
+        cancelled = exitCodes[signal];
         try {
             if (windows) {
                 execFileSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F']);
@@ -176,23 +180,26 @@ The full comparison also typechecks Core, Grid and Dashboards without emitting f
         }
     }
 
-    const directory = mkdtempSync(join(tmpdir(), 'Highcharts TS comparison '));
+    // A signal during fork must not leave a detached worker or temporary files.
+    for (const signal of signals) {
+        process.on(signal, cancel);
+    }
     try {
+        directory = mkdtempSync(join(tmpdir(), 'Highcharts TS comparison '));
         child = fork(__filename, ['--worker'], {
             detached: !windows,
             env: { ...process.env, TMPDIR: directory, TMP: directory, TEMP: directory }
         });
-        for (const signal of signals) {
-            process.on(signal, cancel);
-        }
         child.send({ directory, smoke: values.smoke });
         const [status] = await once(child, 'close');
         process.exitCode = cancelled ?? status ?? 1;
     } finally {
+        if (directory) {
+            rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+        }
         for (const signal of signals) {
             process.off(signal, cancel);
         }
-        rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
     }
 }
 

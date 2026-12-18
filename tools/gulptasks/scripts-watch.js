@@ -2,8 +2,8 @@
  * Copyright (C) Highsoft AS
  */
 
-const argv = require('yargs').argv;
 const gulp = require('gulp');
+const { forgetBuild } = require('./lib/scripts-cache');
 
 /* *
  *
@@ -39,6 +39,7 @@ function logFileStatus(filePath) {
  */
 async function task() {
 
+    const argv = require('yargs').argv;
     const fsLib = require('../libs/fs');
     const gulpLib = require('./lib/gulp');
     const logLib = require('../libs/log');
@@ -86,20 +87,32 @@ async function task() {
     processLib.onExit('scripts-watch-children', () => controller.abort());
 
     try {
-        await gulpLib.run(...buildTasks);
-        let codeHash = fsLib.getDirectoryHash(codeDirectory, true);
-        let cssHash = fsLib.getDirectoryHash('css', true);
+        // Watch builds can overwrite only part of a previously cached bundle.
+        forgetBuild(process.cwd(), productBuild ? argv.product : 'Highcharts');
 
+        // Snapshot inputs before compilation. Core watches generated output.
+        let cssHash = fsLib.getDirectoryHash('css', true);
+        let codeHash = productBuild ? fsLib.getDirectoryHash(codeDirectory, true) : null;
+        await gulpLib.run(...buildTasks);
+        codeHash ??= fsLib.getDirectoryHash(codeDirectory, true);
+
+        // Recheck once after discovery, through the same queue as later edits.
+        let starting = true;
         watcher = gulp
-            .watch(watchGlobs, { queue: true }, async () => {
+            .watch(watchGlobs, {
+                events: ['ready', 'add', 'change', 'unlink'],
+                queue: true
+            }, async () => {
+                const force = argv.force && !starting;
+                starting = false;
                 const rebuildTasks = [];
                 const newCodeHash = fsLib.getDirectoryHash(codeDirectory, true);
                 const newCssHash = fsLib.getDirectoryHash('css', true);
 
-                if (newCssHash !== cssHash || argv.force) {
+                if (newCssHash !== cssHash || force) {
                     rebuildTasks.push('scripts-css');
                 }
-                if (newCodeHash !== codeHash || argv.force) {
+                if (newCodeHash !== codeHash || force) {
                     if (productBuild) {
                         rebuildTasks.push('scripts-ts', 'scripts-webpack');
                     } else if (assembler) {

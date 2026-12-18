@@ -25,11 +25,25 @@ const reported = new Set();
 
 function runCompiler(args, legacy = false, options = {}) {
     const { launcher, version } = getCompiler(legacy);
-    if (!reported.has(launcher)) {
-        log.message(`Using TypeScript ${version} (${launcher})`);
-        reported.add(launcher);
+    let executable = launcher;
+    if (!legacy && args.includes('--watch')) {
+        // The Windows launcher spawns tsc.exe synchronously. Use the launcher's
+        // own resolver so aborting the watcher stops the actual compiler.
+        const { default: getExePath } = require(join(dirname(launcher), '../lib/getExePath.js'));
+        executable = getExePath({
+            fs: require('node:fs'),
+            module: require('node:module'),
+            path: require('node:path'),
+            url: require('node:url')
+        });
     }
-    return processLib.execFile(process.execPath, [launcher, ...args], options);
+    if (!reported.has(executable)) {
+        log.message(`Using TypeScript ${version} (${executable})`);
+        reported.add(executable);
+    }
+    return executable === launcher ?
+        processLib.execFile(process.execPath, [launcher, ...args], options) :
+        processLib.execFile(executable, args, options);
 }
 
 module.exports = { getCompiler, runCompiler };

@@ -138,8 +138,10 @@ test('uses the installed native compiler for all four products', () => {
     withFixture(() => {
         const checked: string[] = [];
         const { launcher } = getCompiler();
-        deepStrictEqual(resolveTsgoBinary({}).args, [launcher]);
+        const tsgo = resolveTsgoBinary({});
+        deepStrictEqual(tsgo.args, [launcher]);
         typecheckSamples({}, {
+            tsgo,
             onDemo(file: string, result: { launcher: string, status: number }) {
                 deepStrictEqual(result.launcher, launcher);
                 deepStrictEqual(result.status, 0);
@@ -195,6 +197,29 @@ test('fails when the native launcher or platform package is missing', context =>
             call => call.arguments.join(' ')
         ).join('\n'), /Unable to resolve @typescript\/typescript-/);
     });
+});
+
+test('a terminal hangup while the comparison worker starts cleans up', {
+    skip: process.platform === 'win32'
+}, async context => {
+    const root = mkdtempSync(join(tmpdir(), 'comparison-start-'));
+    context.after(() => rmSync(root, { recursive: true, force: true }));
+    const preload = join(root, 'cancel.cjs');
+    writeFileSync(preload, `
+        const cp = require('node:child_process');
+        const fork = cp.fork;
+        cp.fork = (...args) => {
+            const worker = fork(...args);
+            process.kill(process.pid, 'SIGHUP');
+            return worker;
+        };
+    `);
+    const comparison = spawn(process.execPath, [
+        '--require', preload,
+        require.resolve('../../../tools/compare-typescript.js'), '--smoke'
+    ], { env: { ...process.env, TMPDIR: root }, timeout: 15000 });
+    deepStrictEqual(await once(comparison, 'close'), [129, null]);
+    deepStrictEqual(readdirSync(root), ['cancel.cjs']);
 });
 
 test('cancelling the comparison stops the compiler and cleans up', {
