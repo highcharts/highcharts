@@ -45,5 +45,21 @@ QUnit.test(
                 chart.rangeSelector.getHeight() + chart.legend.legendHeight,
             'Top aligned legend should not overlap into plotArea, #23058.'
         );
+
+        chart.legend.update({ relativeTo: 'plotBox' });
+        chart.setSize(400);
+
+        assert.ok(
+            chart.legend.group.element.getBoundingClientRect().top >=
+                chart.rangeSelector.group.element.getBoundingClientRect()
+                    .bottom,
+            'The plot box aligned legend stays below the range selector.'
+        );
+
+        assert.strictEqual(
+            chart.legend.group.translateX,
+            chart.plotLeft,
+            'The legend is aligned horizontally to the plot box.'
+        );
     }
 );
