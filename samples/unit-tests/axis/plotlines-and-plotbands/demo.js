@@ -1311,6 +1311,47 @@ QUnit.test(
 );
 
 QUnit.test(
+    '#25776: Removing plot bands and lines sharing an id',
+    function (assert) {
+        const chart = Highcharts.chart('container', {
+                xAxis: {
+                    plotBands: [1, 3, 5].map(from => ({
+                        id: 'band',
+                        from,
+                        to: from + 1
+                    })),
+                    plotLines: [2, 4].map(value => ({ id: 'line', value }))
+                },
+                series: [{
+                    data: [1, 2, 3, 4, 5, 6, 7]
+                }]
+            }),
+            axis = chart.xAxis[0],
+            count = () => [
+                axis.plotBands.length,
+                axis.plotLines.length,
+                axis.options.plotBands.length,
+                axis.options.plotLines.length
+            ];
+
+        axis.removePlotBand('band');
+        axis.removePlotLine('line');
+        assert.deepEqual(
+            count(),
+            [0, 0, 0, 0],
+            'All plot bands and lines sharing the id should be removed'
+        );
+
+        axis.update({ title: { text: 'Updated' } });
+        assert.deepEqual(
+            count(),
+            [0, 0, 0, 0],
+            'Removed plot bands and lines should not be restored by update'
+        );
+    }
+);
+
+QUnit.test(
     '#25527: Axis update should not mutate plot lines and bands options',
     assert => {
         const plotBands = [{
