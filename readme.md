@@ -59,6 +59,26 @@ npm ci
 gulp
 ```
 
+### Generate a distribution SBOM
+
+After `npx gulp dist`, run `npx gulp dist-sbom` to write a CycloneDX 1.6
+report to `build/dist/highcharts.cdx.json`. To select another staged product,
+pass its directory name, for example `npx gulp dist-sbom --product highstock`.
+
+The report lists distribution files with their SHA-256 hashes. It identifies
+audited jsPDF and svg2pdf.js bundles from their shipped bytes, including when
+the local npm installation has changed. For other vendor files it checks the
+installed npm package. The report records embedded packages, copied code and
+data, and the files containing each component. When the distribution includes
+a compatible jsPDF, the dependency graph links svg2pdf.js to that copy.
+Composition is marked incomplete because unaudited bundle contents and
+dependencies supplied by the application are outside its coverage.
+
+After upgrading jsPDF or svg2pdf.js, run `npx gulp update-vendor --refresh-pdf-inventory`.
+Plain `npx gulp update-vendor` and `npm ci` leave the inventory unchanged.
+Follow the [PDF bundle inventory guide](tools/gulptasks/pdf-bundle-inventory.md)
+to review the proposal and promote it into the audited inventory.
+
 ### Node setup for Apple Mx CPU
 
 When running Node natively on ARM64 MacOS, some Node packages like [node-canvas](https://github.com/Automattic/node-canvas#compiling) with integrated compiling might fail. Install additional tools to resolve the problem:

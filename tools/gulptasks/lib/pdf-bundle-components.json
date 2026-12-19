@@ -1,0 +1,285 @@
+{
+  "jspdf": {
+    "version": "4.2.1",
+    "license": "MIT",
+    "files": {
+      "jspdf.js": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54",
+      "jspdf.src.js": "c75a285514652d5a75f0813a6bb5e6d447d7bec2308a9f68cc95584fa5bf68a1"
+    },
+    "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/package-lock.json",
+    "components": [
+      {
+        "name": "@babel/helpers",
+        "version": "7.28.3",
+        "purl": "pkg:npm/%40babel/helpers@7.28.3",
+        "license": "MIT",
+        "note": "Seven generated helpers are present in both UMD builds."
+      },
+      {
+        "name": "fast-png",
+        "version": "6.4.0",
+        "purl": "pkg:npm/fast-png@6.4.0",
+        "license": "MIT",
+        "components": [
+          {
+            "name": "iobuffer",
+            "version": "5.4.0",
+            "purl": "pkg:npm/iobuffer@5.4.0",
+            "license": "MIT"
+          },
+          {
+            "name": "pako",
+            "version": "2.1.0",
+            "purl": "pkg:npm/pako@2.1.0",
+            "license": "MIT AND Zlib",
+            "components": [
+              {
+                "name": "zlib JavaScript port",
+                "license": "MIT AND Zlib",
+                "source": "https://github.com/nodeca/pako/tree/3c06216518c259b569a5168dee867e6dabbe5160/lib/zlib",
+                "note": "The port retains code from its zlib 1.2.8 base and contains changes from the zlib 1.2.12 sync."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "fflate",
+        "version": "0.8.1",
+        "purl": "pkg:npm/fflate@0.8.1",
+        "license": "MIT",
+        "components": [
+          {
+            "name": "UZIP.js Huffman tree adaptations",
+            "license": "MIT",
+            "source": "https://github.com/101arrowz/fflate/blob/9febd5eba1351de9ac2a1713a916cdb696f891ee/src/index.ts#L431-L489"
+          },
+          {
+            "name": "ZER0 Stack Overflow bit-reversal adaptation",
+            "license": "CC-BY-SA-4.0",
+            "source": "https://stackoverflow.com/revisions/1b2b4ba0-2b5e-4b63-a740-e54f73557a11/view-source"
+          }
+        ]
+      },
+      {
+        "name": "FileSaver.js adaptation",
+        "license": "MIT",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/FileSaver.js"
+      },
+      {
+        "name": "omggif adaptation",
+        "license": "MIT",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/omggif.js"
+      },
+      {
+        "name": "JPEGEncoder.js",
+        "license": "BSD-3-Clause",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/JPEGEncoder.js",
+        "note": "Adobe JPEG encoder ported to JavaScript by Andreas Ritter."
+      },
+      {
+        "name": "rgbcolor.js adaptation",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/rgbcolor.js",
+        "licenses": [{
+          "license": {
+            "name": "Stoyan Stefanov RGB color parser reuse notice",
+            "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/"
+          }
+        }],
+        "note": "The copy retains Stoyan Stefanov's historical reuse notice."
+      },
+      {
+        "name": "md5.js adaptation",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/md5.js",
+        "externalReferences": [{
+          "type": "evidence",
+          "url": "https://web.archive.org/web/20210921225400id_/http://josephmyers.com/",
+          "comment": "Joseph Myers' public-domain statement covers his original MD5 implementation."
+        }, {
+          "type": "evidence",
+          "url": "https://github.com/parallax/jsPDF/pull/2959#discussion_r508989962",
+          "comment": "Owen Leong contributed the adaptation and discussed the public-domain status of Myers' original in review."
+        }, {
+          "type": "license",
+          "url": "https://github.com/parallax/jsPDF/blob/c44b9c1e02fd83e25a226f4e2ff55d20eee83743/LICENSE",
+          "comment": "jsPDF's MIT license at the merge of Leong's contribution."
+        }, {
+          "type": "evidence",
+          "url": "https://github.com/github/site-policy/blob/b059da293f92c65ab7ea1e683825bd9bac2032d1/Policies/github-terms-of-service.md#L118-L121",
+          "comment": "Section D.6 in force in October 2020 applies the repository license to contributions unless a separate agreement supersedes it."
+        }],
+        "note": "Joseph Myers placed the original implementation in the public domain. Owen Leong submitted his modifications to jsPDF under the repository's MIT contribution terms."
+      },
+      {
+        "name": "FPDF RC4 adaptation",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/rc4.js",
+        "licenses": [{
+          "license": {
+            "name": "FPDF",
+            "url": "https://www.fpdf.org/en/script/script37.php"
+          }
+        }],
+        "note": "The source names the FPDF license."
+      },
+      {
+        "name": "bidiEngine.js adaptation",
+        "license": "MIT",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/bidiEngine.js",
+        "components": [
+          {
+            "type": "data",
+            "name": "Unicode bidi class data",
+            "version": "8.0.0",
+            "license": "Unicode-DFS-2015",
+            "source": "https://www.unicode.org/Public/8.0.0/ucd/UnicodeData.txt",
+            "note": "UnicodeData 8.0.0 reproduces the entire embedded bidi class table."
+          }
+        ]
+      },
+      {
+        "name": "BMPDecoder.js adaptation",
+        "license": "MIT",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/BMPDecoder.js",
+        "note": "Derived from shaozilee's bmp-js."
+      },
+      {
+        "name": "WebPDecoder.js",
+        "license": "BSD-3-Clause AND MIT",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/WebPDecoder.js",
+        "externalReferences": [{
+          "type": "license",
+          "url": "https://www.webmproject.org/license/additional/",
+          "comment": "WebM Additional IP Rights Grant (Patents) for the decoder."
+        }],
+        "note": "The WebM decoder adaptation is BSD-3-Clause. The separate WebP parser is MIT."
+      },
+      {
+        "name": "64lines JPEG dimensions adaptation",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/jpeg_support.js#L34-L53",
+        "licenses": [{
+          "license": {
+            "name": "64lines source-code reuse notice",
+            "url": "https://web.archive.org/web/20100406064657id_/http://www.64lines.com:80/jpeg-width-height"
+          }
+        }],
+        "note": "Michael Petrov's original example carries a reuse notice for commercial and noncommercial projects."
+      },
+      {
+        "name": "PathArcUtils circular arc adaptation",
+        "license": "CC-BY-3.0",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/context2d.js#L2495-L2566",
+        "note": "The two methods adapt Hans Muller's original ActionScript attachment."
+      },
+      {
+        "name": "PDFKit TrueType font adaptations",
+        "license": "MIT",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/libs/ttffont.js",
+        "note": "Multiple PDFKit releases have identical matching methods. The adopted release is unresolved."
+      },
+      {
+        "name": "pdf.js image writer adaptation (stepanini15)",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/addimage.js#L211-L288",
+        "licenses": [
+          {
+            "license": {
+              "id": "MIT",
+              "url": "https://github.com/stepanini15/pdf.js/blob/a6d5121e0913345c2f6f67311117c1e8ecfef011/MIT-LICENSE"
+            }
+          },
+          {
+            "license": {
+              "name": "FPDF",
+              "url": "https://www.fpdf.org/en/FAQ.php#q1"
+            }
+          }
+        ],
+        "note": "The historical JavaScript fork carries an MIT notice and ports the image writer from FPDF, which has its own license."
+      },
+      {
+        "type": "data",
+        "name": "Adobe PDF Core 14 font metrics",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/standard_fonts_metrics.js#L228-L275",
+        "licenses": [{
+          "license": {
+            "name": "Adobe PDF Core 14 AFM notice",
+            "url": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/standard_fonts_metrics.js#L29-L42"
+          }
+        }],
+        "note": "The source file records the Adobe AFM terms."
+      },
+      {
+        "type": "data",
+        "name": "TCPDF-derived Arabic presentation forms data",
+        "license": "LGPL-3.0-or-later",
+        "source": "https://github.com/parallax/jsPDF/blob/4562ce8aa35bd5ecd98cd5e262e3da2af96476f6/src/modules/arabic.js#L24-L140",
+        "note": "Multiple TCPDF releases have identical matching tables. The adopted release is unresolved."
+      }
+    ]
+  },
+  "svg2pdf.js": {
+    "version": "2.7.0",
+    "license": "MIT",
+    "files": {
+      "svg2pdf.js": "7c91b939405364524ccda0eafac0b42b456594504acfa7de0eac83d1b6347723",
+      "svg2pdf.src.js": "a2d1315beb148f18b15a04cdcee862bd5217f1e748b7bb4087f367b5b844eede"
+    },
+    "source": "https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de05db4e92d2afc264e51b1d6a16/package-lock.json",
+    "peerDependencies": { "jspdf": "^4.0.0 || ^3.0.0 || ^2.0.0" },
+    "components": [
+      {
+        "name": "cssesc",
+        "version": "3.0.0",
+        "purl": "pkg:npm/cssesc@3.0.0",
+        "license": "MIT"
+      },
+      {
+        "name": "font-family-papandreou",
+        "version": "0.2.0-patch1",
+        "purl": "pkg:npm/font-family-papandreou@0.2.0-patch1",
+        "license": "MIT",
+        "note": "Fork of font-family 0.2.0 with a patch for whitespace in unquoted multiword family names."
+      },
+      {
+        "name": "specificity",
+        "version": "0.4.1",
+        "purl": "pkg:npm/specificity@0.4.1",
+        "license": "MIT"
+      },
+      {
+        "name": "svgpath",
+        "version": "2.5.0",
+        "purl": "pkg:npm/svgpath@2.5.0",
+        "license": "MIT",
+        "components": [
+          {
+            "name": "Esprima numeric scanning adaptation",
+            "license": "BSD-2-Clause",
+            "source": "https://github.com/fontello/svgpath/blob/287c612ad84c00e0604fcfa6ffa6557da423868d/lib/path_parse.js#L114-L173"
+          },
+          {
+            "name": "Raphaël repeated SVG command adaptation",
+            "license": "MIT",
+            "source": "https://github.com/fontello/svgpath/blob/287c612ad84c00e0604fcfa6ffa6557da423868d/lib/path_parse.js#L185-L207"
+          }
+        ]
+      },
+      {
+        "name": "tslib",
+        "version": "2.4.0",
+        "purl": "pkg:npm/tslib@2.4.0",
+        "license": "0BSD"
+      },
+      {
+        "name": "rgbcolor.ts adaptation",
+        "source": "https://github.com/yWorks/svg2pdf.js/blob/886439cd56a4de05db4e92d2afc264e51b1d6a16/src/utils/rgbcolor.ts",
+        "licenses": [{
+          "license": {
+            "name": "Stoyan Stefanov RGB color parser reuse notice",
+            "url": "https://web.archive.org/web/20060317183706id_/http://www.phpied.com/rgb-color-parser-in-javascript/"
+          }
+        }],
+        "note": "This TypeScript port adapts Stoyan Stefanov's parser, whose original source carries a reuse notice."
+      }
+    ]
+  }
+}

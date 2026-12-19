@@ -41,6 +41,7 @@ Gulp.registry(new GulpForwardReference());
     'dist-examples',
     'dist-productsjs',
     'dist-release',
+    'dist-sbom',
     'dist-upload-code',
     'dist-upload-mapcollection',
     'dist-upload-errors',
