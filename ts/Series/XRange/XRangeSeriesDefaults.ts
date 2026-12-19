@@ -179,23 +179,25 @@ export default XRangeSeriesDefaults;
  */
 
 /**
- * The starting X value of the range point.
+ * The starting X value of the range point. May be a timestamp or a date
+ * string.
  *
  * @sample {highcharts} highcharts/demo/x-range
  *         X-range
  *
- * @type      {number}
+ * @type      {number|string}
  * @product   highcharts highstock gantt
  * @apioption series.xrange.data.x
  */
 
 /**
- * The ending X value of the range point.
+ * The ending X value of the range point. May be a timestamp or a date
+ * string.
  *
  * @sample {highcharts} highcharts/demo/x-range
  *         X-range
  *
- * @type      {number}
+ * @type      {number|string}
  * @product   highcharts highstock gantt
  * @apioption series.xrange.data.x2
  */

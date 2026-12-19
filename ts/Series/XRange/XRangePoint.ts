@@ -265,9 +265,10 @@ export default XRangePoint;
 /**
  * @interface Highcharts.PointOptionsObject in parts/Point.ts
  *//**
- * The ending X value of the range point.
+ * The ending X value of the range point. May be a timestamp or a date
+ * string.
  * @name Highcharts.PointOptionsObject#x2
- * @type {number|undefined}
+ * @type {number|string|undefined}
  * @requires modules/xrange
  */
 
