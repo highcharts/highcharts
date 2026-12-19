@@ -9,7 +9,7 @@
 ## Select an election year
 
 ## Return to initial state
-* Select _all states_ and _2020_.
+* Select _all states_ and _2024_.
 
 ## Theme change
 * Select a dark desktop theme and observe that all items in all charts are visible and easy to read.
