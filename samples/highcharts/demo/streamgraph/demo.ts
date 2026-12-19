@@ -279,7 +279,10 @@ Highcharts.chart('container', {
         labels: {
             align: 'left',
             reserveSpace: false,
-            rotation: 270
+            rotation: 270,
+            style: {
+                textOutline: '2px contrast'
+            }
         },
         lineWidth: 0,
         margin: 20,
@@ -295,6 +298,10 @@ Highcharts.chart('container', {
     },
 
     legend: {
+        enabled: false
+    },
+
+    credits: {
         enabled: false
     },
 
