@@ -285,3 +285,47 @@ QUnit.test('Overlapping labels with responsive rotation (#23564)', assert => {
         'All dataLabels should be visible (#23564).'
     );
 });
+
+QUnit.test(
+    'Labels hidden on first render show after an immediate zoom (#25784)',
+    assert => {
+        const clock = TestUtilities.lolexInstall();
+
+        try {
+            const chart = Highcharts.chart('container', {
+                chart: {
+                    animation: true,
+                    type: 'scatter',
+                    width: 400
+                },
+                xAxis: {
+                    min: 0,
+                    max: 100
+                },
+                series: [{
+                    data: [[50, 1], [50.5, 1], [51, 1], [51.5, 1], [52, 1]],
+                    dataLabels: {
+                        enabled: true,
+                        format: '{x}'
+                    }
+                }]
+            });
+
+            // Zoom in right after the chart is created, so the labels no
+            // longer overlap while the initial hiding is still animating
+            chart.xAxis[0].setExtremes(49, 53);
+
+            TestUtilities.lolexRunAndUninstall(clock);
+
+            assert.ok(
+                chart.series[0].points.every(
+                    point => point.dataLabel.opacity === 1
+                ),
+                'All dataLabels should be visible after zooming in right ' +
+                'after the chart is created (#25784).'
+            );
+        } finally {
+            TestUtilities.lolexUninstall(clock);
+        }
+    }
+);

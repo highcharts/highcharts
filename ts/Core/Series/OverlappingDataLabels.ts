@@ -277,8 +277,13 @@ function hideOrShow(label: SVGElement, chart: Chart): boolean {
                 ]('highcharts-data-label-hidden');
                 isLabelAffected = true;
 
-                // Animate or set the opacity
-                label[label.isOld || label.placed ? 'animate' : 'attr'](
+                // Animate or set the opacity. Hide new labels at once, so that
+                // a redraw right after the first render can show them (#25784)
+                label[
+                    label.isOld || (label.placed && newOpacity) ?
+                        'animate' :
+                        'attr'
+                ](
                     { opacity: newOpacity },
                     void 0,
                     (): void => {
