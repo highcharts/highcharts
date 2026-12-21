@@ -219,7 +219,7 @@ dataPool: {
 
 The above code snippet is part of a [Grid example](https://www.highcharts.com/samples/embed/dashboards/components/component-grid) that uses data shared via a `DataConnector`.
 
-When using the data connector, the `Grid` is automatically populated. If other components are using the same data connector, they will be automatically updated when the user edits a data grid cell. [Here is the example](https://www.highcharts.com/demo/dashboards/grid-sync).
+When using the data connector, the `Grid` is automatically populated. If other components are using the same data connector, they will be automatically updated when the user edits a data grid cell. [Here is the example](https://www.highcharts.com/demo/dashboards/grid-edit-sync).
 
 NB! If the data was created by the [mathModifier](https://www.highcharts.com/docs/dashboards/data-handling#datamodifier), cell editing is disabled by default.
 

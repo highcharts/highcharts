@@ -272,9 +272,10 @@ namespace NodesComposition {
     export function destroy(
         this: SeriesComposition
     ): void {
-        // Nodes must also be destroyed (#8682, #9300)
-        this.data = ([] as Array<PointComposition>)
-            .concat(this.points || [], this.nodes);
+        // Nodes must also be destroyed (#8682, #9300). `Series.destroy`
+        // destroys `series.points`.
+        this.points = ([] as Array<PointComposition>)
+            .concat(this.points || [], this.nodes || []);
 
         return Series.prototype.destroy.apply(this, arguments);
     }

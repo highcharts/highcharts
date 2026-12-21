@@ -109,8 +109,4 @@ our demos.
 
 ## Morningstar API Reference
 
-For more details, see [Morningstar's Investment Details API].
-
-<!-- Links -->
-[Morningstar's Investment Details API]:
-https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/investment-details---managed-investments/overview
+For more details, see [Morningstar's Investment Details API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/investment-details---managed-investments/overview).

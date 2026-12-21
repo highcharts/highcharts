@@ -13,22 +13,27 @@ import type Highcharts from '~code/esm/highcharts.src';
 
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { relative, sep } from 'node:path';
 import { join, extname } from 'node:path/posix';
 import { isDeepStrictEqual } from 'node:util';
 
 import { test as base } from '@playwright/test';
 import { getKarmaScripts, setTestingOptions } from './utils';
+import { qunitAssetUrl, qunitScript, qunitStyles } from './qunit/assets';
 
-const contentTypes: Record<string, string> = {
+// Exported for tests/lighthouse/server.ts. Not in a separate file, as
+// visual-compare-playwright.yml copies a fixed list of test files.
+export const contentTypes: Record<string, string> = {
     '.js': 'application/javascript',
     '.json': 'application/json',
     '.css': 'text/css',
     '.csv': 'text/csv',
-    '.svg': 'image/svg+xml'
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png'
 };
 
-async function replaceHCCode(route: Route) {
-    const url = route.request().url();
+/** Local file for a `code.highcharts.com` URL, relative to the repo root. */
+export function resolveCodeFile(url: string): string {
     let relativePath = url.split('/code.highcharts.com/')[1]
         .replace(/^(stock|maps|gantt)\//u, '')
         // Locally both Grid products are built into the same folder
@@ -40,12 +45,11 @@ async function replaceHCCode(route: Route) {
 
     let rootPath = 'code';
 
-    if (relativePath.includes('gfx')) {
+    // Both `gfx/…` and e.g. `dashboards/gfx/…` are served from `gfx/`
+    const gfxIndex = relativePath.indexOf('gfx/');
+    if (gfxIndex >= 0) {
         rootPath = '';
-        const { preceding } =
-            relativePath.match(/(?<preceding>^.+)\/gfx/).groups;
-
-        relativePath = relativePath.replace(preceding, '');
+        relativePath = relativePath.slice(gfxIndex);
     }
 
     if (rootPath === 'code') {
@@ -185,20 +189,41 @@ async function replaceHCCode(route: Route) {
         }
     }
 
-    const localPath = join(
-        __dirname,
-        '..',
-        resolvedRootPath,
-        resolvedRelativePath
-    );
+    return join(resolvedRootPath, resolvedRelativePath);
+}
+
+/** Page of a sample like `/dashboards/demo/minimal`, if it has `demo.html`. */
+export async function buildSamplePage(
+    pathname: string
+): Promise<string | undefined> {
+    const sampleDir = join(__dirname, '..', 'samples', pathname);
+    const read = (file: string) => readFile(join(sampleDir, file), 'utf8')
+        .catch(() => '');
+
+    const html = await read('demo.html');
+
+    if (!html) {
+        return;
+    }
+
+    return `<!DOCTYPE html>
+<meta charset="utf-8">
+<style>${await read('demo.css')}</style>
+<div id="demo-content">${html}</div>
+<script>${await read('demo.js')}</script>`;
+}
+
+async function replaceHCCode(route: Route) {
+    const url = route.request().url();
+    const localPath = resolveCodeFile(url);
 
     test.info().annotations.push({
         type: 'redirect',
-        description: `${url} --> ${join(resolvedRootPath, resolvedRelativePath)}`
+        description: `${url} --> ${localPath}`
     });
 
     try {
-        const body = await readFile(localPath);
+        const body = await readFile(join(__dirname, '..', localPath));
         await route.fulfill({
             status: 200,
             body,
@@ -206,7 +231,7 @@ async function replaceHCCode(route: Route) {
         });
     } catch {
         await route.abort();
-        throw new Error(`Missing local file for ${relativePath}`);
+        throw new Error(`Missing local file for ${localPath}`);
     }
 }
 
@@ -422,49 +447,67 @@ export async function replaceSampleData(route: Route) {
     throw new Error('Failed to find a matching dataset');
 }
 
+const qunitAssets = new Map([
+    [`${qunitAssetUrl}.js`, qunitScript],
+    [`${qunitAssetUrl}.css`, qunitStyles]
+]);
+
+/**
+ * Serves the page of a sample in `samples/dashboards/` or
+ * `samples/highcharts/`.
+ */
+async function replaceSamplePage(route: Route) {
+    const { pathname } = new URL(route.request().url());
+    const body = await buildSamplePage(pathname);
+
+    if (!body) {
+        await route.abort();
+        throw new Error(`Missing sample for ${pathname}`);
+    }
+
+    test.info().annotations.push({
+        type: 'redirect',
+        description: `${pathname} --> samples${pathname}`
+    });
+
+    await route.fulfill({
+        contentType: 'text/html',
+        body
+    });
+}
+
 export async function setupRoutes(page: Page){
     if (!process.env.NO_REWRITES) {
         const routes: RouteType[] = [
-            {
-                pattern: '**/code.highcharts.com/connectors/morningstar/**',
-                handler: replaceMorningstarConnectors
-            },
             {
                 pattern: '**/code.highcharts.com/**',
                 handler: replaceHCCode
             },
             {
+                // After the route above: the last registered route runs first
+                pattern: '**/code.highcharts.com/connectors/morningstar/**',
+                handler: replaceMorningstarConnectors
+            },
+            {
                 pattern: 'https://code.jquery.com/qunit/**',
-                handler: async (route) => {
+                handler: async (route: Route) => {
                     const url = new URL(route.request().url());
-                    const filename = url.pathname.split('/').pop();
-
-                    if (!filename) {
+                    const asset = url.origin + url.pathname;
+                    const path = qunitAssets.get(asset);
+                    if (!path) {
                         await route.abort();
-                        throw new Error('Invalid QUnit asset request');
+                        throw new Error(`Missing local QUnit asset for ${asset}`);
                     }
-
-                    const localPath = join(
-                        'tests', 'qunit', 'vendor', filename
-                    );
-
-                    try {
-                        await route.fulfill({
-                            path: localPath,
-                            contentType: contentTypes[extname(filename)] ??
-                                'application/octet-stream'
-                        });
-
-                        test.info().annotations.push({
-                            type: 'redirect',
-                            description: `${url} --> ${localPath}`
-                        });
-                    } catch {
-                        await route.abort();
-                        throw new Error(
-                            `Missing local QUnit asset for ${filename}`
-                        );
-                    }
+                    await route.fulfill({
+                        path,
+                        contentType: contentTypes[extname(url.pathname)]
+                    });
+                    const localPath = relative(process.cwd(), path)
+                        .split(sep).join('/');
+                    test.info().annotations.push({
+                        type: 'redirect',
+                        description: `${url.href} --> ${localPath}`
+                    });
                 }
             },
             {
@@ -912,115 +955,9 @@ export async function setupRoutes(page: Page){
                 }
             },
             {
-                pattern: '**/dashboards/cypress/**',
-                handler: async (route) => {
-                    const url = new URL(route.request().url());
-                    const pathMatch = url.pathname.match(/\/dashboards\/cypress\/(.+)/);
-                    if (pathMatch) {
-                        let relativePath = pathMatch[1];
-                        const ext = extname(relativePath);
-
-                        // If path doesn't have extension, try demo.html
-                        if (!ext) {
-                            relativePath = join(relativePath, 'demo.html');
-                        }
-
-                        // Handle demo.js requests
-                        if (relativePath.endsWith('demo.js')) {
-                            const filePath = join('samples/dashboards/cypress', relativePath);
-                            try {
-                                const body = await readFile(join(__dirname, '..', filePath));
-                                test.info().annotations.push({
-                                    type: 'redirect',
-                                    description: `${url.pathname} --> ${filePath}`
-                                });
-                                await route.fulfill({
-                                    status: 200,
-                                    body,
-                                    contentType: 'application/javascript'
-                                });
-                                return;
-                            } catch {
-                                await route.abort();
-                                return;
-                            }
-                        }
-
-                        // Handle demo.html - inject demo.js and demo.css if they exist
-                        if (relativePath.endsWith('demo.html')) {
-                            const htmlPath = join('samples/dashboards/cypress', relativePath);
-                            const jsPath = htmlPath.replace('demo.html', 'demo.js');
-
-                            try {
-                                let htmlBody = await readFile(join(__dirname, '..', htmlPath), 'utf8');
-
-
-                                // Check if demo.css exists and inject it
-                                const cssPath = htmlPath.replace('demo.html', 'demo.css');
-                                if (existsSync(join(__dirname, '..', cssPath))) {
-                                    const cssContent = await readFile(join(__dirname, '..', cssPath), 'utf8');
-                                    // Inject CSS in head or at the beginning
-                                    if (htmlBody.includes('</head>')) {
-                                        htmlBody = htmlBody.replace('</head>', `<style>${cssContent}</style></head>`);
-                                    } else if (htmlBody.includes('<head>')) {
-                                        htmlBody = htmlBody.replace('<head>', `<head><style>${cssContent}</style>`);
-                                    } else {
-                                        htmlBody = `<style>${cssContent}</style>\n${htmlBody}`;
-                                    }
-                                }
-
-                                // Check if demo.js exists and inject it
-                                if (existsSync(join(__dirname, '..', jsPath))) {
-                                    const jsContent = await readFile(join(__dirname, '..', jsPath), 'utf8');
-                                    // Inject demo.js before closing body tag, or at the end if no body tag
-                                    if (htmlBody.includes('</body>')) {
-                                        htmlBody = htmlBody.replace('</body>', `<script>${jsContent}</script></body>`);
-                                    } else if (htmlBody.includes('</html>')) {
-                                        htmlBody = htmlBody.replace('</html>', `<script>${jsContent}</script></html>`);
-                                    } else {
-                                        htmlBody += `\n<script>${jsContent}</script>`;
-                                    }
-                                }
-
-                                test.info().annotations.push({
-                                    type: 'redirect',
-                                    description: `${url.pathname} --> ${htmlPath} (with demo.js and demo.css injected)`
-                                });
-
-                                await route.fulfill({
-                                    status: 200,
-                                    body: htmlBody,
-                                    contentType: 'text/html'
-                                });
-                                return;
-                            } catch {
-                                // Fall through to abort
-                            }
-                        }
-
-                        // Handle other files (CSS, etc.)
-                        const filePath = join('samples/dashboards/cypress', relativePath);
-                        try {
-                            const body = await readFile(join(__dirname, '..', filePath));
-                            const fileExt = extname(relativePath);
-
-                            test.info().annotations.push({
-                                type: 'redirect',
-                                description: `${url.pathname} --> ${filePath}`
-                            });
-
-                            await route.fulfill({
-                                status: 200,
-                                body,
-                                contentType: contentTypes[fileExt] ?? 'text/html'
-                            });
-                            return;
-                        } catch {
-                            // Fall through to abort
-                        }
-                    }
-                    await route.abort();
-                }
+                pattern: url => url.hostname === 'localhost' &&
+                    /^\/(?:dashboards|highcharts)\//u.test(url.pathname),
+                handler: replaceSamplePage
             },
             {
                 pattern: '**/testimage.png',

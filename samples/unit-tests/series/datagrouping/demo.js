@@ -1,8 +1,14 @@
-(async () => {
+(() => {
+    let usdeurPromise;
 
-    const usdeur = await fetch(
-        'https://www.highcharts.com/samples/data/usdeur.json'
-    ).then(response => response.json());
+    function getExchangeRates() {
+        if (!usdeurPromise) {
+            usdeurPromise = fetch(
+                'https://www.highcharts.com/samples/data/usdeur.json'
+            ).then(response => response.json());
+        }
+        return usdeurPromise;
+    }
 
     QUnit.test('General dataGrouping options', function (assert) {
         let calledWithNaN = false;
@@ -701,7 +707,8 @@
         );
     });
 
-    QUnit.test('Data grouping and extremes change', function (assert) {
+    QUnit.test('Data grouping and extremes change', async assert => {
+        const usdeur = await getExchangeRates();
         var min = 0,
             chart = Highcharts.stockChart('container', {
                 xAxis: {
@@ -1139,7 +1146,8 @@
 
     QUnit.test(
         'Panning with dataGrouping and ordinal axis, #3825.',
-        function (assert) {
+        async assert => {
+            const usdeur = await getExchangeRates();
             const chart = Highcharts.stockChart('container', {
                 xAxis: {
                     ordinal: true

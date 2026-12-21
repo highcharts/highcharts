@@ -123,6 +123,47 @@ columns: [{
 
 See also: [Inline filtering with hidden operator select](https://www.highcharts.com/samples/grid/options/inline-filtering-hide-select).
 
+## Debouncing filter input
+
+`filtering.debounce` sets how many milliseconds the Grid waits after the last
+keystroke before it applies the filter. Each keystroke restarts the delay, so
+the filter is applied once when the user stops typing. This avoids a query per
+keystroke, which matters most with remote data. Changing the operator applies
+the filter immediately.
+
+Grids with remote data use a 300 ms delay by default. Grids with local data
+filter on every keystroke (`0`).
+
+```js
+columnDefaults: {
+    filtering: {
+        enabled: true,
+        debounce: 500
+    }
+}
+```
+
+See also: [Debounced filtering](https://www.highcharts.com/samples/grid/options/filtering-debounce).
+
+## Minimum input length
+
+`filtering.minLength` sets how many characters the filter input needs before
+the filter is applied. This is useful for APIs that reject short queries.
+Shorter input clears the column filter, so deleting characters below the
+minimum removes the filter instead of keeping the last one. With
+`filtering.debounce`, the delay only starts once the input is long enough.
+
+```js
+columnDefaults: {
+    filtering: {
+        enabled: true,
+        minLength: 3
+    }
+}
+```
+
+See also: [Minimum filter input length](https://www.highcharts.com/samples/grid/options/filtering-min-length).
+
 ## Filter operators by data type
 
 Available filter operators depend on the column’s `dataType`.
@@ -349,6 +390,35 @@ columns: [{
 
 The filtering UI will not be rendered for disabled columns.
 
+## Single-column filtering
+
+By default, several columns can be filtered at once. Set
+`filtering.multiColumn` to `false` when filters must not be combined, for
+example when the data source can only filter on one column at a time, or when
+a filter selects a view that should replace the previous one.
+
+```js
+columnDefaults: {
+    filtering: {
+        enabled: true,
+        multiColumn: false
+    }
+}
+```
+
+Applying a filter then clears the filters on all other columns. Clearing a
+filter leaves the other columns unchanged.
+
+The option can also be set per column. A filter on a column with
+`multiColumn: false` clears every other filter. A filter on any other column
+clears only the filters on columns with `multiColumn: false`.
+
+The rule applies when a filter is applied in the UI or through
+`column.filtering.set()`. Rules set in the options with `filtering.rule` are
+applied as given.
+
+See also: [Single-column filtering](https://www.highcharts.com/samples/grid/options/filtering-multi-column).
+
 ## Programmatic filtering
 
 Filters can also be controlled programmatically through the API.
@@ -435,7 +505,8 @@ These events can be used for e.g. logging, analytics, and UI feedback.
 * Allowed UI operators can be restricted with `filtering.operators`
 * DateTime columns share operator keys with number columns; customize date UI
   labels with `lang.columnFilteringDateTimeOperators`
-* Multiple active filters are combined using AND logic
+* Multiple active filters are combined using AND logic, unless
+  `filtering.multiColumn` is `false`
 * UI can be inline or popup, and mixed per column
 * Filter behavior depends on column data type
 * Filters can be set initially or controlled programmatically

@@ -105,6 +105,11 @@ class FilterModifier extends DataModifier {
                 const sub = this.compile(condition.condition);
                 return (row, table, i): boolean => !sub(row, table, i);
             }
+            case 'in': {
+                const { columnId } = condition,
+                    values = new Set(condition.value);
+                return (row): boolean => values.has(row[columnId]);
+            }
         }
 
         const { columnId: col, value } = condition;
@@ -133,16 +138,17 @@ class FilterModifier extends DataModifier {
 
         const { ignoreCase } = condition;
         const str = (val: DataTableCellType): string => {
-            const s = '' + val;
+            const s = '' + (val ?? '');
             return (ignoreCase ?? true) ? s.toLowerCase() : s;
         };
+        const strValue = str(value);
 
         switch (op) {
             case 'contains':
-                return (row): boolean => str(row[col]).includes(str(value));
+                return (row): boolean => str(row[col]).includes(strValue);
             case 'startsWith':
             case 'endsWith':
-                return (row): boolean => str(row[col])[op](str(value));
+                return (row): boolean => str(row[col])[op](strValue);
         }
         return (): boolean => false;
     }

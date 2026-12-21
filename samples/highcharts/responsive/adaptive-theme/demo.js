@@ -1,7 +1,7 @@
 Highcharts.chart('container', {
 
     title: {
-        text: 'Adaptive theme'
+        text: 'Palette color scheme'
     },
 
     xAxis: {
@@ -50,10 +50,9 @@ Highcharts.chart('container', {
     }]
 });
 
-[...document.querySelectorAll('input[name="color-mode"]')]
-    .forEach(input => {
-        input.addEventListener('click', e => {
-            document.getElementById('container').className =
-                e.target.value === 'none' ? '' : `highcharts-${e.target.value}`;
-        });
-    });
+document.getElementById('theme-color').addEventListener('change', event => {
+    document.getElementById('container').className =
+        event.target.value === 'System default' ?
+            '' :
+            `highcharts-${event.target.value.toLowerCase()}`;
+});

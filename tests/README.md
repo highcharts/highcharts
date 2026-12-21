@@ -24,6 +24,8 @@ This directory contains the Playwright test suite for Highcharts products.
   - [QUnit browser logs](#qunit-browser-logs)
 - [Environment Variables](#environment-variables)
 - [Playwright Visual Comparisons](#playwright-visual-comparisons)
+- [Dashboards Visual Tests](#dashboards-visual-tests)
+- [Lighthouse Audits](#lighthouse-audits)
 - [FAQ](#faq)
 - [Common Issues](#common-issues)
 - [Resources](#resources)
@@ -31,7 +33,7 @@ This directory contains the Playwright test suite for Highcharts products.
 ## Installation
 
 ```sh
-npm i
+npm ci
 ```
 
 ```sh
@@ -108,6 +110,8 @@ npx playwright test --project=dashboards
 npx playwright test --project=qunit
 npx playwright test --project=internal
 npx playwright test --project=visual [--update-snapshots]
+npx playwright test --project=dashboards-visual [--update-snapshots=all]
+LIGHTHOUSE_RUN=actual npx playwright test --project=lighthouse
 ```
 
 Available projects include browser variants:
@@ -115,7 +119,7 @@ Available projects include browser variants:
 - `highcharts`, `highcharts-firefox`, `highcharts-webkit`
 - `dashboards`, `dashboards-firefox`, `dashboards-webkit`
 - `qunit`, `qunit-firefox`
-- `visual`, `internal`
+- `visual`, `dashboards-visual`, `lighthouse`, `internal`
 
 ### By File
 
@@ -411,6 +415,11 @@ test('chart with custom CSS', async ({ page }) => {
 });
 ```
 
+### Shared Helpers
+
+Helpers for tests that drive a page like a user are in `tests/helpers.ts`;
+chart, stock tools and annotation helpers are in `tests/highcharts/helpers.ts`.
+
 ## Best Practices
 
 ### Keep Tests Isolated
@@ -542,12 +551,13 @@ The following URL patterns are automatically rewritten:
 | `**/**/mapdata/**` | `node_modules/@highcharts/map-collection/` | Map data files |
 | `**/{samples/data}/**` | `samples/data/` | Sample data files |
 | `https://demo-live-data.highcharts.com/**` | `samples/data/` | Demo live data |
-| `https://code.jquery.com/qunit/**` | `tests/qunit/vendor/` | QUnit assets |
+| `https://code.jquery.com/qunit/qunit-<installed-version>.{js,css}` | `node_modules/qunit/qunit/` | Pinned QUnit browser assets |
 | `https://fonts.googleapis.com/**` | Empty stylesheet | Google Fonts |
 | `**/font-awesome/**` | Empty stylesheet | Font Awesome |
 | `**/grid-lite.js`, `**/grid-pro.js` | `code/grid/` | Grid modules |
 | `**/grid-lite.css`, `**/grid-pro.css` | `css/grid/` | Grid styles, including jsDelivr's `css/` URLs |
 | `/grid-lite/**`, `/grid-pro/**`, `/samples/grid-lite/**`, `/samples/grid-pro/**` | `samples/grid-lite/`, `samples/grid-pro/` | Grid samples; npm asset paths use the library rewrites above |
+| `http://localhost/dashboards/**`, `http://localhost/highcharts/**` | `samples/dashboards/`, `samples/highcharts/` | Samples as pages: `demo.html` in `#demo-content`, with `demo.css` and `demo.js` inlined |
 | `**/{samples/graphics}/**` | `samples/graphics/` | Sample graphics |
 | `**/testimage.png` | `test/testimage.png` | Test image |
 | `**/shim.html` | Empty HTML page | Shim page |
@@ -703,6 +713,36 @@ validates complete results and writes `test/visual-test-complete`.
 
 ### QUnit browser logs
 
+QUnit reuses Highcharts and a browser page within each worker. Each sample
+still runs as a classic script with its own QUnit instance. Samples with
+top-level declarations use fresh pages. Set `QUNIT_FRESH_PAGE=1` to isolate
+every sample when investigating browser or Highcharts state carried between
+samples.
+
+The runner and sample viewer use QUnit’s default timeout of 3 seconds per
+case. Use `assert.timeout()` to change it. After QUnit starts, the runner waits
+30 seconds for results and can wait up to 5 more seconds during recovery.
+Playwright allows 50 seconds for the whole sample, including script loading
+and diagnostics. The first sample to use a worker’s shared page gets extra
+time to initialize it. Timeout diagnostics name the active case.
+
+Samples that declare QUnit in `demo.details` must register at least one case.
+Skipped cases count as registered cases. Chart-only demos can finish with
+zero cases. Errors in their scripts or chart destruction fail the sample.
+An uncaught error or rejection delivered through a shared sample’s final
+teardown turn fails that sample. Playwright can select it with `--last-failed`.
+Errors delivered while the shared page is idle between samples fail the worker.
+The message names the last active shared sample as a debugging lead. An error
+that arrives during the next sample can surface there instead. To rerun the
+named sample, use its path and the project that failed, for example:
+
+```sh
+QUNIT_TEST_PATH='unit-tests/series-heatmap/marker' npx playwright test --project=qunit-firefox --workers=1
+```
+
+If the sample passes alone, repeat the original warm selection and worker
+count. A fresh-page run helps check whether the failure needs shared state.
+
 When QUnit tests fail, browser logs are written to per-worker files:
 
 ```text
@@ -738,11 +778,13 @@ npx playwright show-trace test-results/<test-folder>/trace.zip
 |----------|-------------|
 | `NO_REWRITES` | Skip route rewrites, test against live CDN |
 | `QUNIT_TEST_PATH` | Glob-enabled QUnit test path (e.g., `unit-tests/rangeselector/*`) |
+| `QUNIT_FRESH_PAGE` | Set to `1` to isolate every QUnit sample on a fresh page |
 | `QUNIT_VERBOSE` | Show detailed output for passing QUnit tests |
 | `VISUAL_TEST_PATH` | Filter visual tests by one or more path substrings |
 | `VISUAL_TEST_MANIFEST` | Select the exact visual sample IDs listed in a JSON manifest; mutually exclusive with `VISUAL_TEST_PATH` |
 | `VISUAL_TEST_BATCHES` | Set to `2` for two concurrent batches with separate reused pages (default: `1`) |
 | `VISUAL_TEST_REFERENCE` | Set to `1` to write reference SVGs instead of comparing |
+| `LIGHTHOUSE_RUN` | `base` or `actual` to run the Lighthouse audits and write their reports; without it they are skipped |
 
 Examples:
 
@@ -917,6 +959,69 @@ Publishing uses `VISUAL_REVIEW_INGESTION_API_KEY` and the PR head SHA, with
 number. Upload failures fail CI, and GitHub artifacts remain available even if
 publishing fails. A numeric visual difference is still a valid completed run and
 is published for review.
+
+## Dashboards Visual Tests
+
+The `dashboards-visual` project (`tests/dashboards/visual/`) takes screenshots of
+the Dashboards demos with `toHaveScreenshot()`, including edit mode and phone
+screen sizes. It runs on Chromium only, after the Highcharts and Dashboards setup
+projects. A screenshot passes when up to 1% of its pixels differ from the
+reference.
+
+References are written to `tests/dashboards/visual/demos.spec.ts-snapshots/`,
+which is ignored by Git. To check a change, take the references on the revision
+to compare with, then run the tests on the change:
+
+```sh
+# On the reference revision
+npx playwright test --project=dashboards-visual --update-snapshots=all
+
+# On the change
+npx playwright test --project=dashboards-visual
+npx playwright show-report
+```
+
+The HTML report shows the expected, actual and diff screenshots.
+
+### CI
+
+The `dashboards-visual-test.yml` workflow runs on pull requests to `master` and
+`dash/**` that change Dashboards, Grid, Data, their CSS, their samples or these
+tests. It takes the references from a build of the target branch, using the
+tests of the pull request and the samples of the target branch. Then it runs the
+tests on the pull request.
+
+Differing screenshots don't fail the check. The workflow lists them in the job
+summary and in a PR comment with a link to the `dashboards-visual` artifact,
+which contains the HTML report and the screenshots. Any other test error fails
+the check. Pull requests from forks get no comment.
+
+## Lighthouse Audits
+
+The `lighthouse` project (`tests/lighthouse/`) runs
+[Lighthouse](https://developer.chrome.com/docs/lighthouse/overview) performance
+audits of Dashboards and Grid demos, one at a time. Lighthouse loads the pages
+itself, so route rewrites don't apply: the tests serve the samples, the local
+build and copies of used assets from their own HTTP server.
+
+The audits run only with `LIGHTHOUSE_RUN`, so run the project alone: other
+projects running alongside skew the timings. A test fails if the demo doesn't
+render, or if its performance score is more than 0.03 below the `base` report in
+`tmp/lighthouseReports/`. To check a change:
+
+```sh
+# On the reference revision
+LIGHTHOUSE_RUN=base npx playwright test --project=lighthouse
+
+# On the change
+LIGHTHOUSE_RUN=actual npx playwright test --project=lighthouse
+node .github/scripts/lighthouseCompare.mjs --reportsDir tmp/lighthouseReports
+```
+
+Add `--grep @dashboards` or `--grep @grid` to audit one product. In CI, the
+`dashboards-lighthouse-test.yml` and `grid-lighthouse-test.yml` workflows
+compare the target branch with the pull request like the Dashboards visual
+tests, and post the metrics in a PR comment. They don't block a pull request.
 
 ## FAQ
 

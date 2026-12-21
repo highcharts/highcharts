@@ -53,9 +53,11 @@ The `tests/highcharts/` folder **always uses subfolders** to organize tests by f
 ```
 tests/
 ├── dashboards/           # Product folder (flat structure OK)
+│   ├── visual/           # Screenshot tests of the demos (dashboards-visual project)
 │   ├── components.spec.ts
 │   ├── layout.spec.ts
 │   └── ...
+├── lighthouse/           # Lighthouse audits of demos (lighthouse project)
 └── highcharts/           # Product folder (ALWAYS use subfolders)
     ├── boost/
     │   └── boost.spec.ts
