@@ -62,7 +62,7 @@ export interface Options extends ComponentOptions {
     /**
      * Callback to use when a change in the data grid occurs.
      *
-     * @private
+     * @internal
      *
      * @param e
      * Related keyboard event of the change.
@@ -83,7 +83,7 @@ export interface Options extends ComponentOptions {
      */
     gridOptions?: GridOptions;
 
-    /** @private */
+    /** @internal */
     tableAxisMap?: Record<string, string | null>;
 
     /**

@@ -39,7 +39,7 @@
         "../../../ts/Dashboards/Components/NavigatorComponent/NavigatorComponent.ts",
         "../../../ts/Dashboards/Components/NavigatorComponent/NavigatorComponentOptions.ts",
         "../../../ts/Dashboards/Components/Sync/Sync.ts",
-        "../../../ts/Dashboards/Components/TextOptions.d.ts",
+        "../../../ts/Dashboards/Components/TextOptions.ts",
         "../../../ts/Dashboards/PluginHandler.ts",
         // Connectors
         "../../../ts/Data/Connectors/CSVConnectorOptions.ts",
@@ -72,7 +72,7 @@
         "../../../ts/Data/Modifiers/FilterModifierOptions.ts",
         // DataLayer
         "../../../ts/Data/DataPool.ts",
-        "../../../ts/Data/DataPoolOptions.d.ts",
+        "../../../ts/Data/DataPoolOptions.ts",
         "../../../ts/Data/DataTable.ts",
         "../../../ts/Data/DataTableOptions.ts"
     ],
