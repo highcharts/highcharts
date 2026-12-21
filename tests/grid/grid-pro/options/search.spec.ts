@@ -189,6 +189,65 @@ test.describe('Search', () => {
         await expect(page.locator(names)).toHaveText(['John Berg']);
     });
 
+    test('builds the rules with getRules', async ({ page }) => {
+        await page.evaluate(async (): Promise<void> => {
+            const win = window as any;
+
+            await win.grid.update({
+                search: {
+                    value: ' berg ',
+                    getRules: function (
+                        this: unknown,
+                        text: string,
+                        columnIds: string[]
+                    ): unknown {
+                        win.rulesArgs = [this === win.grid, text, columnIds];
+
+                        return {
+                            logic: 'or',
+                            rules: [{
+                                columnId: 'name',
+                                operator: 'endsWith',
+                                value: text
+                            }, {
+                                logic: 'and',
+                                rules: [{
+                                    columnId: 'city',
+                                    operator: 'equals',
+                                    value: 'Oslo'
+                                }, {
+                                    columnId: 'salary',
+                                    operator: 'greaterThan',
+                                    value: 60000
+                                }]
+                            }]
+                        };
+                    }
+                }
+            });
+        });
+
+        await expect(page.locator(names)).toHaveText([
+            'John Berg', 'Emma Larsen'
+        ]);
+        expect(
+            await page.evaluate((): unknown => (window as any).rulesArgs),
+            'The callback should get the grid, the trimmed text and the ' +
+                'default columns.'
+        ).toEqual([true, 'berg', ['name', 'city', 'salary']]);
+
+        await page.evaluate(async (): Promise<void> => {
+            await (window as any).grid.update({
+                search: { getRules: (): undefined => void 0 }
+            });
+        });
+
+        await expect(
+            page.locator(names),
+            'An updated callback returning no rules should not filter the rows.'
+        ).toHaveCount(6);
+    });
+
     test('skips the disabled columns', async ({ page }) => {
         await page.evaluate(async (): Promise<void> => {
             await (window as any).grid.update({

@@ -28,6 +28,8 @@ import type {
     FilterCondition
 } from '../../../Data/Modifiers/FilterModifierOptions';
 import type {
+    AdvancedFilteringGroup,
+    AdvancedFilteringOptions,
     AdvancedFilteringRule
 } from '../AdvancedFiltering/AdvancedFilteringComposition';
 
@@ -79,6 +81,35 @@ export interface SearchOptions {
     enabled?: boolean;
 
     /**
+     * Callback function building the filtering rules from the search text,
+     * replacing the default search logic. The rules have the same structure as
+     * the global `filtering` options. Not called for an empty or too short
+     * text, or with remote data.
+     *
+     * @example
+     * ```js
+     * search: {
+     *     enabled: true,
+     *     getRules: text => ({
+     *         logic: 'or',
+     *         rules: [{
+     *             columnId: 'name',
+     *             operator: 'beginsWith',
+     *             value: text
+     *         }, {
+     *             columnId: 'id',
+     *             operator: 'equals',
+     *             value: Number(text)
+     *         }]
+     *     })
+     * }
+     * ```
+     *
+     * @sample grid-pro/options/search-custom-logic Search with custom logic
+     */
+    getRules?: SearchRulesCallback;
+
+    /**
      * The minimum number of characters in the search value, without the
      * surrounding whitespace, before the search is applied. A shorter value
      * doesn't filter the rows. Combined with `debounce`, the delay only starts
@@ -91,9 +122,10 @@ export interface SearchOptions {
     /**
      * The text to search for in the raw cell values, case-insensitive. A row
      * matches when each whitespace-separated term is found in at least one of
-     * the searched columns. Formatted values, e.g. dates, are not matched. The
-     * result is combined with the column and global filters using the `and`
-     * operator. The search input updates the value.
+     * the searched columns, unless `getRules` defines other rules. Formatted
+     * values, e.g. dates, are not matched. The result is combined with the
+     * column and global filters using the `and` operator. The search input
+     * updates the value.
      *
      * With remote data, the value is sent to the server instead, as the
      * `{search}` template variable of `dataSource` or as `query.search` in
@@ -110,6 +142,24 @@ export interface SearchOptions {
      */
     value?: string;
 }
+
+/**
+ * Callback function building the filtering rules from the search text.
+ *
+ * @param text
+ * The search text, trimmed, at least `search.minLength` characters long.
+ *
+ * @param columnIds
+ * The ids of the columns searched by default, see `search.columns`.
+ *
+ * @return
+ * The filtering rules, or `undefined` to not filter the rows by the search.
+ */
+export type SearchRulesCallback = (
+    this: Grid,
+    text: string,
+    columnIds: string[]
+) => AdvancedFilteringOptions | undefined;
 
 
 /* *
@@ -168,15 +218,13 @@ function onGetFilterConditions(
     const { columnPolicy, dataProvider, options = {}, querying } = this;
     const { columnDefaults, data, header, search = {} } = options;
 
-    querying.search = getSearchText(search);
-
-    const terms = querying.search.match(/\S+/g);
+    const text = querying.search = getSearchText(search);
     const table = (
         hasDataTableProvider(dataProvider) &&
         dataProvider.getDataTable()
     );
 
-    if (!terms || !table) {
+    if (!text || !table) {
         return;
     }
 
@@ -190,19 +238,27 @@ function onGetFilterConditions(
             columnDefaults?.dataType
     ) !== 'datetime');
 
-    for (const value of terms) {
-        const condition = mapGroup(this, table, {
-            logic: 'or',
-            rules: columnIds.map((columnId): AdvancedFilteringRule => ({
-                columnId,
-                operator: 'contains',
-                value
-            }))
-        });
+    const condition = mapGroup(this, table, (
+        search.getRules ?
+            search.getRules.call(this, text, columnIds) :
+            {
+                rules: text.split(/\s+/).map(
+                    (value): AdvancedFilteringGroup => ({
+                        logic: 'or',
+                        rules: columnIds.map(
+                            (columnId): AdvancedFilteringRule => ({
+                                columnId,
+                                operator: 'contains',
+                                value
+                            })
+                        )
+                    })
+                )
+            }
+    ) || {});
 
-        if (condition) {
-            e.conditions.push(condition);
-        }
+    if (condition) {
+        e.conditions.push(condition);
     }
 }
 

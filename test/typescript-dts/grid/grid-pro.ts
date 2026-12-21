@@ -106,7 +106,19 @@ function test_grid() {
             value: 'a b',
             columns: ['x'],
             debounce: 500,
-            minLength: 3
+            minLength: 3,
+            getRules: function (text, columnIds) {
+                this.getOptions().search?.value?.trim();
+
+                return {
+                    logic: 'or',
+                    rules: columnIds.map((columnId) => ({
+                        columnId,
+                        operator: 'beginsWith',
+                        value: text
+                    }))
+                };
+            }
         },
         lang: {
             search: 'Find',
