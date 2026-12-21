@@ -49,10 +49,10 @@
         "../../../ts/Data/Connectors/HTMLTableConnectorOptions.ts",
 
         // Converters
-        "../../../ts/Data/Converters/JSONConverterOptions.d.ts",
-        "../../../ts/Data/Converters/CSVConverterOptions.d.ts",
-        "../../../ts/Data/Converters/GoogleSheetsConverterOptions.d.ts",
-        "../../../ts/Data/Converters/HTMLTableConverterOptions.d.ts",
+        "../../../ts/Data/Converters/JSONConverterOptions.ts",
+        "../../../ts/Data/Converters/CSVConverterOptions.ts",
+        "../../../ts/Data/Converters/GoogleSheetsConverterOptions.ts",
+        "../../../ts/Data/Converters/HTMLTableConverterOptions.ts",
 
         // Modifiers
         "../../../ts/Data/Modifiers/DataModifier.ts",
