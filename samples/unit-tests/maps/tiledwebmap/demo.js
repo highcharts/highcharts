@@ -232,11 +232,24 @@ QUnit.test('Tiled Web Map should stop tile animations on pan', assert => {
                         lon: -0.1275,
                         lat: 51.507222
                     }]
+                }, {
+                    type: 'mapline',
+                    data: [{
+                        geometry: {
+                            type: 'LineString',
+                            coordinates: [[-0.1275, 51.5], [2.35, 48.86]]
+                        }
+                    }]
                 }]
             }),
             controller = new TestController(chart),
             series = chart.series[0],
             point = chart.series[1].points[0];
+
+        assert.ok(
+            chart.series[2].points[0].graphic,
+            'Map line should be drawn with provider type and zoom, #25783.'
+        );
 
         chart.mapZoom(2);
         clock.tick(50);
