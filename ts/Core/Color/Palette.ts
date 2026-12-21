@@ -182,7 +182,7 @@ export default class Palette {
         delete optionsDiff.colorScheme;
         const hasSpecificPalette = Object.keys(optionsDiff).length > 0 ||
                 // Shadow root requires the palette to be attached to the defs
-                defsElement.getRootNode() !== ownerDocument,
+                'host' in defsElement.getRootNode(),
             parents = hasSpecificPalette ?
                 [ownerHead, defsElement] :
                 [ownerHead],
