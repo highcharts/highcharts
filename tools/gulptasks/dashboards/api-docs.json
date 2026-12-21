@@ -42,11 +42,11 @@
         "../../../ts/Dashboards/Components/TextOptions.d.ts",
         "../../../ts/Dashboards/PluginHandler.ts",
         // Connectors
-        "../../../ts/Data/Connectors/CSVConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/JSONConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/DataConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/GoogleSheetsConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/HTMLTableConnectorOptions.d.ts",
+        "../../../ts/Data/Connectors/CSVConnectorOptions.ts",
+        "../../../ts/Data/Connectors/JSONConnectorOptions.ts",
+        "../../../ts/Data/Connectors/DataConnectorOptions.ts",
+        "../../../ts/Data/Connectors/GoogleSheetsConnectorOptions.ts",
+        "../../../ts/Data/Connectors/HTMLTableConnectorOptions.ts",
 
         // Converters
         "../../../ts/Data/Converters/JSONConverterOptions.d.ts",
