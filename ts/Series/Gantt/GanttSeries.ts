@@ -166,7 +166,8 @@ class GanttSeries extends XRangeSeries {
             if (
                 isNumber(plotY) &&
                 point.y !== null &&
-                point.visible !== false
+                point.visible !== false &&
+                series.isRowInView(point)
             ) {
                 diamondShape = renderer.symbols.diamond(
                     shapeArgs.x || 0,
