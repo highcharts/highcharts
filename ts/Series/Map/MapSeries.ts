@@ -697,7 +697,16 @@ class MapSeries extends ScatterSeries {
         } else {
             delete attr['stroke-width'];
         }
-        attr['stroke-linecap'] = attr['stroke-linejoin'] = this.options.linecap;
+
+        // Linecaps don't mix well with dashstyle - the gaps get partially
+        // filled by the linecap. Linejoin doesn't fill the gaps, so keep it
+        // in any case. Write the keys unconditionally, so that updates of
+        // existing elements replace previous values (#25780).
+        const dashed = attr.dashstyle &&
+            attr.dashstyle.toLowerCase() !== 'solid';
+
+        attr['stroke-linecap'] = dashed ? 'butt' : this.options.linecap;
+        attr['stroke-linejoin'] = this.options.linecap;
 
         return attr;
     }
