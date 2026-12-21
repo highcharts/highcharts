@@ -416,10 +416,10 @@ export interface TooltipOptions {
      *
      * A subset of HTML is supported. Unless `useHTML` is true, the HTML of
      * the tooltip is parsed and converted to SVG, therefore this isn't a
-     * complete HTML renderer. The following HTML tags are supported: `b`,
-     * `br`, `em`, `i`, `span`, `strong`. Spans can be styled with a `style`
-     * attribute, but only text-related CSS, that is shared with SVG, is
-     * handled.
+     * complete HTML renderer. The following HTML tags are supported: `a`,
+     * `b`, `br`, `em`, `i`, `span`, `strong`. Spans can be styled with a
+     * `style` attribute, but only text-related CSS, that is shared with SVG,
+     * is handled.
      *
      * The context of the formatter (since v12) is the
      * [Point](https://api.highcharts.com/class-reference/Highcharts.Point)
@@ -786,9 +786,10 @@ export interface TooltipOptions {
      * CSS styles for the tooltip. The tooltip can also be styled through
      * the CSS class `.highcharts-tooltip`.
      *
-     * Note that the default `pointerEvents` style makes the tooltip ignore
-     * mouse events, so in order to use clickable tooltips, this value must
-     * be set to `auto`.
+     * By default, the tooltip ignores mouse events. To use clickable
+     * tooltips, set [stickOnContact](#tooltip.stickOnContact) to `true`,
+     * which makes `pointerEvents` default to `auto`, or set `pointerEvents`
+     * to `auto` explicitly.
      *
      * @sample {highcharts} highcharts/tooltip/style/
      *         Greater padding, bold text

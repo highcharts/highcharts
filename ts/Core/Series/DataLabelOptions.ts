@@ -417,7 +417,7 @@ export interface DataLabelOptions {
      *         Data labels box options
      * @sample {highmaps} maps/plotoptions/series-datalabels-box/
      *         Data labels box options
-     * @default 5
+     * @default [1, 3]
      * @since 2.2.1
      */
     padding?: number|Array<number>;

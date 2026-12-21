@@ -1534,8 +1534,9 @@ const seriesDefaults: PlotOptionsOf<Series> = {
          * parameter, `event`, is passed to the function, containing common
          * event information.
          *
-         * Returning `false` cancels the default behavior, which is to show a
-         * tooltip for the point.
+         * Returning `false` cancels the default behavior, which is to update
+         * the tooltip to show the point. It does not hide a tooltip that is
+         * already showing for another point.
          *
          * @sample {highcharts} highcharts/plotoptions/series-point-events-mouseover/
          *         Show values in the chart's corner on mouse over
@@ -2044,8 +2045,9 @@ const seriesDefaults: PlotOptionsOf<Series> = {
          * @sample {highmaps} maps/plotoptions/series-datalabels-box/
          *         Data labels box options
          *
-         * @type  {number|Array<number>}
-         * @since 2.2.1
+         * @type    {number|Array<number>}
+         * @default [1, 3]
+         * @since   2.2.1
          */
         padding: [1, 3],
 
