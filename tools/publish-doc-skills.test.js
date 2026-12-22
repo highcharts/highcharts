@@ -109,8 +109,10 @@ test('replaces a linked skill file even when its contents match', {
     fs.symlinkSync(outside, file);
 
     assert.equal(syncArtifact(artifact, destination, revision, true), true);
-    assert.ok(fs.lstatSync(file).isFile());
-    assert.deepEqual(fs.readFileSync(file), fs.readFileSync(outside));
+    // The published copy must remain readable without the link target.
+    const moved = path.join(root, 'moved.md');
+    fs.renameSync(outside, moved);
+    assert.deepEqual(fs.readFileSync(file), fs.readFileSync(moved));
 });
 
 test('repairs a renamed skill file when the directory size is unchanged', t => {
