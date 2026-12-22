@@ -98,6 +98,32 @@ test('unchanged bundles do not rewrite content or source provenance', t => {
     assert.equal(fs.readFileSync(metadata, 'utf8'), original);
 });
 
+test('replaces a linked skill file even when its contents match', {
+    skip: process.platform === 'win32'
+}, t => {
+    const { root, artifact, destination } = fixture(t);
+    syncArtifact(artifact, destination, revision, true);
+    const file = path.join(destination, 'skills', 'highcharts-test', 'SKILL.md');
+    const outside = path.join(root, 'outside.md');
+    fs.renameSync(file, outside);
+    fs.symlinkSync(outside, file);
+
+    assert.equal(syncArtifact(artifact, destination, revision, true), true);
+    assert.ok(fs.lstatSync(file).isFile());
+    assert.deepEqual(fs.readFileSync(file), fs.readFileSync(outside));
+});
+
+test('repairs a renamed skill file when the directory size is unchanged', t => {
+    const { artifact, destination } = fixture(t);
+    syncArtifact(artifact, destination, revision, true);
+    const file = path.join(destination, 'skills', 'highcharts-test', 'SKILL.md');
+    fs.renameSync(file, file + '.old');
+
+    assert.equal(syncArtifact(artifact, destination, revision, true), true);
+    assert.deepEqual(fs.readFileSync(file), fs.readFileSync(path.join(artifact, 'highcharts-test', 'SKILL.md')));
+    assert.equal(fs.existsSync(file + '.old'), false);
+});
+
 test('repairs invalid provenance even when the skill contents are unchanged', t => {
     const { artifact, destination } = fixture(t);
     syncArtifact(artifact, destination, revision, true);

@@ -73,6 +73,35 @@ function validateArtifact(artifact, revision) {
     return source;
 }
 
+function sameFile(source, destination) {
+    const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+    let fd;
+    try {
+        fd = fs.openSync(destination, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    } catch (error) {
+        if (error.code === 'ENOENT' || error.code === 'ELOOP' || error.code === 'EISDIR') {
+            return false;
+        }
+        throw error;
+    }
+    try {
+        const opened = fs.fstatSync(fd);
+        if (!opened.isFile()) {
+            return false;
+        }
+        // Without O_NOFOLLOW, verify the path still names the opened file.
+        if (!O_NOFOLLOW) {
+            const entry = fs.lstatSync(destination, { throwIfNoEntry: false });
+            if (!entry?.isFile() || entry.dev !== opened.dev || entry.ino !== opened.ino) {
+                return false;
+            }
+        }
+        return fs.readFileSync(source).equals(fs.readFileSync(fd));
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
 function sameDirectory(expected, actual) {
     if (!fs.existsSync(actual) || !fs.lstatSync(actual).isDirectory()) {
         return false;
@@ -82,8 +111,7 @@ function sameDirectory(expected, actual) {
         const source = path.join(expected, entry.name);
         const destination = path.join(actual, entry.name);
         return entry.isDirectory() ? sameDirectory(source, destination) :
-            fs.existsSync(destination) && fs.lstatSync(destination).isFile() &&
-            fs.readFileSync(source).equals(fs.readFileSync(destination));
+            sameFile(source, destination);
     });
 }
 
