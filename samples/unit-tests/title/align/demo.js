@@ -135,3 +135,57 @@ QUnit.test(
         );
     }
 );
+
+QUnit.test(
+    'Wrapped title scaled to minScale with explicit align (#25797)',
+    function (assert) {
+        const chart = Highcharts.chart('container', {
+                chart: {
+                    width: 320
+                },
+                exporting: {
+                    enabled: false
+                },
+                title: {
+                    text: 'Production, consumption and trade surplus of ' +
+                        'electrical power',
+                    align: 'right'
+                },
+                series: [{
+                    type: 'area',
+                    data: [37.8, 29.3, 30.8, 36.8]
+                }]
+            }),
+            getBox = () => {
+                const box = chart.title.element.getBoundingClientRect(),
+                    container = chart.container.getBoundingClientRect();
+                return {
+                    left: box.left - container.left,
+                    right: box.right - container.left
+                };
+            };
+
+        assert.strictEqual(
+            chart.title.scaleX,
+            chart.options.title.minScale,
+            'The title should be scaled down to `minScale`'
+        );
+
+        assert.close(
+            getBox().right,
+            chart.chartWidth - chart.spacing[1],
+            2,
+            'Right-aligned title should end at the right spacing'
+        );
+
+        chart.update({ title: { align: 'center' } });
+
+        const box = getBox();
+        assert.close(
+            (box.left + box.right) / 2,
+            chart.chartWidth / 2,
+            2,
+            'Centered title should be centered in the chart'
+        );
+    }
+);
