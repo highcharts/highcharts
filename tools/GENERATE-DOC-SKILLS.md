@@ -40,7 +40,8 @@ Contributor skills remain in `.agents/skills` and are mirrored to
 | `--help`, `-h` | Print usage |
 
 Output must be a subdirectory of this repository's `build/`, with no symlinked
-parents. The build directory itself cannot be the output. Generation requires
+parents. The build directory itself cannot be the output. The documentation
+source and output directories must not overlap. Generation requires
 `--yes` before replacing files. Builds always contain all configured skills;
 the former `--skill` and committed-output `--check` modes have been removed.
 

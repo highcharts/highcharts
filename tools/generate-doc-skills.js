@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { validateArtifact } = require('./publish-doc-skills');
 
 const repoRoot = path.resolve(__dirname, '..');
 
@@ -163,6 +164,32 @@ function stripContent(markdown) {
         .replace(/\s+$/u, '') + '\n';
 }
 
+function topicTitle(markdown, file) {
+    let fence;
+    let previous;
+    for (const [, line] of markdown.matchAll(/([^\r\n]*)(?:\r?\n|$)/gu)) {
+        const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/u);
+        if (fence) {
+            if (marker && marker[1].startsWith(fence) && !marker[2].trim()) {
+                fence = null;
+            }
+            continue;
+        }
+        // A backtick fence cannot contain backticks in its info string.
+        if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+            fence = marker[1];
+            previous = null;
+        } else if (line.startsWith('# ')) {
+            return line.slice(2).trim() || path.basename(file, '.md');
+        } else if (previous && /^=+\s*$/u.test(line)) {
+            return previous;
+        } else {
+            previous = line.trim();
+        }
+    }
+    return path.basename(file, '.md');
+}
+
 function buildSkill(skill, docsRoot, tempRoot) {
     const files = selectDocs(docsRoot, skill);
     if (!files.length) {
@@ -174,22 +201,14 @@ function buildSkill(skill, docsRoot, tempRoot) {
 
     fs.mkdirSync(docsOut, { recursive: true });
 
+    const groups = {};
     for (const file of files) {
         const source = path.join(docsRoot, file);
         const dest = path.join(docsOut, file);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        const content = fs.readFileSync(source, 'utf8');
-        fs.writeFileSync(dest, stripContent(content));
-    }
-
-    // Generate topic index
-    const groups = {};
-    for (const file of files) {
-        const dest = path.join(docsOut, file);
-        const content = fs.readFileSync(dest, 'utf8');
-        const h1Match = content.match(/^# (.+)$/mu) ||
-            content.match(/^(.+)\n=+\s*$/mu);
-        const title = h1Match ? h1Match[1] : path.basename(file, '.md');
+        const content = stripContent(fs.readFileSync(source, 'utf8'));
+        fs.writeFileSync(dest, content);
+        const title = topicTitle(content, file);
         const group = file.split('/')[0];
         if (!groups[group]) {
             groups[group] = [];
@@ -212,13 +231,12 @@ function buildSkill(skill, docsRoot, tempRoot) {
     };
 }
 
-function readSkillMd(skillRoot) {
+function checkSkillMd(skillRoot) {
     const file = path.join(skillRoot, 'SKILL.md');
     if (!fs.existsSync(skillRoot) || !fs.lstatSync(skillRoot).isDirectory() ||
         !fs.existsSync(file) || !fs.lstatSync(file).isFile()) {
         throw new Error(`Missing authored skill file: ${file}`);
     }
-    return fs.readFileSync(file, 'utf8');
 }
 
 function copyAuthored(source, destination, relative = '') {
@@ -241,20 +259,18 @@ function copyAuthored(source, destination, relative = '') {
     }
 }
 
-function validateReferences(root, markdown) {
-    const references = [
-        ...markdown.matchAll(/`(references\/docs\/[^`]+)`/gu),
-        ...markdown.matchAll(/\]\((references\/[^\s)#]+)(?:#[^\s)]*)?\)/gu)
-    ];
-    for (const match of references) {
-        const file = path.resolve(root, decodeURIComponent(match[1]));
-        if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
-            throw new Error(`Missing skill reference: ${match[1]}`);
-        }
-    }
-}
-
 function buildDistribution(skills, docsRoot, authoredRoot, output, revision) {
+    const docs = fs.realpathSync.native(docsRoot);
+    // Resolve aliases even when the last directories have not been created.
+    let existing = output;
+    while (!fs.existsSync(existing)) {
+        existing = path.dirname(existing);
+    }
+    const target = path.join(fs.realpathSync.native(existing), path.relative(existing, output));
+    if (docs === target || docs.startsWith(target + path.sep) ||
+        target.startsWith(docs + path.sep) || docsRoot.startsWith(output + path.sep)) {
+        throw new Error('Documentation and output directories must not overlap.');
+    }
     const names = skills.map(skill => skill.name);
     if (!names.length || new Set(names).size !== names.length) {
         throw new Error('Expected unique skill configurations.');
@@ -268,10 +284,9 @@ function buildDistribution(skills, docsRoot, authoredRoot, output, revision) {
     try {
         const results = skills.map(skill => {
             const source = path.join(authoredRoot, skill.name);
-            const markdown = readSkillMd(source);
+            checkSkillMd(source);
             const built = buildSkill(skill, docsRoot, tempRoot);
             copyAuthored(source, built.root);
-            validateReferences(built.root, markdown);
             return { name: skill.name, docs: built.files.length };
         });
         fs.writeFileSync(path.join(tempRoot, 'source.json'), JSON.stringify({
@@ -279,6 +294,7 @@ function buildDistribution(skills, docsRoot, authoredRoot, output, revision) {
             revision,
             skills: [...names].sort()
         }, null, 2) + '\n');
+        validateArtifact(tempRoot, revision);
         fs.rmSync(output, { recursive: true, force: true });
         fs.mkdirSync(path.dirname(output), { recursive: true });
         fs.cpSync(tempRoot, output, { recursive: true });
@@ -324,21 +340,30 @@ function selfTest() {
         fs.writeFileSync(path.join(source, 'scripts', 'example.js'), '// Authored script.\n');
         fs.writeFileSync(path.join(source, 'references', 'docs', 'stale.md'), 'Old generated output.\n');
         fs.writeFileSync(path.join(docsRoot, 'maps', 'start.md'), [
-            'Getting started',
-            '===',
+            'Getting started\r',
+            '===\r',
             '',
             'Useful text.',
             '<iframe src="https://example.com/demo"></iframe>',
             '![remove](image.png)',
             '<img src="image.png"/>',
             '', '', '', '',
+            '```bash',
+            '# Install dependencies',
+            '```',
             '```html',
             '<iframe src="keep.html"></iframe>',
             '![keep](keep.png)',
             '```'
         ].join('\n') + '\n');
-        fs.writeFileSync(path.join(docsRoot, 'maps', 'no-heading.md'), 'No heading.\n');
-        fs.writeFileSync(path.join(docsRoot, 'maps', 'other.md'), '# Other\n');
+        fs.writeFileSync(path.join(docsRoot, 'maps', 'no-heading.md'), '#   \nNo heading.\n');
+        fs.writeFileSync(path.join(docsRoot, 'maps', 'other.md'), [
+            '```inline code```',
+            '~~~sh',
+            '# Ignore',
+            '~~~',
+            '# Other'
+        ].join('\n'));
         validateOutput(output, tempRoot);
         assert.deepEqual(build(), [{ name: 'test-skill', docs: 3 }]);
         const bundle = path.join(output, 'test-skill');
@@ -359,6 +384,19 @@ function selfTest() {
         assert.equal(stripped.includes('\n\n\n\n'), false);
         const index = fs.readFileSync(path.join(bundledDocs, 'index.md'), 'utf8');
         assert.ok(index.includes('[Getting started](maps/start.md)'));
+        assert.ok(index.includes('[Other](maps/other.md)'));
+        const alias = path.join(tempRoot, 'docs-alias');
+        fs.symlinkSync(docsRoot, alias, process.platform === 'win32' ? 'junction' : 'dir');
+        for (const target of [
+            docsRoot, tempRoot, path.join(docsRoot, 'generated'),
+            path.join(alias, 'new', 'generated')
+        ]) {
+            assert.throws(() => buildDistribution(
+                [skill], docsRoot, authoredRoot, target, revision
+            ), /must not overlap/u);
+        }
+        assert.ok(fs.existsSync(path.join(docsRoot, 'maps', 'start.md')));
+        assert.equal(fs.existsSync(path.join(docsRoot, 'new')), false);
         assert.ok(index.includes('[no-heading](maps/no-heading.md)'));
         const metadata = fs.readFileSync(path.join(output, 'source.json'), 'utf8');
         assert.deepEqual(JSON.parse(metadata), {
@@ -377,13 +415,20 @@ function selfTest() {
         assert.ok(fs.existsSync(path.join(bundledDocs, 'maps', 'new.md')));
         fs.writeFileSync(path.join(source, 'SKILL.md'), markdown + '\nUpdated instructions.\n');
         build();
-        assert.equal(readSkillMd(bundle), markdown + '\nUpdated instructions.\n');
+        assert.equal(fs.readFileSync(path.join(bundle, 'SKILL.md'), 'utf8'), markdown + '\nUpdated instructions.\n');
 
         fs.unlinkSync(path.join(source, 'SKILL.md'));
         assert.throws(build, /Missing authored skill file/u);
         assert.ok(fs.existsSync(path.join(bundledDocs, 'index.md')), 'failed build must preserve previous output');
-        fs.writeFileSync(path.join(source, 'SKILL.md'), markdown + '\nRead [missing](references/missing.md).\n');
-        assert.throws(build, /Missing skill reference/u);
+        for (const invalid of [
+            '[missing](references/missing.md)',
+            '`references/missing.md`',
+            '`references/docs/`'
+        ]) {
+            fs.writeFileSync(path.join(source, 'SKILL.md'), markdown + invalid);
+            assert.throws(build, /Missing or unsafe reference/u);
+            assert.ok(fs.existsSync(path.join(bundledDocs, 'index.md')));
+        }
         fs.writeFileSync(path.join(source, 'SKILL.md'), markdown);
         assert.throws(() => build([]), /unique skill configurations/u);
         assert.throws(() => build([skill, skill]), /unique skill configurations/u);
@@ -399,15 +444,15 @@ function selfTest() {
         fs.symlinkSync(docsRoot, path.join(tempRoot, 'build', 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
         assert.throws(() => validateOutput(path.join(tempRoot, 'build', 'linked', 'out'), tempRoot), /symlinks/u);
 
+        const real = path.join(tempRoot, 'real');
+        const repoDocs = path.join(repoRoot, 'docs');
+        buildDistribution(SKILLS, repoDocs, path.join(repoRoot, 'skills'), real, revision);
         for (const configured of SKILLS) {
-            const built = buildSkill(configured, path.join(repoRoot, 'docs'), path.join(tempRoot, 'real'));
-            const authored = path.join(repoRoot, 'skills', configured.name);
-            copyAuthored(authored, built.root);
-            validateReferences(built.root, readSkillMd(authored));
-            const docs = path.join(built.root, 'references', 'docs');
+            const docs = path.join(real, configured.name, 'references', 'docs');
+            const files = selectDocs(repoDocs, configured);
             const indexText = fs.readFileSync(path.join(docs, 'index.md'), 'utf8');
-            assert.equal(indexText.split('\n').filter(line => line.startsWith('- [')).length, built.files.length);
-            for (const file of built.files) {
+            assert.equal(indexText.split('\n').filter(line => line.startsWith('- [')).length, files.length);
+            for (const file of files) {
                 assert.equal(
                     fs.readFileSync(path.join(docs, file), 'utf8'),
                     stripContent(fs.readFileSync(path.join(repoRoot, 'docs', file), 'utf8'))

@@ -143,7 +143,9 @@ jobs:
       - name: Skip stale source revisions
         id: source
         run: |
-          latest=$(git -C source ls-remote origin refs/heads/master | cut -f1)
+          remote=$(git -C source ls-remote --exit-code origin refs/heads/master)
+          latest=${remote%%[[:space:]]*}
+          : "${latest:?Could not resolve Highcharts master}"
           if [ "${latest}" != "${GITHUB_SHA}" ]; then
             echo "A newer Highcharts master revision exists; skipping this publication."
             echo "current=false" >> "${GITHUB_OUTPUT}"
@@ -179,7 +181,9 @@ jobs:
             exit 0
           fi
 
-          latest=$(git -C source ls-remote origin refs/heads/master | cut -f1)
+          remote=$(git -C source ls-remote --exit-code origin refs/heads/master)
+          latest=${remote%%[[:space:]]*}
+          : "${latest:?Could not resolve Highcharts master}"
           if [ "${latest}" != "${GITHUB_SHA}" ]; then
             echo "Highcharts master advanced during publication; skipping this run."
             exit 0
