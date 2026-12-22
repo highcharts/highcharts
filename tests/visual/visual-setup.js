@@ -232,44 +232,38 @@
 
         function trackBoostRenders() {
             const seriesPrototype = Highcharts.Series.prototype;
-            if (!seriesPrototype.renderCanvas) {
+            // WebGL's renderedCanvas marks point processing, not drawing.
+            if (!seriesPrototype.canvasToSVG) {
                 return;
             }
 
-            Highcharts.addEvent(Highcharts.Series, 'renderedCanvas', function () {
+            function finishRender() {
                 const count = pendingRenders && pendingRenders.get(this);
                 if (count > 1) {
                     pendingRenders.set(this, count - 1);
                 } else if (count) {
                     pendingRenders.delete(this);
                 }
-            });
-            function startRender() {
-                if (!pendingRenders) {
-                    pendingRenders = new WeakMap();
+            }
+            Highcharts.addEvent(
+                Highcharts.Series, 'renderedCanvas', finishRender
+            );
+            // Reference builds have no canvas start event. Count before
+            // drawing because small draws also emit renderedCanvas inline.
+            Highcharts.wrap(seriesPrototype, 'renderCanvas', function (
+                proceed, ...args
+            ) {
+                // Hidden series return before drawing, without a completion.
+                if (this.visible) {
+                    if (!pendingRenders) {
+                        pendingRenders = new WeakMap();
+                    }
+                    pendingRenders.set(
+                        this, (pendingRenders.get(this) || 0) + 1
+                    );
                 }
-                pendingRenders.set(this, (pendingRenders.get(this) || 0) + 1);
-            }
-            if (seriesPrototype.canvasToSVG) {
-                // The canvas fallback has no renderCanvas start event. Wrap
-                // it before drawing, since small draws complete synchronously.
-                Highcharts.wrap(seriesPrototype, 'renderCanvas', function (
-                    proceed, ...args
-                ) {
-                    if (this.visible) {
-                        startRender.call(this);
-                    }
-                    return proceed.apply(this, args);
-                });
-            } else {
-                // WebGL emits this only after its hidden/panning early exits.
-                Highcharts.addEvent(Highcharts.Series, 'renderCanvas', function () {
-                    // WebGL skips its completion event during export.
-                    if (!this.chart.renderer.forExport) {
-                        startRender.call(this);
-                    }
-                });
-            }
+                return proceed.apply(this, args);
+            });
         }
 
         var origSetOptions = Highcharts.setOptions;

@@ -1,14 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { default as Chart } from '~code/esm/highcharts.src.js';
 
-import type ChartType from '~ts/Core/Chart/Chart.ts';
 import type GridType from '~ts/Grid/Core/Grid.ts';
 import type DashboardsType from '~ts/Dashboards/Board.ts';
 
-type HighchartsType = typeof Chart & {
-    chart: typeof ChartType.chart;
-    charts: (ChartType | undefined)[];
-};
+type HighchartsType = typeof Chart;
 
 declare global {
     const Highcharts: HighchartsType;

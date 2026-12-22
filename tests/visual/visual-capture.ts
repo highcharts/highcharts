@@ -23,9 +23,12 @@ type VisualBoard = {
 export async function captureVisualSVG(
     page: Page,
     maxAttempts = 100,
-    retryDelay = 100
+    retryDelay = 100,
+    boostAttempts = 300
 ): Promise<string> {
-    const capture = await page.evaluate(async ({ maxAttempts, retryDelay }) => {
+    const capture = await page.evaluate(async ({
+        maxAttempts, retryDelay, boostAttempts
+    }) => {
         const visualWindow = window as unknown as {
             Highcharts?: { charts?: (VisualChart | undefined)[] };
             Dashboards?: { boards: (VisualBoard | undefined)[] };
@@ -48,61 +51,73 @@ export async function captureVisualSVG(
         const getBoard = () => visualWindow.Dashboards?.boards.find(board =>
             board?.container.isConnected
         );
-        const hasPendingRenders = (chart?: VisualChart) =>
-            chart && window.HCVisualSetup?.hasPendingRenders?.(chart);
-        const isChartReady = (chart: VisualChart) =>
-            chart.hasLoaded && !hasPendingRenders(chart);
-        const isReady = () => {
+        const hasPendingDraw = (chart: VisualChart) =>
+            !!window.HCVisualSetup?.hasPendingRenders?.(chart);
+        function readiness(): 'load' | 'boost' | 'ready' {
             if (window.HCVisualSetup?.hasPendingRequests?.()) {
-                return false;
+                return 'load';
             }
             const board = getBoard();
             if (board) {
-                return board.mountedComponents.length ===
-                    board.options.components?.length &&
-                    board.mountedComponents.every(({ component }) =>
-                        component.chart ? isChartReady(component.chart) :
-                            component.grid?.isRendered
-                    );
+                const components = board.mountedComponents;
+                // A pending draw must not mask a later component's load.
+                if (
+                    components.length !== board.options.components?.length ||
+                    components.some(({ component }) => component.chart ?
+                        !component.chart.hasLoaded : !component.grid?.isRendered
+                    )
+                ) {
+                    return 'load';
+                }
+                return components.some(({ component }) =>
+                    component.chart && hasPendingDraw(component.chart)
+                ) ? 'boost' : 'ready';
             }
             const chart = getChart();
-            return chart ? isChartReady(chart) :
-                document.getElementsByTagName('svg').length;
-        };
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-            if (isReady()) {
+            if (!chart) {
+                return document.querySelector('svg') ? 'ready' : 'load';
+            }
+            if (!chart.hasLoaded) {
+                return 'load';
+            }
+            return hasPendingDraw(chart) ? 'boost' : 'ready';
+        }
+        let loadRetries = maxAttempts;
+        let boostRetries = boostAttempts;
+        for (;;) {
+            let state = readiness();
+            if (state === 'ready') {
                 // Let queued zero-delay sample updates run before capture.
                 await new Promise(resolve => setTimeout(resolve, 0));
-                if (!isReady()) {
-                    continue;
+                state = readiness();
+                if (state === 'ready') {
+                    break;
                 }
-                const board = getBoard();
-                if (board) {
-                    const container = board.boardWrapper || board.container;
-                    return {
-                        dashboard: `#${CSS.escape(container.id)}`
-                    };
+            }
+            if (state === 'boost') {
+                if (!boostRetries--) {
+                    throw new Error(
+                        `Boost rendering failed to finish within ${boostAttempts * retryDelay}ms.`
+                    );
                 }
-                const svg = comparator.getSVG(getChart());
-                if (!svg) {
-                    throw new Error('No candidate SVG found.');
-                }
-                return svg;
+            } else if (!loadRetries--) {
+                throw new Error(
+                    `Chart or data failed to load within ${maxAttempts * retryDelay}ms.`
+                );
             }
             await new Promise(resolve => setTimeout(resolve, retryDelay));
         }
         const board = getBoard();
-        if (board ? board.mountedComponents.some(({ component }) =>
-            hasPendingRenders(component.chart)
-        ) : hasPendingRenders(getChart())) {
-            throw new Error(
-                `Boost rendering failed to finish within ${maxAttempts * retryDelay}ms.`
-            );
+        if (board) {
+            const container = board.boardWrapper || board.container;
+            return { dashboard: `#${CSS.escape(container.id)}` };
         }
-        throw new Error(
-            `Chart or data failed to load within ${maxAttempts * retryDelay}ms.`
-        );
-    }, { maxAttempts, retryDelay });
+        const svg = comparator.getSVG(getChart());
+        if (!svg) {
+            throw new Error('No candidate SVG found.');
+        }
+        return svg;
+    }, { maxAttempts, retryDelay, boostAttempts });
 
     if (typeof capture === 'string') {
         return capture;

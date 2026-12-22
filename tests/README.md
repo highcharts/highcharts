@@ -183,8 +183,9 @@ Use `--no-deps` on the focused command only when the required product output is
 already built and current.
 
 **CI coverage:** The [Test tooling workflow](../.github/workflows/test-tooling.yml)
-runs `npm run test:pw:internal` for changes under `tests/internal/` and
-`tests/visual/`. The visual comparison workflow runs `visual` and does not
+runs `npm run test:pw:internal` for changes under `tests/internal/`,
+`tests/visual/`, `ts/Extensions/Boost/` and `ts/Extensions/BoostCanvas.ts`.
+The visual comparison workflow runs `visual` and does not
 execute the internal harness tests.
 
 ### Using createChart
@@ -900,9 +901,10 @@ SVG capture waits for the selected chart's load handler and Boost draws, plus
 the sample's initial XHR and fetch downloads. Other charts' Boost draws do not
 delay capture. Image markers can delay the load handler, and charts can emit
 their load event before CSV data arrives or Boost drawing finishes.
-Pending requests and Boost draws share the chart's
-10-second readiness timeout. Boost tracking starts before sample execution
-and counts synchronous and overlapping draws until each emits `renderedCanvas`.
+Pending requests share the chart's 10-second readiness timeout. Boost canvas
+drawing has a separate 30-second retry budget because large series draw in
+chunks across animation frames. Capture waits for overlapping draws but not
+for WebGL's asynchronous point processing.
 Sample cleanup aborts requests and clears render tracking. Once ready, capture
 yields to queued zero-delay sample updates and checks readiness again. Empty
 datasets remain valid.

@@ -121,7 +121,8 @@ const batchCount = Number(process.env.VISUAL_TEST_BATCHES || 1);
 function defineBatch(batch: number): void {
     test.describe.configure({
         mode: 'default',
-        timeout: 15_000,
+        // Allow for chart/data readiness, canvas drawing and comparison.
+        timeout: 45_000,
     });
 
     let page: Page | undefined;
@@ -345,19 +346,32 @@ function defineBatch(batch: number): void {
                     );
                 }
 
+                const getRuntimeError = async () => pageError ??
+                    await page.evaluate(() =>
+                        (window as VisualWindow).visualTestUnhandledRejection
+                    );
                 const captureStart = performance.now();
-                const candidateSVG = await captureVisualSVG(page);
+                const candidateSVG = await captureVisualSVG(page).catch(
+                    async (error: unknown) => {
+                        // A closed page must not replace the capture error.
+                        const runtime = await getRuntimeError().catch(
+                            () => undefined
+                        );
+                        if (runtime && error instanceof Error) {
+                            throw new Error(
+                                `${error.message}\n${runtime.stack || runtime.message}`
+                            );
+                        }
+                        throw error;
+                    }
+                );
                 test.info().annotations.push({
                     type: 'visual-capture-ms',
                     description: String(performance.now() - captureStart)
                 });
 
                 if (referenceMode || referenceFailure) {
-                    const runtimeError = pageError ?? await page.evaluate(() =>
-                        (window as VisualWindow)
-                            .visualTestUnhandledRejection
-                    );
-                    throwRuntimeError(runtimeError);
+                    throwRuntimeError(await getRuntimeError());
                     if (referenceMode) {
                         writeReference(root, visualSamplePath, candidateSVG);
                     } else {
@@ -378,11 +392,7 @@ function defineBatch(batch: number): void {
                         description: String(performance.now() - comparisonStart)
                     });
 
-                    const runtimeError = pageError ?? await page.evaluate(() =>
-                        (window as VisualWindow)
-                            .visualTestUnhandledRejection
-                    );
-                    throwRuntimeError(runtimeError);
+                    throwRuntimeError(await getRuntimeError());
 
                     if (comparison.difference) {
                         if (

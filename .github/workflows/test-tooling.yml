@@ -12,6 +12,8 @@ on:
       - 'package-lock.json'
       - 'playwright.config.ts'
       - 'tsconfig.json'
+      - 'ts/Extensions/Boost/**'
+      - 'ts/Extensions/BoostCanvas.ts'
       - 'test/karma-files.json'
       - 'test/karma-setup.js'
       - 'test/ts-node-unit-tests/**'
