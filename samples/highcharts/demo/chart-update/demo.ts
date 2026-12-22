@@ -5,7 +5,7 @@ const chart = Highcharts.chart('container', {
     subtitle: {
         text: 'Chart option: Plain | Source: ' +
             '<a href="https://www.nav.no/no/nav-og-samfunn/statistikk/arbeidssokere-og-stillinger-statistikk/helt-ledige"' +
-            'target="_blank">NAV</a>'
+            ' target="_blank">NAV</a>'
     },
     colors: [
         '#4caefe',
@@ -49,7 +49,7 @@ document.getElementById('plain').addEventListener('click', () => {
         subtitle: {
             text: 'Chart option: Plain | Source: ' +
                 '<a href="https://www.nav.no/no/nav-og-samfunn/statistikk/arbeidssokere-og-stillinger-statistikk/helt-ledige"' +
-                'target="_blank">NAV</a>'
+                ' target="_blank">NAV</a>'
         }
     });
 });
@@ -63,7 +63,7 @@ document.getElementById('inverted').addEventListener('click', () => {
         subtitle: {
             text: 'Chart option: Inverted | Source: ' +
                 '<a href="https://www.nav.no/no/nav-og-samfunn/statistikk/arbeidssokere-og-stillinger-statistikk/helt-ledige"' +
-                'target="_blank">NAV</a>'
+                ' target="_blank">NAV</a>'
         }
     });
 });
@@ -77,7 +77,7 @@ document.getElementById('polar').addEventListener('click', () => {
         subtitle: {
             text: 'Chart option: Polar | Source: ' +
                 '<a href="https://www.nav.no/no/nav-og-samfunn/statistikk/arbeidssokere-og-stillinger-statistikk/helt-ledige"' +
-                'target="_blank">NAV</a>'
+                ' target="_blank">NAV</a>'
         }
     });
 });

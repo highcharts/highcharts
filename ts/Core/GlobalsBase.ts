@@ -79,6 +79,8 @@ export interface GlobalsBase {
     /** @internal */
     readonly isChrome: boolean;
     /** @internal */
+    isDirtyPalette?: boolean;
+    /** @internal */
     readonly isFirefox: boolean;
     /** @internal */
     readonly isMS: boolean;

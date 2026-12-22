@@ -68,8 +68,7 @@ import {
     setAnimation
 } from '../Animation/AnimationUtilities.js';
 import DataTableCore from '../../Data/DataTableCore.js';
-import D from '../Defaults.js';
-const { defaultOptions } = D;
+import { defaultOptions } from '../Defaults.js';
 import F from '../Foundation.js';
 const { registerEventOptions } = F;
 import H from '../Globals.js';
@@ -881,12 +880,12 @@ class Series {
         const options = series.options,
             visible = options.visible !== false;
 
-        // Create the data table or use the one passed as option
-        this.dataTable ??= isArray(options.dataTable) ?
-            new DataTableCore() :
-            options.dataTable?.isDataTable ?
-                options.dataTable :
-                new DataTableCore(options.dataTable);
+        // Create the data table
+        this.dataTable ??= new DataTableCore(
+            isArray(options.dataTable) || options.dataTable?.isDataTable ?
+                void 0 :
+                options.dataTable
+        );
 
         /**
          * All child series that are linked to the current series through the
@@ -1185,12 +1184,6 @@ class Series {
             ),
             userPlotOptionsType = userPlotOptions[this.type] || {};
 
-        // Merge in multiple data label options from the plot option. (#21928)
-        typeOptions.dataLabels = this.mergeArrays(
-            defaultPlotOptionsType.dataLabels,
-            typeOptions.dataLabels
-        );
-
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 
@@ -1213,6 +1206,15 @@ class Series {
             zonesCopy = (zones || []).map(
                 (z): SeriesZonesOptions => ({ ...z })
             );
+
+        // Data labels may be arrays, which `merge` replaces instead of merging
+        // (#21928)
+        options.dataLabels = [
+            typeOptions.dataLabels,
+            plotOptions.series?.dataLabels,
+            userPlotOptionsType.dataLabels,
+            seriesUserOptions.dataLabels as DataLabelOptions
+        ].reduce(this.mergeArrays, defaultPlotOptionsType.dataLabels);
 
         // The tooltip options are merged between global and series specific
         // options. Importance in ascending order:
@@ -1673,7 +1675,11 @@ class Series {
         // same, update one-to-one
         } else if (equalLength && !dataSorting?.enabled) {
             for (i = 0; i < dataTable.rowCount; i++) {
-                if (!oldData[i].destroyed && !oldData[i].condemned) {
+                if (
+                    oldData[i] &&
+                    !oldData[i].destroyed &&
+                    !oldData[i].condemned
+                ) {
                     const pOptions = dataTable.getRowObject(i);
                     if (pOptions) {
                         // Remove undefined properties, but preserve explicit
@@ -1821,9 +1827,7 @@ class Series {
         series.xIncrement = null;
         delete series.xColumn;
         delete series.xColumnIsNumbers;
-        if (table !== options.dataTable) {
-            delete table.columns.x;
-        }
+        delete table.columns.x;
 
         series.colorCounter = 0; // For series with colorByPoint (#1547)
 
@@ -2195,7 +2199,8 @@ class Series {
             dataTable,
             'afterSetColumns',
             (e: ColumnEvent): void => {
-                this.setData(e.target);
+                this.setData(e.target, false);
+                queueRedraw();
             }
         );
 
@@ -3982,7 +3987,9 @@ class Series {
         // Call the afterAnimate function on animation complete (but don't
         // overwrite the animation.complete option which should be available
         // to the user).
-        if (!hasRendered) {
+        // An update during the initial animation keeps the pending timeout
+        // (#25439)
+        if (!hasRendered && series.animationTimeout === void 0) {
             // Additional time if defer is defined before afterAnimate
             // will be triggered
             if (animDuration && animOptions.defer) {
@@ -4755,7 +4762,7 @@ class Series {
      *
      * @function Highcharts.Series#update
      *
-     * @param {Highcharts.SeriesOptionsType} options
+     * @param {Partial<Highcharts.SeriesOptionsType>} options
      *        New options that will be merged with the series' existing options.
      *
      * @param {boolean} [redraw=true]
@@ -4889,6 +4896,11 @@ class Series {
         // updated, `series.options.data` has correct merged options, use it:
         if (keepPoints && options.data) {
             options.data = series.options.data;
+        }
+
+        // Keep the pending afterAnimate of the initial animation (#25439)
+        if (!series.finishedAnimating) {
+            keepProps.push('animationTimeout');
         }
 
         // Make sure preserved properties are not destroyed (#3094)

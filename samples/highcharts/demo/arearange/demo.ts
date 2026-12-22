@@ -25,11 +25,12 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://veret.gfi.uib.no/"' +
-            'target="_blank">Universitetet i Bergen</a>',
+            ' target="_blank">Universitetet i Bergen</a>',
         align: 'left'
     },
     xAxis: {
         type: 'datetime',
+        crosshair: true,
         accessibility: {
             rangeDescription: 'Range: Jan 1st 2023 to Jan 1st 2024.'
         }
@@ -41,7 +42,6 @@ Highcharts.chart('container', {
     },
     tooltip: {
         fixed: true,
-        crosshairs: true,
         shared: true,
         valueSuffix: '°C',
         xDateFormat: '%A, %b %e'

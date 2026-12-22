@@ -16,7 +16,7 @@ const chart = new Highcharts.Chart({
     },
     yAxis: {
         title: {
-            enabled: false
+            text: null
         }
     },
     tooltip: {
@@ -29,7 +29,7 @@ const chart = new Highcharts.Chart({
     subtitle: {
         text: 'Source: ' +
             '<a href="https://ofv.no/registreringsstatistikk"' +
-            'target="_blank">OFV</a>'
+            ' target="_blank">OFV</a>'
     },
     legend: {
         enabled: false
