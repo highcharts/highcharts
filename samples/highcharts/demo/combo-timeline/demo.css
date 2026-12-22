@@ -12,6 +12,14 @@ body {
 
 #container {
     height: 480px;
+    container-type: inline-size;
+}
+
+/* Hide the anniversary badge on narrow charts */
+@container (width < 530px) {
+    .highcharts-anniversary-badge {
+        display: none;
+    }
 }
 
 .highcharts-data-table table {
