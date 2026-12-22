@@ -282,7 +282,7 @@ namespace DataLabel {
      * @internal
      */
     function hasDataLabels(this: Series): boolean {
-        return mergedDataLabelOptions(this)
+        return splat(this.options.dataLabels || {})
             .some((o: DataLabelOptions|undefined): boolean|undefined =>
                 o?.enabled
             );
@@ -699,7 +699,7 @@ namespace DataLabel {
                 'var(--highcharts-background-color)'
             ),
             groupByIndex: SVGElement[] = [],
-            seriesDlOptions = mergedDataLabelOptions(series);
+            seriesDlOptions = splat(seriesOptions.dataLabels || {});
 
         // Resolve the animation
         const { animation, defer } = seriesDlOptions[0],
@@ -1117,26 +1117,6 @@ namespace DataLabel {
             }
         }
         return res;
-    }
-
-    /**
-     * Merge plotOptions and series options for dataLabels.
-     * @internal
-     */
-    function mergedDataLabelOptions(
-        series: Series
-    ): Array<DataLabelOptions> {
-        const plotOptions = series.chart.options.plotOptions;
-
-        return splat(
-            mergeArrays(
-                mergeArrays(
-                    plotOptions?.series?.dataLabels,
-                    plotOptions?.[series.type]?.dataLabels
-                ),
-                series.options.dataLabels
-            )
-        );
     }
 }
 
