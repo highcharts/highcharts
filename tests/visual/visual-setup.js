@@ -513,6 +513,11 @@
                     '#visual-test-script, #visual-test-styles, ' +
                     '[id="highcharts.css"], [id="demo.css"], #test-hc-styles'
                 ).forEach(element => element.remove());
+                // Remove any highcharts-palette styles from the document head
+                // so that the next sample respects changed defaultOptions
+                document.head.querySelectorAll(
+                    'style.highcharts-palette'
+                ).forEach(element => element.remove());
                 cleanupDataRequests();
                 restoreWrappedFunctions();
                 restoreAddedEvents();
