@@ -29,11 +29,7 @@
                 text: 'Population density per km²',
                 style: {
                     color: ( // theme
-                        Highcharts.defaultOptions &&
-                            Highcharts.defaultOptions.legend &&
-                            Highcharts.defaultOptions.legend.title &&
-                            Highcharts.defaultOptions.legend.title.style &&
-                            Highcharts.defaultOptions.legend.title.style.color
+                        Highcharts.defaultOptions?.legend?.title?.style?.color
                     ) || 'black'
                 }
             }

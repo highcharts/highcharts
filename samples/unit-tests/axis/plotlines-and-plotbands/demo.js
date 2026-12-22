@@ -950,7 +950,14 @@ QUnit.test('#14254: plotBands.acrossPanes', function (assert) {
         ],
         yAxis: [
             {
-                height: '50%'
+                height: '50%',
+                // Reaches below the pane (#6257)
+                plotBands: [
+                    {
+                        from: -100,
+                        to: 1
+                    }
+                ]
             },
             {
                 height: '50%',
@@ -988,6 +995,14 @@ QUnit.test('#14254: plotBands.acrossPanes', function (assert) {
     assert.ok(
         bands[1].height > bands[0].height,
         'plotBand with acrossPanes = true has greater height'
+    );
+
+    assert.close(
+        Number(chart.yAxis[0].plotBandClip.attr('height')),
+        chart.yAxis[0].len,
+        1,
+        '#6257: a band should be clipped to its own pane, not to the whole ' +
+            'plot area'
     );
 });
 
@@ -1295,6 +1310,205 @@ QUnit.test(
     }
 );
 
+QUnit.test(
+    '#25527: Axis update should not mutate plot lines and bands options',
+    assert => {
+        const plotBands = [{
+                id: 'band1',
+                from: 1,
+                to: 2,
+                label: { text: 'A' }
+            }, {
+                id: 'band2',
+                from: 3,
+                to: 4
+            }],
+            plotLines = [{ value: 5 }],
+            otherBands = [
+                { from: 0, to: 1 },
+                { from: 5, to: 6 },
+                { from: 6, to: 7 }
+            ],
+            snapshot = () => JSON.stringify(
+                { plotBands, plotLines, otherBands }
+            ),
+            original = snapshot(),
+            chart = Highcharts.chart('container', {
+                xAxis: { plotBands, plotLines },
+                series: [{
+                    data: [1, 3, 2, 4, 3, 5, 4]
+                }]
+            }),
+            axis = chart.xAxis[0];
+
+        // Switch from the initial set directly to another one and back
+        axis.update({ plotBands: otherBands });
+        axis.update({ plotBands });
+        assert.deepEqual(
+            axis.plotBands.map(p => [p.options.from, p.options.to]),
+            [[1, 2], [3, 4]],
+            'Initial plot bands should be restored after switching sets'
+        );
+        assert.strictEqual(
+            snapshot(),
+            original,
+            'User options should not be mutated when switching from the ' +
+            'initial set'
+        );
+
+        for (let i = 1; i <= 2; i++) {
+            axis.update({ plotBands: [], plotLines: [] });
+            assert.strictEqual(
+                axis.plotBands.length + axis.plotLines.length,
+                0,
+                `Plot lines and bands should be hidden, toggle ${i}`
+            );
+
+            axis.update({ plotBands, plotLines });
+            assert.strictEqual(
+                axis.plotBands.length,
+                2,
+                `Plot bands should be restored, toggle ${i}`
+            );
+            assert.strictEqual(
+                axis.plotLines.length,
+                1,
+                `Plot lines should be restored, toggle ${i}`
+            );
+        }
+
+        axis.update({ plotBands: otherBands });
+        axis.update({ plotBands });
+        assert.strictEqual(
+            axis.plotBands.length,
+            2,
+            'Plot bands should be restored after switching between sets'
+        );
+        assert.strictEqual(
+            snapshot(),
+            original,
+            'User options should not be mutated by axis updates'
+        );
+
+        axis.removePlotBand('band1');
+        axis.addPlotBand({ from: 6, to: 7 });
+        assert.deepEqual(
+            axis.options.plotBands.map(o => o.from),
+            [3, 6],
+            'Axis options should be kept in sync with the plot bands'
+        );
+        assert.strictEqual(
+            snapshot(),
+            original,
+            'User options should not be mutated by removePlotBand and ' +
+            'addPlotBand'
+        );
+    }
+);
+
+QUnit.test(
+    '#6257: Plot band reaching outside the axis is clipped, not fitted',
+    function (assert) {
+        const chart = Highcharts.chart('container', {
+                xAxis: {
+                    max: 8,
+                    min: 0,
+                    plotBands: [{
+                        from: 7,
+                        label: {
+                            text: 'Cut'
+                        },
+                        to: 12
+                    }]
+                },
+                yAxis: {
+                    max: 8,
+                    min: 0,
+                    plotBands: [{
+                        from: -5,
+                        to: 3
+                    }]
+                },
+                series: [{
+                    data: [1, 2, 3]
+                }]
+            }),
+            xAxis = chart.xAxis[0],
+            yAxis = chart.yAxis[0],
+            bands = xAxis.plotBands,
+            // Rendered band corners, index 1 for x and 2 for y
+            corners = (band, index) => band.svgElem.pathArray
+                .filter(segment => segment.length === 3)
+                .map(segment => segment[index]);
+
+        assert.close(
+            Math.max(...corners(bands[0], 1)),
+            xAxis.toPixels(12),
+            1,
+            'A band reaching past the max should keep its real coordinates, ' +
+                'so that a gradient fill spans the full band'
+        );
+
+        assert.ok(
+            bands[0].svgElem.element.getAttribute('clip-path'),
+            'The band should be clipped to the axis instead of being fitted'
+        );
+
+        const labelBox = bands[0].label.getBBox();
+
+        assert.ok(
+            labelBox.x + labelBox.width / 2 < xAxis.pos + xAxis.len,
+            'The label of a cut band should stay within the visible part'
+        );
+
+        assert.close(
+            Math.max(...corners(yAxis.plotBands[0], 2)),
+            yAxis.toPixels(-5),
+            1,
+            'A band on a vertical axis should keep its real coordinates too'
+        );
+
+        chart.setSize(400, 300, false);
+
+        assert.close(
+            Number(xAxis.plotBandClip.attr('width')),
+            xAxis.len,
+            1,
+            'The clip should follow the axis when the chart is resized'
+        );
+    }
+);
+
+QUnit.test(
+    '#6257: Plot band clip across a scrollable plot area',
+    function (assert) {
+        const chart = Highcharts.chart('container', {
+                chart: {
+                    height: 300,
+                    scrollablePlotArea: {
+                        minHeight: 500
+                    }
+                },
+                xAxis: {
+                    plotBands: [{
+                        from: -1,
+                        to: 2
+                    }]
+                },
+                series: [{
+                    data: [1, 2, 3]
+                }]
+            }),
+            axis = chart.xAxis[0];
+
+        assert.ok(
+            Number(axis.plotBandClip.attr('height')) >=
+                chart.plotTop + chart.plotHeight,
+            'The clip should not cut the band where the plot area reaches ' +
+                'below the chart height'
+        );
+    }
+);
 QUnit.test('Plot band labels', function (assert) {
     let chart;
     const options = {

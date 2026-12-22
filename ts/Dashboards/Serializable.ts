@@ -72,11 +72,10 @@ interface Serializable<T extends AnyRecord, TJSON extends JSON<string>> {
  * Contains the toolset to serialize class instance to JSON and deserialize JSON
  * to class instances.
  * @internal
- * @private
  */
 
 /**
- * @private
+ * @internal
  */
 export interface Helper<T extends AnyRecord, TJSON extends JSON<string>> {
 
@@ -144,12 +143,14 @@ export interface JSON<T extends string> extends JSONObject {
 /**
  * Registry of serializable classes.
  */
-const classRegistry: Record<string, Serializable<AnyRecord, JSON<string>>> = {};
+const classRegistry: Record<string, Serializable<AnyRecord, JSON<string>>> =
+    Object.create(null);
 
 /**
  * Registry of function sets.
  */
-const helperRegistry: Record<string, Helper<AnyRecord, JSON<string>>> = {};
+const helperRegistry: Record<string, Helper<AnyRecord, JSON<string>>> =
+    Object.create(null);
 
 /* *
  *

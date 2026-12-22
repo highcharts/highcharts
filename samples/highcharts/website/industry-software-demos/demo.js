@@ -936,7 +936,9 @@ function react() {
     Highcharts.chart('container', {
         chart: {
             type: 'bubble',
-            plotBorderWidth: 1
+            plotBorderWidth: 1,
+            // Matches #container.react in demo.css (code panel sits below)
+            height: 260
         },
         title: {
             text: 'Simple Bubble Chart'
@@ -956,7 +958,7 @@ function react() {
         series: [
             {
                 type: 'bubble',
-                name: 'Blue bubbles',
+                name: 'Series 1',
                 data: [
                     [9, 81, 63],
                     [98, 5, 89],
@@ -976,7 +978,7 @@ function react() {
             },
             {
                 type: 'bubble',
-                name: 'Purple bubbles',
+                name: 'Series 2',
                 data: [
                     [42, 38, 20],
                     [6, 18, 1],
@@ -1255,12 +1257,16 @@ function areaRace() {
         const series = chart.series,
             labels = chart.annotations[0].labels,
             yearIndex = input.value - startYear,
-            dataLength = series[0].options.data.length;
+            // options.data is nulled in the data.complete callback, and
+            // newer Highcharts no longer fills it in, so use the live points
+            dataLength = series[0].data.length;
 
         // If slider moved back in time
         if (yearIndex < dataLength - 1) {
             for (let i = 0; i < series.length; i++) {
-                const seriesData = series[i].options.data.slice(0, yearIndex);
+                const seriesData = series[i].data
+                    .slice(0, yearIndex)
+                    .map(point => point.y);
                 series[i].setData(seriesData, false);
             }
         }

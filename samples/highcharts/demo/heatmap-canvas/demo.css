@@ -14,10 +14,6 @@ body {
     color: var(--highcharts-neutral-color-100);
 }
 
-#csv {
-    display: none;
-}
-
 .highcharts-figure {
     min-width: 360px;
     max-width: 1000px;

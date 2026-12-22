@@ -73,12 +73,8 @@ Highcharts.chart('container', {
 You will find examples of how to use `CountryAndRegionExposure` converter in
 our demos.
 
-- **Highcharts Core + Morningstar Country and Region Exposure**
+- [Highcharts Core + Morningstar Country and Region Exposure](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/stock/financial/dws-region-breakdown-chart/)
 
 ## Morningstar API Reference
 
-For more details, see [Morningstar's Investment Details API].
-
-<!-- Links -->
-[Morningstar's Investment Details API]:
-https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/investment-details---managed-investments/overview
+For more details, see [Morningstar's Investment Details API](https://developer.morningstar.com/direct-web-services/documentation/direct-web-services/investment-details---managed-investments/overview).

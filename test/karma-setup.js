@@ -1,10 +1,10 @@
 /* eslint-env browser */
 /* eslint-disable */
-/* global __karma__, Highcharts, Promise, QUnit */
+/* global Highcharts, Promise, QUnit */
 
 
 /**
- * This file runs in the browser as setup for the karma tests.
+ * This file runs in the browser as setup for the QUnit tests.
  */
 
 var VERBOSE = false;
@@ -145,6 +145,9 @@ Highcharts.setOptions({
 
 });
 Highcharts.clonedDefaultOptions = deepClone(Highcharts.defaultOptions);
+var warmOriginalTime = window.__qunitWarmState && Highcharts.time;
+var warmOriginalTemplates = warmOriginalTime && window.TestTemplate &&
+    { ...TestTemplate.templates };
 Highcharts.callbacksRaw = Highcharts.Chart.prototype.callbacks.slice(0);
 Highcharts.radialDefaultOptionsRaw =
     JSON.stringify(Highcharts.RadialAxis.radialDefaultOptions);
@@ -276,7 +279,7 @@ function resetDefaultOptions(testName) {
                 deleteAddedProperties(copy[key], original[key]);
             } else if (
                 // functions are not saved in defaultOptionsRaw
-                typeof value !== 'function' &&
+                (warmOriginalTime || typeof value !== 'function') &&
                 !(key in original)
             ) {
                 delete copy[key];
@@ -293,6 +296,11 @@ function resetDefaultOptions(testName) {
     delete Highcharts.defaultOptions.global.getTimezoneOffset;
     delete Highcharts.defaultOptions.time.getTimezoneOffset;
 
+    if (warmOriginalTime) {
+        // The templates retain the original Time object across samples.
+        Highcharts.time = warmOriginalTime;
+        warmOriginalTime.options = {};
+    }
     Highcharts.setOptions(Highcharts.merge(
         defaultOptionsClonedFromOriginal
     ));
@@ -303,10 +311,29 @@ function resetDefaultOptions(testName) {
 
     // Create a new Time instance to avoid state leaks related to time and the
     // legacy global options
-    Highcharts.time = new Highcharts.Time(Highcharts.merge(
-        Highcharts.defaultOptions.global,
-        Highcharts.defaultOptions.time
-    ));
+    if (!warmOriginalTime) {
+        Highcharts.time = new Highcharts.Time(Highcharts.merge(
+            Highcharts.defaultOptions.global,
+            Highcharts.defaultOptions.time
+        ));
+    }
+}
+
+function resetQUnitSample() {
+    // Template charts can survive the per-case teardown within a sample.
+    Highcharts.charts.slice().forEach(function (chart) {
+        if (chart && chart.renderer) {
+            chart.destroy();
+        }
+    });
+    Highcharts.charts.length = 0;
+    if (warmOriginalTemplates) {
+        TestTemplate.templates = { ...warmOriginalTemplates };
+    }
+    Math.randomCursor = 0;
+    delete window.highchartsCSS;
+    Highcharts.Chart.prototype.callbacks = Highcharts.callbacksRaw.slice();
+    resetDefaultOptions();
 }
 
 
@@ -317,7 +344,7 @@ var wrappedFunctions = [];
 var origAddEvent = Highcharts.addEvent;
 var addedEvents = [];
 
-if (window.QUnit) {
+function installQUnitHooks() {
     // Fix the number localization in IE
     if (
         /msie/.test(navigator.userAgent) &&
@@ -592,117 +619,8 @@ if (window.QUnit) {
     });
 }
 
-/**
- * Vanilla request for fetching an url using GET.
- * @param {String} url to fetch
- * @param {Function} callback to call when done.
- */
-function xhrLoad(url, callback) {
-    var xhr = new XMLHttpRequest();
-
-    xhr.onreadystatechange = function () {
-        if (xhr.readyState === 4) {
-            callback(xhr);
-        }
-    };
-    xhr.open('GET', url, true);
-    xhr.send();
-}
-
-function loadReferenceSVG(path) {
-    return new Promise(function (resolve, reject) {
-        var remotelocation = __karma__.config.cliArgs && __karma__.config.cliArgs.remotelocation;
-        // Handle reference, load SVG from bucket or file
-        var url = 'base/samples/' + path + '/reference.svg';
-        if (remotelocation) {
-            url = 'http://' + remotelocation + '.s3.eu-central-1.amazonaws.com/visualtests/reference/latest/' + path + '/reference.svg';
-        }
-        xhrLoad(url, function onXHRDone(xhr) {
-            if (xhr.status === 200) {
-                var svg = xhr.responseText;
-                resolve(svg);
-            } else {
-                var errMsg = 'Unable to load svg for test ' + path + ' found. Skipping comparison.'
-                    + ' Status returned is ' + xhr.status + ' ' + xhr.statusText + '.';
-                reject(new Error(errMsg));
-            }
-        });
-    })
-}
-
-/**
- *  Creates a SVG snapshot of the chart and sends to karma for storage.
- *
- * @param  {string} svg The chart svg
- * @param  {string} path of the sample/test
- */
-function saveSVGSnapshot(svg, path) {
-    if (svg) {
-        __karma__.info({
-            filename: './samples/' + path,
-            data: svg
-        });
-    }
-}
-
-/**
- * Get a PNG image or image data from the chart SVG
- * and compares it with a reference svg already stored on the system.
- *
- * @param  {Object} chart The chart instance
- * @param  {String} path  The sample path
- * @return {String}       The image data
- */
-function compareToReference(chart, path) { // eslint-disable-line no-unused-vars
-    return new Promise(function (resolve, reject) {
-
-        var candidateSVG = VisualComparator.getSVG(chart);
-        if (!candidateSVG || !path) {
-            reject(new Error('No candidate SVG found for path: ' + path));
-        }
-
-        var referenceCanvas = VisualComparator.createCanvas('reference');
-        var candidateCanvas = VisualComparator.createCanvas('candidate');
-        var candidatePixels = VisualComparator.svgToPixels(
-            candidateSVG,
-            candidateCanvas
-        );
-
-        loadReferenceSVG(path)
-            .then(function (referenceSVG) {
-                return Promise
-                    .all([
-                        VisualComparator.svgToPixels(referenceSVG, referenceCanvas),
-                        candidatePixels
-                    ])
-                    .catch(function (err) {
-                        reject(err);
-                    });
-            })
-            .then(function (pixelsInFile) {
-                var referencePixels = pixelsInFile[0];
-                var candidatePixels = pixelsInFile[1];
-                var diff = VisualComparator.compare(
-                    referencePixels,
-                    candidatePixels
-                );
-
-                if (diff !== 0) {
-                    saveSVGSnapshot(candidateSVG, path + '/candidate.svg');
-
-                    __karma__.info({
-                        filename: './samples/' + path + '/diff.gif',
-                        canvasWidth: VisualComparator.CANVAS_WIDTH,
-                        canvasHeight: VisualComparator.CANVAS_HEIGHT,
-                        frames: [
-                            referencePixels,
-                            candidatePixels
-                        ]
-                    });
-                }
-                resolve(diff);
-            })
-    });
+if (window.QUnit) {
+    installQUnitHooks();
 }
 
 function replaceProtos() {

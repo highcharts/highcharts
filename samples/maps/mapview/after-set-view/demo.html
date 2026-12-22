@@ -1,0 +1,17 @@
+<script src="https://code.highcharts.com/maps/highmaps.js"></script>
+<script src="https://code.highcharts.com/maps/modules/accessibility.js"></script>
+
+<div id="container"></div>
+<div class="camera-controls">
+    <button id="play" type="button" disabled>Play</button>
+    <button id="reset" type="button" disabled>Reset</button>
+    <button id="zoom-in" type="button" disabled>Zoom in</button>
+    <button id="zoom-out" type="button" disabled>Zoom out</button>
+    <p id="status" role="status">Loading map…</p>
+</div>
+<p id="camera-description" class="highcharts-description">
+    Play to fly to Paris. Pause holds the current view. The demo uses
+    <code>afterSetView</code> to stop the flight when you pan or zoom.
+    Drag the map or use the arrow keys while a zoom button has focus to pan.
+    Reset returns to the starting view.
+</p>

@@ -1,0 +1,15 @@
+---
+name: Row selection
+authors:
+  - Dawid Dragula
+js_wrap: b
+alt_text: >-
+  Data grid where selected rows are summed up in a panel above the grid
+tags:
+  - Highcharts Grid demo
+categories:
+  - General:
+        priority: 95
+use_png_thumbnail: true
+is_pro: true
+...
