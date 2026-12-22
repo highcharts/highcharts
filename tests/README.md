@@ -887,19 +887,20 @@ the recorded URL, method and POST body, including portfolios sharing an endpoint
 See the [fixture provenance](visual/data/README.md) before refreshing those
 responses.
 
-Dashboard capture waits for pending XHR requests and for every chart and Grid
-component to finish its initial render. It embeds a screenshot of the complete
-dashboard in the SVG artifact, covering HTML grids as well as charts. Sample
+Dashboard capture waits for pending XHR requests, initial chart and Grid
+renders, and Boost draws in its chart components. It embeds a screenshot of
+the complete dashboard in the SVG artifact, covering HTML grids and charts. Sample
 cleanup removes sample scripts and styles, including styled-mode CSS, destroys
 the dashboard and its components before restoring chart state, and cancels
 sample timeouts and animation frames. This prevents earlier styles from
 affecting later renders on a reused page. The sample date stays fixed while
 native timers continue to run.
 
-SVG capture waits for the selected chart's load handler, the sample's initial
-XHR and fetch downloads, and Boost draws to finish. Image markers can delay the
-load handler, and charts can emit their load event before CSV data arrives or
-Boost drawing finishes. Pending requests and Boost draws share the chart's
+SVG capture waits for the selected chart's load handler and Boost draws, plus
+the sample's initial XHR and fetch downloads. Other charts' Boost draws do not
+delay capture. Image markers can delay the load handler, and charts can emit
+their load event before CSV data arrives or Boost drawing finishes.
+Pending requests and Boost draws share the chart's
 10-second readiness timeout. Boost tracking starts before sample execution
 and counts synchronous and overlapping draws until each emits `renderedCanvas`.
 Sample cleanup aborts requests and clears render tracking. Once ready, capture

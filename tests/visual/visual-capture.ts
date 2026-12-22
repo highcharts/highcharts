@@ -5,6 +5,7 @@ type VisualChart = {
     hasLoaded?: boolean;
     renderTo?: HTMLElement;
     renderer?: { forExport?: boolean };
+    series: object[];
 };
 
 type VisualBoard = {
@@ -47,6 +48,10 @@ export async function captureVisualSVG(
         const getBoard = () => visualWindow.Dashboards?.boards.find(board =>
             board?.container.isConnected
         );
+        const hasPendingRenders = (chart?: VisualChart) =>
+            chart && window.HCVisualSetup?.hasPendingRenders?.(chart);
+        const isChartReady = (chart: VisualChart) =>
+            chart.hasLoaded && !hasPendingRenders(chart);
         const isReady = () => {
             if (window.HCVisualSetup?.hasPendingRequests?.()) {
                 return false;
@@ -56,14 +61,13 @@ export async function captureVisualSVG(
                 return board.mountedComponents.length ===
                     board.options.components?.length &&
                     board.mountedComponents.every(({ component }) =>
-                        component.chart?.hasLoaded || component.grid?.isRendered
+                        component.chart ? isChartReady(component.chart) :
+                            component.grid?.isRendered
                     );
             }
             const chart = getChart();
-            return !window.HCVisualSetup?.hasPendingRequests?.() &&
-                !window.HCVisualSetup?.hasPendingRenders?.() &&
-                (chart ? chart.hasLoaded :
-                    document.getElementsByTagName('svg').length);
+            return chart ? isChartReady(chart) :
+                document.getElementsByTagName('svg').length;
         };
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
             if (isReady()) {
@@ -87,7 +91,10 @@ export async function captureVisualSVG(
             }
             await new Promise(resolve => setTimeout(resolve, retryDelay));
         }
-        if (window.HCVisualSetup?.hasPendingRenders?.()) {
+        const board = getBoard();
+        if (board ? board.mountedComponents.some(({ component }) =>
+            hasPendingRenders(component.chart)
+        ) : hasPendingRenders(getChart())) {
             throw new Error(
                 `Boost rendering failed to finish within ${maxAttempts * retryDelay}ms.`
             );

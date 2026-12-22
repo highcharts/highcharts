@@ -17,7 +17,7 @@
         var originalSend = window.XMLHttpRequest.prototype.send;
         var originalFetch = window.fetch;
         var pendingRequests = new Set();
-        var pendingRenders = new Map();
+        var pendingRenders;
 
         function trackTimers() {
             window.setTimeout = function (...args) {
@@ -231,29 +231,24 @@
         };
 
         function trackBoostRenders() {
-            pendingRenders = new Map();
-            const renders = pendingRenders;
             const seriesPrototype = Highcharts.Series.prototype;
             if (!seriesPrototype.renderCanvas) {
                 return;
             }
 
             Highcharts.addEvent(Highcharts.Series, 'renderedCanvas', function () {
-                const remaining = (renders.get(this) || 0) - 1;
-                if (remaining > 0) {
-                    renders.set(this, remaining);
-                } else {
-                    renders.delete(this);
-                }
-            });
-            Highcharts.addEvent(Highcharts.Series, 'destroy', function (event) {
-                // Series.update reuses this object while its old draw continues.
-                if (!event.keepEventsForUpdate) {
-                    renders.delete(this);
+                const count = pendingRenders && pendingRenders.get(this);
+                if (count > 1) {
+                    pendingRenders.set(this, count - 1);
+                } else if (count) {
+                    pendingRenders.delete(this);
                 }
             });
             function startRender() {
-                renders.set(this, (renders.get(this) || 0) + 1);
+                if (!pendingRenders) {
+                    pendingRenders = new WeakMap();
+                }
+                pendingRenders.set(this, (pendingRenders.get(this) || 0) + 1);
             }
             if (seriesPrototype.canvasToSVG) {
                 // The canvas fallback has no renderCanvas start event. Wrap
@@ -563,7 +558,7 @@
                     '[id="highcharts.css"], [id="demo.css"], #test-hc-styles'
                 ).forEach(element => element.remove());
                 cleanupDataRequests();
-                pendingRenders.clear();
+                pendingRenders = null;
                 restoreWrappedFunctions();
                 restoreAddedEvents();
                 if (cleanupMode === 'strict') {
@@ -579,8 +574,10 @@
             hasPendingRequests() {
                 return pendingRequests.size > 0;
             },
-            hasPendingRenders() {
-                return pendingRenders.size > 0;
+            hasPendingRenders(chart) {
+                // Updates reuse the series; removals drop it from chart.series.
+                return !!pendingRenders &&
+                    chart.series.some(series => pendingRenders.has(series));
             },
             configure,
             deepClone,
