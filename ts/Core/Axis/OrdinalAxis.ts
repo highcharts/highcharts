@@ -35,7 +35,6 @@ import {
     defined,
     isString,
     isNumber,
-    pick,
     css,
     addEvent
 } from '../../Shared/Utilities.js';
@@ -119,7 +118,7 @@ namespace OrdinalAxis {
             startOfWeek: number,
             positions?: Array<number>|TypedArray,
             closestDistance?: number,
-            findHigherRanks?: boolean
+            findBoundaryTicks?: boolean
         ): TickPositionsArray;
 
         /** @internal */
@@ -168,7 +167,6 @@ namespace OrdinalAxis {
                 'foundExtremes',
                 onAxisFoundExtremes
             );
-            addEvent(AxisClass, 'afterSetScale', onAxisAfterSetScale);
             addEvent(
                 AxisClass,
                 'initialAxisTranslation',
@@ -201,10 +199,10 @@ namespace OrdinalAxis {
         startOfWeek?: number,
         positions: Array<number> = [],
         closestDistance: number = 0,
-        findHigherRanks?: boolean
+        findBoundaryTicks?: boolean
     ): TickPositionsArray {
 
-        const higherRanks = {} as Record<string, string>,
+        const boundaryTicks = {} as Record<string, string>,
             tickPixelIntervalOption = this.options.tickPixelInterval,
             time = this.chart.time,
             // Record all the start positions of a segment, to use when
@@ -212,7 +210,7 @@ namespace OrdinalAxis {
             segmentStarts = [];
         let end,
             segmentPositions,
-            hasCrossedHigherRank,
+            hasCrossedBoundary,
             info,
             outsideMax,
             start = 0,
@@ -294,9 +292,9 @@ namespace OrdinalAxis {
         if (segmentPositions) {
             info = (segmentPositions as any).info;
 
-            // Optionally identify ticks with higher rank, for example
+            // Optionally identify ticks with boundary, for example
             // when the ticks have crossed midnight.
-            if (findHigherRanks && info.unitRange <= timeUnits.hour) {
+            if (findBoundaryTicks && info.unitRange <= timeUnits.hour) {
                 end = groupPositions.length - 1;
 
                 // Compare points two by two
@@ -305,17 +303,17 @@ namespace OrdinalAxis {
                         time.dateFormat('%d', groupPositions[start]) !==
                         time.dateFormat('%d', groupPositions[start - 1])
                     ) {
-                        higherRanks[groupPositions[start]] = 'day';
-                        hasCrossedHigherRank = true;
+                        boundaryTicks[groupPositions[start]] = 'day';
+                        hasCrossedBoundary = true;
                     }
                 }
 
                 // If the complete array has crossed midnight, we want
-                // to mark the first positions also as higher rank
-                if (hasCrossedHigherRank) {
-                    higherRanks[groupPositions[0]] = 'day';
+                // to mark the first positions also as boundary
+                if (hasCrossedBoundary) {
+                    boundaryTicks[groupPositions[0]] = 'day';
                 }
-                info.higherRanks = higherRanks;
+                info.boundaryTicks = boundaryTicks;
             }
 
             // Save the info
@@ -328,7 +326,7 @@ namespace OrdinalAxis {
         // Don't show ticks within a gap in the ordinal axis, where the
         // space between two points is greater than a portion of the tick
         // pixel interval
-        if (findHigherRanks && defined(tickPixelIntervalOption)) {
+        if (findBoundaryTicks && defined(tickPixelIntervalOption)) {
 
             const length = groupPositions.length,
                 translatedArr = [],
@@ -375,11 +373,11 @@ namespace OrdinalAxis {
                     (medianDistance === null || distance < medianDistance * 0.8)
                 ) {
 
-                    // Is this a higher ranked position with a normal
+                    // Is this a boundary position with a normal
                     // position to the right?
                     if (
-                        higherRanks[groupPositions[i]] &&
-                        !higherRanks[groupPositions[i + 1]]
+                        boundaryTicks[groupPositions[i]] &&
+                        !boundaryTicks[groupPositions[i + 1]]
                     ) {
 
                         // Yes: remove the lower ranked neighbor to the right
@@ -572,22 +570,6 @@ namespace OrdinalAxis {
         }
     }
 
-    /**
-     * For ordinal axis, that loads data async, redraw axis after data is
-     * loaded. If we don't do that, axis will have the same extremes as
-     * previously, but ordinal positions won't be calculated. See #10290
-     * @internal
-     */
-    function onAxisAfterSetScale(this: Axis): void {
-        const axis = this;
-
-        if (axis.horiz && !axis.isDirty) {
-            axis.isDirty = axis.isOrdinal &&
-                axis.chart.navigator &&
-                !(axis.chart.navigator as any).adaptToUpdatedData;
-        }
-    }
-
     /** @internal */
     function onAxisInitialAxisTranslation(this: Axis): void {
         const axis = this;
@@ -628,7 +610,7 @@ namespace OrdinalAxis {
             (!e.touches || e.touches.length <= 1)
         ) {
 
-            const mouseDownX = chart.mouseDownX,
+            const { lastPanX = 0 } = chart,
                 extremes = xAxis.getExtremes(),
                 dataMin = extremes.dataMin,
                 dataMax = extremes.dataMax,
@@ -645,7 +627,7 @@ namespace OrdinalAxis {
                 ),
                 // How many ordinal units did we move?
                 movedUnits = Math.round(
-                    ((mouseDownX as any) - chartX) / pointPixelWidth
+                    (lastPanX - chartX) / pointPixelWidth
                 ),
                 // Get index of all the chart's points
                 extendedOrdinalPositions = xAxis.ordinal.getExtendedPositions(),
@@ -665,12 +647,18 @@ namespace OrdinalAxis {
                 (min <= dataMin && movedUnits <= 0) ||
                 (max >= dataMax + overscroll && movedUnits >= 0)
             ) {
-                e.preventDefault();
-                return;
-            }
+                // At the x-axis data edge, with vertical panning enabled, fall
+                // back to the base pan so the y-axis can still be panned,
+                // otherwise block panning past the edge, #24716
+                if (panning && /y/.test(panning.type)) {
+                    runBase = true;
+                } else {
+                    e.preventDefault();
+                    return;
+                }
 
             // We have an ordinal axis, but the data is equally spaced
-            if (!extendedAxis.ordinal.positions) {
+            } else if (!extendedAxis.ordinal.positions) {
                 runBase = true;
 
             } else if (Math.abs(movedUnits) > 1) {
@@ -736,7 +724,7 @@ namespace OrdinalAxis {
                     );
                 }
 
-                chart.mouseDownX = chartX; // Set new reference for next run
+                chart.lastPanX = chartX; // Set new reference for next run
                 css(chart.container, { cursor: 'move' });
             }
 
@@ -1009,10 +997,7 @@ namespace OrdinalAxis {
 
                         overscrollPointsRange = Math.min(
                             overscrollPointsRange,
-                            pick(
-                                // Check for a single-point series:
-                                series.closestPointRange,
-                                overscrollPointsRange
+                            (series.closestPointRange ?? overscrollPointsRange
                             )
                         );
 
@@ -1155,10 +1140,9 @@ namespace OrdinalAxis {
                     ordinal.offset = min - (minIndex * slope);
 
                 } else {
-                    ordinal.overscrollPointsRange = pick(
-                        axis.closestPointRange,
-                        ordinal.overscrollPointsRange
-                    );
+                    ordinal.overscrollPointsRange =
+                        axis.closestPointRange ??
+                        ordinal.overscrollPointsRange;
                     ordinal.positions = axis.ordinal.slope = ordinal.offset =
                         void 0;
                 }
@@ -1288,17 +1272,24 @@ namespace OrdinalAxis {
                         groupPixelWidth: series.groupPixelWidth,
                         destroyGroupedData: H.noop,
                         getColumn: series.getColumn,
+                        getX: H.noop,
                         applyGrouping: series.applyGrouping,
                         getProcessedData: series.getProcessedData,
                         reserveSpace: series.reserveSpace,
                         visible: series.visible
                     } as any;
 
-                    const xData = series.getColumn('x').concat(
-                        withOverscroll ?
-                            ordinal.getOverscrollPositions() :
-                            []
-                    );
+                    const xColumn = series.getColumn('x'),
+                        xData = (
+                            // No concat on TypedArrays, use Array.from
+                            Array.isArray(xColumn) ?
+                                xColumn :
+                                Array.from(xColumn) as number[]
+                        ).concat(
+                            withOverscroll ?
+                                ordinal.getOverscrollPositions() :
+                                []
+                        );
                     fakeSeries.dataTable = new DataTableCore({
                         columns: {
                             x: xData
@@ -1547,10 +1538,13 @@ namespace OrdinalAxis {
                     overscrollPercentage : number
                 ): number {
 
-                    return pick(
-                        ordinal.originalOrdinalRange,
-                        defined(axis.dataMax) && defined(axis.dataMin) ?
-                            axis.dataMax - axis.dataMin : 0
+                    return (
+                        ordinal.originalOrdinalRange ??
+                        (
+                            defined(axis.dataMax) && defined(axis.dataMin) ?
+                                axis.dataMax - axis.dataMin :
+                                0
+                        )
                     ) * overscrollPercentage;
 
                 };

@@ -48,11 +48,12 @@ interface ParallelCoordinatesOptions {
      * @since    6.0.0
      * @product  highcharts
      * @requires modules/parallel-coordinates
+     * @default  false
      */
     parallelCoordinates?: boolean;
 
     /**
-     * Common options for all yAxes rendered in a parallel coordinates plot.
+     * Common options for all y axes rendered in a parallel coordinates plot.
      * This feature requires `modules/parallel-coordinates.js`.
      *
      * The default options are:
@@ -92,7 +93,6 @@ interface ParallelAxesOptions extends DeepPartial<Omit<
     | 'id'
     | 'gridLineColor'
     | 'gridLineDashStyle'
-    | 'gridLineWidth'
     | 'minorGridLineColor'
     | 'minorGridLineDashStyle'
     | 'minorGridLineWidth'

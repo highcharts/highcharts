@@ -3,8 +3,6 @@
  */
 
 
-const FS = require('node:fs');
-const FSP = require('node:fs/promises');
 const Gulp = require('gulp');
 const Path = require('node:path');
 
@@ -46,32 +44,76 @@ async function scriptsWebpack() {
         };
     }
 
-    if (FS.existsSync('webpack.log')) {
-        await FSP.rm('webpack.log');
-    }
-
-    let config;
-    let log = '';
-
     for (const productName of Object.keys(configs)) {
-        config = Path.join('tools', 'webpacks', configs[productName]);
+        const config = Path.join('tools', 'webpacks', configs[productName]);
+        const webpackCommand = `npx webpack -c ${config} --no-color`;
 
         if (argv.verbose) {
             LogLib.warn(config);
         }
 
-        log += await ProcessLib.exec(
-            `npx webpack -c ${config} --no-color`,
-            {
-                maxBuffer: 1024 * 1024,
-                silent: argv.verbose ? 1 : 2,
-                timeout: 60000
+        try {
+            await ProcessLib.exec(
+                webpackCommand,
+                {
+                    maxBuffer: 8 * 1024 * 1024,
+                    silent: argv.verbose ? 0 : 2,
+                    timeout: 60000
+                }
+            );
+        } catch (error) {
+            const stderr = (
+                error &&
+                typeof error.stderr === 'string' &&
+                error.stderr.trim()
+            ) ? error.stderr.trim() : '';
+            const stdout = (
+                error &&
+                typeof error.stdout === 'string' &&
+                error.stdout.trim()
+            ) ? error.stdout.trim() : '';
+            const detail = stderr || stdout;
+
+            if (detail) {
+                const detailLines = detail.split(/\r?\n/u);
+                const maxLines = 200;
+                const excerpt = detailLines.slice(-maxLines).join('\n');
+
+                LogLib.failure(
+                    `Webpack failed for ${productName} (${config}). ` +
+                    `Showing last ${Math.min(detailLines.length, maxLines)} line(s):`
+                );
+                process.stderr.write(`${excerpt}\n`);
+            } else {
+                LogLib.failure(
+                    `Webpack failed for ${productName} (${config}), ` +
+                    'but no compiler output was captured.'
+                );
             }
-        );
 
+            LogLib.warn(
+                'Re-running failed webpack command with detailed diagnostics...'
+            );
+
+            try {
+                await ProcessLib.exec(
+                    (
+                        `${webpackCommand} --bail ` +
+                        '--stats errors-warnings'
+                    ),
+                    {
+                        maxBuffer: 8 * 1024 * 1024,
+                        silent: 0,
+                        timeout: 60000
+                    }
+                );
+            } catch {
+                // Ignore: this run is only for interactive diagnostics.
+            }
+
+            throw error;
+        }
     }
-
-    await FSP.writeFile('webpack.log', log, { flag: 'a' }); // 'a' - append
 
     LogLib.success('Finished packing.');
 }

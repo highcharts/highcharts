@@ -2,14 +2,14 @@
     /* -------------------------------------------------------------
      Defaults (internal base tokens)
      ------------------------------------------------------------- */
-    --ig-input-padding-base: var(--hcg-input-padding, 5px);
+    --ig-input-padding-base: var(--hcg-input-padding, 0);
     --ig-input-color-base: var(--hcg-input-color, inherit);
     --ig-input-text-align-base: var(--hcg-input-text-align, var(--ig-text-align));
     --ig-input-border-radius-base: var(--hcg-input-border-radius, 0);
     --ig-input-border-width-base: var(--hcg-input-border-width, 1px);
     --ig-input-border-style-base: var(--hcg-input-border-style, solid);
     --ig-input-border-color-base: var(--hcg-input-border-color, currentColor);
-    --ig-input-background-base: var(--hcg-input-background, var(--highcharts-background-color));
+    --ig-input-background-base: var(--hcg-input-background, transparent);
     --ig-input-hover-color-base: var(--hcg-input-hover-color, var(--ig-input-color-base));
     --ig-input-hover-background-base: var(--hcg-input-hover-background, var(--ig-input-background-base));
     --ig-input-hover-border-color-base: var(--hcg-input-hover-border-color, var(--ig-input-border-color-base));
@@ -83,8 +83,14 @@
         --ig-input-hover-background: var(--hcg-pagination-input-hover-background, var(--hcg-input-hover-background, var(--hcg-pagination-input-background, var(--ig-input-background-base))));
         --ig-input-hover-border-color: var(--hcg-pagination-input-hover-border-color, var(--hcg-input-hover-border-color, var(--hcg-pagination-input-border-color, var(--ig-input-border-color-base))));
     }
+}
 
-    :where(.hcg-input) {
+/*
+ * Surface application only when themed — utilities win with theme: ''.
+ * Two classes, to beat page rules such as `input[type="text"]`.
+ */
+.hcg-themed {
+    .hcg-input {
         font-weight: var(--ig-input-font-weight);
         font-size: var(--ig-input-font-size);
         font-family: var(--ig-input-font-family);
@@ -105,10 +111,21 @@
 
         &:focus-visible {
             box-shadow: var(--ig-input-focus-ring);
+            border-color: transparent;
         }
 
-        &[type="checkbox"]:checked::before {
-            background-color: currentColor;
+        &[type="checkbox"] {
+            appearance: none;
+
+            &:checked::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                margin: 0.05em;
+                background-color: currentColor;
+                mask: center/contain no-repeat;
+                mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E");
+            }
         }
     }
 }

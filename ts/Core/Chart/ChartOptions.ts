@@ -25,6 +25,8 @@ import type CSSObject from '../Renderer/CSSObject';
 import type { GeoJSON, TopoJSON } from '../../Maps/GeoJSON';
 import type { HTMLDOMElement } from '../Renderer/DOMElementType';
 import type { NumberFormatterCallbackFunction } from '../Options';
+import type { PointerEvent } from '../PointerEvent';
+import type Series from '../Series/Series';
 import type { SeriesTypeOptions } from '../Series/SeriesType';
 import type ShadowOptionsObject from '../Renderer/ShadowOptionsObject';
 import type SVGAttributes from '../Renderer/SVG/SVGAttributes';
@@ -39,7 +41,6 @@ import type SVGAttributes from '../Renderer/SVG/SVGAttributes';
 declare module './ChartBase'{
     interface ChartBase {
         marginRight: ChartOptions['marginRight'];
-        polar: ChartOptions['polar'];
     }
 }
 
@@ -61,6 +62,17 @@ export interface ChartAddSeriesEventObject {
     preventDefault: Function;
     target: Chart;
     type: 'addSeries';
+}
+
+export interface ChartAfterAddSeriesCallbackFunction {
+    (this: Chart, event: ChartAfterAddSeriesEventObject): void;
+}
+
+export interface ChartAfterAddSeriesEventObject {
+    series: Series;
+    preventDefault: Function;
+    target: Chart;
+    type: 'afterAddSeries';
 }
 
 export interface ChartClickCallbackFunction {
@@ -153,6 +165,27 @@ export interface ChartEventsOptions {
      */
     load?: ChartLoadCallbackFunction;
     /**
+     * Fires while the chart is panned by mouse drag. Panning must be
+     * enabled through [chart.panning](#chart.panning). One parameter,
+     * `event`, is passed to the function, containing common event
+     * information as well as `event.originalEvent`, the underlying pointer
+     * event. Note that the event fires for every mouse move during the
+     * drag, not once per gesture.
+     *
+     * Calling `event.preventDefault()` or returning false prevents the
+     * default panning of the axes. In Highcharts Maps, and on ordinal axes
+     * in Highcharts Stock, the panning is applied outside the default
+     * action and is not prevented.
+     *
+     * Panning by touch does not fire this event, unless
+     * [chart.zooming.singleTouch](#chart.zooming.singleTouch) is enabled and
+     * no zoom type is set. Single-finger drags are then handled as mouse
+     * drags and fire this event.
+     *
+     * @since     7.0.2
+     */
+    pan?: ChartPanCallbackFunction;
+    /**
      * Fires when the chart is redrawn, either after a call to
      * `chart.redraw()` or after an axis, series or point is modified with
      * the `redraw` option set to `true`. One parameter, `event`, is passed
@@ -229,6 +262,7 @@ export interface ChartEventsOptions {
 export interface ChartLoadCallbackFunction {
     (this: Chart, event: Event): void;
 }
+
 /**
  * General options for the chart.
  */
@@ -247,8 +281,9 @@ export interface ChartOptions {
      *
      * @sample {highcharts} highcharts/chart/alignthresholds/ Set to true
      *
-     * @since    10.0.0
-     * @product  highcharts highstock gantt
+     * @since   10.0.0
+     * @product highcharts highstock gantt
+     * @default false
      */
     alignThresholds?: boolean;
 
@@ -279,6 +314,18 @@ export interface ChartOptions {
      * @product   highcharts highstock gantt
      */
     alignTicks?: boolean;
+
+    /**
+     * By default, (because of memory and performance reasons) the chart does
+     * not copy the data but keeps it as a reference. In some cases, this might
+     * result in mutating the original data source. In order to prevent that,
+     * set that property to false. Please note that changing that might decrease
+     * performance, especially with bigger sets of data.
+     *
+     * @since 10.1.0
+     * @default true
+     */
+    allowMutatingData?: boolean;
 
     /**
      * Set the overall animation for all chart updating. Animation can be
@@ -339,8 +386,8 @@ export interface ChartOptions {
      * **Note:** Changing that option to higher than the default might decrease
      * performance significantly, especially with bigger sets of data.
      *
-     * @default   2
-     * @since     11.3.0
+     * @default 2
+     * @since   11.3.0
      */
     axisLayoutRuns?: number;
 
@@ -362,6 +409,8 @@ export interface ChartOptions {
      *         Color
      * @sample {highmaps} maps/chart/backgroundcolor-gradient/
      *         Gradient
+     *
+     * @default 'var(--highcharts-background-color)'
      */
     backgroundColor?: ColorType;
 
@@ -377,6 +426,8 @@ export interface ChartOptions {
      *         Brown border
      * @sample {highmaps} maps/chart/border/
      *         Border options
+     *
+     * @default 'var(--highcharts-highlight-color-80)'
      */
     borderColor?: ColorType;
 
@@ -389,6 +440,8 @@ export interface ChartOptions {
      *         10px radius
      * @sample {highmaps} maps/chart/border/
      *         Border options
+     *
+     * @default 0
      */
     borderRadius?: number;
 
@@ -396,7 +449,7 @@ export interface ChartOptions {
      * The pixel width of the outer chart border.
      *
      * @see In styled mode, the stroke is set with the
-     *      `.highcharts-background` class.
+     *       `.highcharts-background` class.
      *
      * @sample {highcharts} highcharts/chart/borderwidth/
      *         5px border
@@ -405,7 +458,7 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/border/
      *         Border options
      *
-     * @default   0
+     * @default 0
      */
     borderWidth?: number;
 
@@ -422,42 +475,10 @@ export interface ChartOptions {
      * [...] `highcharts-color-9`. The equivalent in non-styled mode
      * is to set colors using the [colors](#colors) setting.
      *
-     * @since      5.0.0
+     * @since 5.0.0
+     * @default 10
      */
     colorCount?: number;
-
-    /**
-     * The default series type for the chart. Can be any of the chart types
-     * listed under [plotOptions](#plotOptions) and [series](#series) or can
-     * be a series provided by an additional module.
-     *
-     * In TypeScript this option has no effect in sense of typing and
-     * instead the `type` option must always be set in the series.
-     *
-     * @sample {highcharts} highcharts/chart/type-bar/
-     *         Bar
-     * @sample {highstock} stock/chart/type/
-     *         Areaspline
-     * @sample {highmaps} maps/chart/type-mapline/
-     *         Mapline
-     *
-     * @default    {highcharts} line
-     * @default    {highstock} line
-     * @default    {highmaps} map
-     * @since      2.1.0
-     */
-    defaultSeriesType?: string;
-
-    /**
-     * By default, (because of memory and performance reasons) the chart does
-     * not copy the data but keeps it as a reference. In some cases, this might
-     * result in mutating the original data source. In order to prevent that,
-     * set that property to false. Please note that changing that might decrease
-     * performance, especially with bigger sets of data.
-     *
-     * @since 10.1.0
-     */
-    allowMutatingData?: boolean;
 
     /**
      * Event listeners for the chart.
@@ -465,15 +486,28 @@ export interface ChartOptions {
     events?: ChartEventsOptions;
 
     /**
-     * An explicit width for the chart. By default (when `null`) the width
-     * is calculated from the offset width of the containing element.
+     * An explicit height for the chart. If a _number_, the height is
+     * given in pixels. If given a _percentage string_ (for example
+     * `'56%'`), the height is given as the percentage of the actual chart
+     * width. This allows for preserving the aspect ratio across responsive
+     * sizes.
      *
-     * @sample {highcharts} highcharts/chart/width/
-     *         800px wide
-     * @sample {highstock} stock/chart/width/
-     *         800px wide
+     * By default (when `null`) the height is calculated from the offset
+     * height of the containing element, or 400 pixels if the containing
+     * element's height is 0.
+     *
+     * @sample {highcharts} highcharts/chart/height/
+     *         Forced 200px height
+     * @sample {highstock} stock/chart/height/
+     *         300px height
      * @sample {highmaps} maps/chart/size/
      *         Chart with explicit size
+     * @sample highcharts/chart/height-percent/
+     *         Highcharts with percentage height
+     * @sample highcharts/chart/height-inherited/
+     *         Chart with inherited height
+     *
+     * @default null
      */
     height?: (null|number|string);
 
@@ -497,6 +531,7 @@ export interface ChartOptions {
      *
      * @since   1.2.0
      * @product highcharts highstock gantt
+     * @default true
      */
     ignoreHiddenSeries?: boolean;
 
@@ -528,13 +563,13 @@ export interface ChartOptions {
      * For picking out individual shapes and geometries to use for each series
      * of the map, see [series.mapData](#series.map.mapData).
      *
-     * @sample    maps/demo/geojson
-     *            Loading GeoJSON data
-     * @sample    maps/chart/topojson
-     *            Loading TopoJSON data
+     * @sample  maps/demo/geojson
+     *          Loading GeoJSON data
+     * @sample  maps/chart/topojson
+     *          Loading TopoJSON data
      *
-     * @since     5.0.0
-     * @product   highmaps
+     * @since   5.0.0
+     * @product highmaps
      */
     map?: string|GeoJSON|TopoJSON;
 
@@ -542,8 +577,8 @@ export interface ChartOptions {
      * Set lat/lon transformation definitions for the chart. If not defined,
      * these are extracted from the map data.
      *
-     * @since     5.0.0
-     * @product   highmaps
+     * @since   5.0.0
+     * @product highmaps
      */
     mapTransforms?: any; // @todo migrate to unknown
 
@@ -568,7 +603,9 @@ export interface ChartOptions {
     /**
      * The margin between the bottom outer edge of the chart and the plot
      * area. Use this to set a fixed pixel value for the margin as opposed
-     * to the default dynamic margin. See also `spacingBottom`.
+     * to the default dynamic margin.
+     *
+     * @see [spacingBottom](#chart.spacingBottom)
      *
      * @sample {highcharts} highcharts/chart/marginbottom/
      *         100px bottom margin
@@ -577,14 +614,16 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/margin/
      *         100px margins
      *
-     * @since     2.0
+     * @since  2.0
      */
     marginBottom?: number;
 
     /**
      * The margin between the left outer edge of the chart and the plot
      * area. Use this to set a fixed pixel value for the margin as opposed
-     * to the default dynamic margin. See also `spacingLeft`.
+     * to the default dynamic margin.
+     *
+     * @see [spacingLeft](#chart.spacingLeft)
      *
      * @sample {highcharts} highcharts/chart/marginleft/
      *         150px left margin
@@ -593,14 +632,16 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/margin/
      *         100px margins
      *
-     * @since     2.0
+     * @since  2.0
      */
     marginLeft?: number;
 
     /**
      * The margin between the right outer edge of the chart and the plot
      * area. Use this to set a fixed pixel value for the margin as opposed
-     * to the default dynamic margin. See also `spacingRight`.
+     * to the default dynamic margin.
+     *
+     * @see [spacingRight](#chart.spacingRight)
      *
      * @sample {highcharts} highcharts/chart/marginright/
      *         100px right margin
@@ -609,14 +650,16 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/margin/
      *         100px margins
      *
-     * @since     22.0
+     * @since  2.0
      */
     marginRight?: number;
 
     /**
      * The margin between the top outer edge of the chart and the plot area.
      * Use this to set a fixed pixel value for the margin as opposed to
-     * the default dynamic margin. See also `spacingTop`.
+     * the default dynamic margin.
+     *
+     * @see [spacingTop](#chart.spacingTop)
      *
      * @sample {highcharts} highcharts/chart/margintop/
      *         100px top margin
@@ -625,7 +668,7 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/margin/
      *         100px margins
      *
-     * @since     2.0
+     * @since  2.0
      */
     marginTop?: number;
 
@@ -647,11 +690,10 @@ export interface ChartOptions {
      * properties of the click event argument (`event.altKey`,
      * `event.ctrlKey`, `event.metaKey` and `event.shiftKey`).
      *
-     * @since      4.0.3
-     * @product    highcharts gantt
-     * @validvalue ["alt", "ctrl", "meta", "shift"]
+     * @since   4.0.3
+     * @product highcharts gantt
      */
-    panKey?: 'ctrl'|'shift';
+    panKey?: 'alt'|'ctrl'|'meta'|'shift';
 
     /**
      * Allow panning in a chart. Best used with [panKey](#chart.panKey)
@@ -674,6 +716,10 @@ export interface ChartOptions {
     panning?: ChartPanningOptions;
 
     /**
+     * Deprecated. Use
+     * [chart.zooming.pinchType](#chart.zooming.pinchType)
+     * instead.
+     *
      * Equivalent to [zoomType](#chart.zoomType), but for multitouch
      * gestures only. By default, the `pinchType` is the same as the
      * `zoomType` setting. However, pinching can be enabled separately in
@@ -682,16 +728,15 @@ export interface ChartOptions {
      * #tooltip.followTouchMove) is true, pinchType only applies to
      * two-finger touches.
      *
-     * @default    {highcharts} undefined
-     * @default    {highstock} undefined
      * @since      3.0
      * @product    highcharts highstock gantt
-     * @deprecated
+     * @deprecated 10.2.1
      */
-    pinchType?: ChartPinchTypeValue;
+    pinchType?: 'x' | 'y' | 'xy';
 
     /**
-     * The background color or gradient for the plot area.
+     * The background color or gradient for the plot area. If not set, the
+     * plot area will have the background color set to `'none'`.
      *
      * @see In styled mode, the plot background is set with the
      *      `.highcharts-plot-background` class.
@@ -740,8 +785,25 @@ export interface ChartOptions {
      *         Blue border
      * @sample {highmaps} maps/chart/plotborder/
      *         Plot border options
+     *
+     * @default 'var(--highcharts-neutral-color-20)'
      */
     plotBorderColor?: ColorType;
+
+    /**
+     * The corner radius of the plot area border in pixels. Also applies clip
+     * to the plot area background and data inside, like columns in a column
+     * series or fill in an area series.
+     *
+     * @sample highcharts/chart/plotborderradius/
+     *         Plot border radius
+     * @sample {highmaps} maps/chart/plotborder/
+     *         Map with plot border options
+     *
+     * @default   0
+     * @since     13.0.0
+     */
+    plotBorderRadius?: number;
 
     /**
      * The pixel width of the plot area border.
@@ -753,13 +815,13 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/plotborder/
      *         Plot border options
      *
-     * @default   0
+     * @default 0
      */
     plotBorderWidth?: number;
 
     /**
      * Whether to apply a drop shadow to the plot area. Requires that
-     * plotBackgroundColor be set. The shadow can be an object configuration
+     * `plotBackgroundColor` be set. The shadow can be an object configuration
      * containing `color`, `offsetX`, `offsetY`, `opacity` and `width`.
      *
      * @sample {highcharts} highcharts/chart/plotshadow/
@@ -769,7 +831,7 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/plotborder/
      *         Plot border options
      *
-     * @default   false
+     * @default false
      */
     plotShadow?: (boolean|Partial<ShadowOptionsObject>);
 
@@ -790,7 +852,8 @@ export interface ChartOptions {
      * @sample {highmaps} maps/chart/reflow-false/
      *         False
      *
-     * @since     2.1
+     * @since   2.1
+     * @default true
      */
     reflow?: boolean;
 
@@ -812,6 +875,10 @@ export interface ChartOptions {
     renderTo?: (string|HTMLDOMElement);
 
     /**
+     * Deprecated. Use
+     * [chart.zooming.resetButton](#chart.zooming.resetButton)
+     * instead.
+     *
      * The button that appears after a selection zoom, allowing the user
      * to reset zoom. This option is deprecated in favor of
      * [zooming](#chart.zooming).
@@ -845,7 +912,7 @@ export interface ChartOptions {
      * @see In styled mode, the selection marker fill is set with the
      *      `.highcharts-selection-marker` class.
      *
-     * @default   rgba(51,92,173,0.25)
+     * @default   'color-mix(in srgb, var(--highcharts-highlight-color-80) 25%, transparent)'
      * @since     2.1.7
      */
     selectionMarkerFill?: ColorType;
@@ -880,19 +947,16 @@ export interface ChartOptions {
     showAxes?: boolean;
 
     /**
-     * The space between the bottom edge of the chart and the content (plot
-     * area, axis title and labels, title, subtitle or legend in top
-     * position).
+     * The distance between the outer edge of the chart and the content,
+     * like title or legend, or axis title and labels if present. The
+     * numbers in the array designate top, right, bottom and left
+     * respectively. Use the options `spacingTop`, `spacingRight`,
+     * `spacingBottom` and `spacingLeft` options for shorthand setting of one
+     * option.
      *
-     * @sample {highcharts} highcharts/chart/spacingbottom/
-     *         Spacing bottom set to 100
-     * @sample {highstock} stock/chart/spacingbottom/
-     *         Spacing bottom set to 100
-     * @sample {highmaps} maps/chart/spacing/
-     *         Spacing 100 all around
-     *
-     * @default   15
-     * @since     2.1
+     * @see     [chart.margin](#chart.margin)
+     * @default [10, 10, 15, 10]
+     * @since   3.0.6
      */
     spacing?: Array<number>;
 
@@ -1043,57 +1107,73 @@ export interface ChartOptions {
     type?: string;
 
     /**
-     * An explicit height for the chart. If a _number_, the height is
-     * given in pixels. If given a _percentage string_ (for example
-     * `'56%'`), the height is given as the percentage of the actual chart
-     * width. This allows for preserving the aspect ratio across responsive
-     * sizes.
+     * An explicit width for the chart. By default (when `null`) the width
+     * is calculated from the offset width of the containing element.
      *
-     * By default (when `null`) the height is calculated from the offset
-     * height of the containing element, or 400 pixels if the containing
-     * element's height is 0.
-     *
-     * @sample {highcharts} highcharts/chart/height/
-     *         Forced 200px height
-     * @sample {highstock} stock/chart/height/
-     *         300px height
+     * @sample {highcharts} highcharts/chart/width/
+     *         800px wide
+     * @sample {highstock} stock/chart/width/
+     *         800px wide
      * @sample {highmaps} maps/chart/size/
      *         Chart with explicit size
-     * @sample highcharts/chart/height-percent/
-     *         Highcharts with percentage height
-     * @sample highcharts/chart/height-inherited/
-     *         Chart with inherited height
+     *
+     * @default null
      */
     width?: (null|number); // @todo Add support for string (percent)
 
     /**
+     * Deprecated. Use
+     * [chart.zooming.singleTouch](#chart.zooming.singleTouch)
+     * instead.
+     *
      * Enables zooming by a single touch, in combination with
      * [chart.zoomType](#chart.zoomType). When enabled, two-finger pinch
      * will still work as set up by [chart.pinchType](#chart.pinchType).
      * However, `zoomBySingleTouch` will interfere with touch-dragging the
      * chart to read the tooltip. And especially when vertical zooming is
      * enabled, it will make it hard to scroll vertically on the page.
-     * @since      9.0.0
+     *
      * @sample     highcharts/chart/zoombysingletouch
      *             Zoom by single touch enabled, with buttons to toggle
+     *
      * @product    highcharts highstock gantt
-     * @deprecated
+     * @since      9.0.0
+     * @default    false
+     * @deprecated 10.2.1
      */
     zoomBySingleTouch?: boolean;
 
     /**
      * Chart zooming options.
      *
-     * @sample     highcharts/plotoptions/sankey-node-color
-     *             Zooming in sankey series
-     * @sample     highcharts/series-treegraph/link-types
-     *             Zooming in treegraph series
+     * @sample highcharts/plotoptions/sankey-node-color
+     *         Zooming in sankey series
+     * @sample highcharts/series-treegraph/link-types
+     *         Zooming in treegraph series
      *
      * @since 10.2.1
      */
     zooming: Partial<ChartZoomingOptions>;
 
     /**
+     * Deprecated. Use
+     * [chart.zooming.key](#chart.zooming.key)
+     * instead.
+     *
+     * Set a key to hold when dragging to zoom the chart. This is useful to
+     * avoid zooming while moving points. Should be set different than
+     * [chart.panKey](#chart.panKey).
+     *
+     * @since      6.2.0
+     * @deprecated 10.2.1
+     */
+    zoomKey?: 'alt' | 'ctrl' | 'meta' | 'shift';
+
+    /**
+     * Deprecated. Use
+     * [chart.zooming.type](#chart.zooming.type)
+     * instead.
+     *
      * Decides in what dimensions the user can zoom by dragging the mouse.
      * Can be one of `x`, `y` or `xy`.
      *
@@ -1120,34 +1200,31 @@ export interface ChartOptions {
      * @sample {highstock} stock/chart/zoomtype-xy/
      *         Map with selection zoom
      *
-     * @validvalue ["x", "y", "xy"]
-     * @deprecated
+     * @deprecated 10.2.1
      */
     zoomType?: ('x'|'xy'|'y');
 }
 
-/**
- * Allow panning in a chart. Best used with [panKey](#chart.panKey)
- * to combine zooming and panning.
- *
- * On touch devices, when the [tooltip.followTouchMove](
- * #tooltip.followTouchMove) option is `true` (default), panning
- * requires two fingers. To allow panning with one finger, set
- * `followTouchMove` to `false`.
- *
- * @sample  {highcharts} highcharts/chart/pankey/
- *          Zooming and panning
- * @sample  {highstock} stock/chart/panning/
- *          Zooming and xy panning
- */
+export interface ChartPanCallbackFunction {
+    (this: Chart, event: ChartPanEventObject): void;
+}
+
+export interface ChartPanEventObject {
+    originalEvent: PointerEvent;
+    preventDefault: Function;
+    target: Chart;
+    type: 'pan';
+}
+
 export interface ChartPanningOptions {
     /**
      * Enable or disable chart panning.
      *
-     * @default   {highcharts} false
-     * @default   {highstock|highmaps} true
+     * @default {highcharts} false
+     * @default {highstock|highmaps} true
      */
     enabled: boolean;
+
     /**
      * Decides in what dimensions the user can pan the chart. Can be
      * one of `x`, `y`, or `xy`.
@@ -1165,14 +1242,11 @@ export interface ChartPanningOptions {
      * @sample {highcharts} highcharts/chart/panning-type
      *         Zooming and xy panning
      *
-     * @product    highcharts highstock gantt
+     * @product highcharts highstock gantt
+     * @default 'x'
      */
-    type: ChartPanningTypeValue;
+    type: 'x' | 'y' | 'xy';
 }
-
-export type ChartPanningTypeValue = ('x'|'y'|'xy');
-
-export type ChartPinchTypeValue = ('x'|'y'|'xy');
 
 export interface ChartRedrawCallbackFunction {
     (this: Chart, event: Event): void;
@@ -1182,10 +1256,6 @@ export interface ChartRenderCallbackFunction {
     (this: Chart, event: Event): void;
 }
 
-/**
- * The button that appears after a selection zoom, allowing the user
- * to reset zoom.
- */
 export interface ChartResetZoomButtonOptions {
     /**
      * The position of the button.
@@ -1221,12 +1291,11 @@ export interface ChartResetZoomButtonOptions {
      * What frame the button placement should be related to. Can be
      * either `plotBox` or `spacingBox`.
      *
-     * @sample {highcharts} highcharts/chart/resetzoombutton-relativeto/
-     *         Relative to the chart
-     * @sample {highstock} highcharts/chart/resetzoombutton-relativeto/
+     * @sample {highcharts|highstock}
+     *         highcharts/chart/resetzoombutton-relativeto/
      *         Relative to the chart
      *
-     * @default   plot
+     * @default 'plotBox'
      */
     relativeTo?: ButtonRelativeToValue;
 
@@ -1242,12 +1311,10 @@ export interface ChartResetZoomButtonOptions {
      * @sample {highstock} highcharts/chart/resetzoombutton-theme/
      *         Theming the button
      *
-     * @since 10.2.1
+     * @since   10.2.1
+     * @default { zIndex: 6 }
      */
-    theme?: SVGAttributes & {
-        /** @default 6 */
-        zIndex?: SVGAttributes['zIndex'];
-    };
+    theme?: SVGAttributes;
 }
 
 export interface ChartSelectionAxisContextObject {
@@ -1268,30 +1335,20 @@ export interface ChartSelectionContextObject {
     yAxis: Array<ChartSelectionAxisContextObject>;
 }
 
-/**
- * Chart zooming options.
- * @since 10.2.1
- *
- * @sample     highcharts/plotoptions/sankey-node-color
- *             Zooming in sankey series
- * @sample     highcharts/series-treegraph/link-types
- *             Zooming in treegraph series
- */
 export interface ChartZoomingOptions {
     /**
      * Set a key to hold when dragging to zoom the chart. This is useful to
      * avoid zooming while moving points. Should be set different than
      * [chart.panKey](#chart.panKey).
      *
-     * **Note:** If both zooming and panning are enabled without keys, zooming
-     * will take precedence by default. To prioritize panning, either set
-     * zooming key or [chart.panKey](#chart.panKey).
+     * **Note:** If both zooming and panning are enabled without keys,
+     * zooming will take precedence by default. To prioritize panning,
+     * either set zooming key or [chart.panKey](#chart.panKey).
      *
-     * @default    {highcharts} undefined
-     * @validvalue ["alt", "ctrl", "meta", "shift"]
-     * @requires   modules/draggable-points
+     * @since 10.2.1
      */
-    key?: string;
+    key?: 'alt' | 'ctrl' | 'meta' | 'shift';
+
     /**
      * Equivalent to [type](#chart.zooming.type), but for multitouch
      * gestures only. By default, the `pinchType` is the same as the
@@ -1307,6 +1364,7 @@ export interface ChartZoomingOptions {
      * @validvalue ["x", "y", "xy"]
      */
     pinchType?: string;
+
     /**
      * The button that appears after a selection zoom, allowing the user
      * to reset zoom.
@@ -1338,10 +1396,8 @@ export interface ChartZoomingOptions {
      * @default    {highcharts} undefined
      * @product    highcharts highstock gantt
      */
-    type?: ChartZoomingTypeValue;
+    type?: 'x' | 'xy' | 'y';
 }
-
-export type ChartZoomingTypeValue = ('x'|'xy'|'y');
 
 /* *
  *

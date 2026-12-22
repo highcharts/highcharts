@@ -68,7 +68,7 @@ class MathModifier extends DataModifier {
 
     /**
      * Default options of MathModifier.
-     * @private
+     * @internal
      */
     public static readonly defaultOptions: MathModifierOptions = {
         type: 'Math',
@@ -179,7 +179,7 @@ class MathModifier extends DataModifier {
     /**
      * Process a column by replacing formula strings with calculated values.
      *
-     * @private
+     * @internal
      *
      * @param {Highcharts.DataTable} table
      * Table to extract column from and use as reference.
@@ -244,7 +244,7 @@ class MathModifier extends DataModifier {
      * Process a column by replacing cell values with calculated values from a
      * given formula.
      *
-     * @private
+     * @internal
      *
      * @param {Highcharts.Formula} formula
      * Formula to use for processing.
@@ -268,7 +268,9 @@ class MathModifier extends DataModifier {
         rowEnd: number = table.getRowCount()
     ): DataTableColumn {
         rowStart = rowStart >= 0 ? rowStart : 0;
-        rowEnd = rowEnd >= 0 ? rowEnd : table.getRowCount() + rowEnd;
+        rowEnd = rowEnd >= 0 ?
+            Math.min(rowEnd, table.getRowCount()) :
+            table.getRowCount() + rowEnd;
 
         const column = [],
             modified = table.getModified();

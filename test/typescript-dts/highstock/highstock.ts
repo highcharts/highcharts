@@ -8,9 +8,33 @@
 
 import * as Highcharts from 'highcharts/highstock';
 
+test_navigatorSeries();
+test_stockChartPromise();
 test_seriesLine();
 test_seriesCandleStick();
 test_theme();
+
+/**
+ * Tests the documented `navigator.series.fillColor` option. The default
+ * navigator series is an areaspline, so it honours a fill color. #24856
+ */
+function test_navigatorSeries() {
+    // Annotated, because `navigator.series` also accepts SeriesOptionsType,
+    // which would hide a missing member on NavigatorSeriesOptions.
+    const navigatorSeries: Highcharts.NavigatorSeriesOptions = {
+        color: '#4572a7',
+        fillColor: 'rgba(69, 114, 167, 0.3)'
+    };
+    Highcharts.stockChart('container', {
+        navigator: {
+            series: navigatorSeries
+        },
+        series: [{
+            type: 'line',
+            data: [1, 2, 3]
+        }]
+    });
+}
 
 /**
  * Tests Highcharts.seriesTypes.line in a simple use case.
@@ -117,4 +141,24 @@ function test_theme() {
             data: []
         }]
     });
+}
+
+/**
+ * Tests that `Highcharts.stockChart` returns a promise when the callback
+ * argument is `true`. #25648
+ */
+function test_stockChartPromise() {
+    const options: Highcharts.Options = {};
+    const chart: Highcharts.StockChart =
+        Highcharts.stockChart('container', options);
+    const promise: Promise<Highcharts.StockChart> =
+        Highcharts.stockChart('container', options, true);
+    // @ts-expect-error The promise is not a chart.
+    const wrong: Highcharts.StockChart =
+        Highcharts.stockChart('container', options, true);
+    promise.then((resolved): void => {
+        resolved.redraw();
+    });
+    chart.redraw();
+    wrong.redraw();
 }

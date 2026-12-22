@@ -26,8 +26,6 @@
 
 import type VennSeriesOptions from './VennSeriesOptions';
 
-import { Palette } from '../../Core/Color/Palettes.js';
-
 /* *
  *
  *  API Options
@@ -62,7 +60,7 @@ import { Palette } from '../../Core/Color/Palettes.js';
  */
 const VennSeriesDefaults: VennSeriesOptions = {
 
-    borderColor: Palette.neutralColor20,
+    borderColor: 'var(--highcharts-neutral-color-20)',
 
     borderDashStyle: 'solid' as any,
 
@@ -95,7 +93,6 @@ const VennSeriesDefaults: VennSeriesOptions = {
 
     /**
      * @ignore-option
-     * @private
      */
     marker: false as any,
 
@@ -105,8 +102,6 @@ const VennSeriesDefaults: VennSeriesOptions = {
 
     /**
      * @ignore-option
-     *
-     * @private
      */
     legendType: 'point',
 
@@ -119,7 +114,7 @@ const VennSeriesDefaults: VennSeriesOptions = {
 
             opacity: 1,
 
-            borderColor: Palette.neutralColor80
+            borderColor: 'var(--highcharts-neutral-color-80)'
 
         },
 
@@ -130,12 +125,12 @@ const VennSeriesDefaults: VennSeriesOptions = {
             /**
              * @type {Highcharts.ColorType}
              */
-            color: Palette.neutralColor20,
+            color: 'var(--highcharts-neutral-color-20)',
 
             /**
              * @type {Highcharts.ColorType}
              */
-            borderColor: Palette.neutralColor100,
+            borderColor: 'var(--highcharts-neutral-color-100)',
 
             animation: false
 
@@ -163,7 +158,7 @@ const VennSeriesDefaults: VennSeriesOptions = {
  * not specified, it is inherited from [chart.type](#chart.type).
  *
  * @extends   series,plotOptions.venn
- * @excluding connectEnds, connectNulls, cropThreshold, dataParser, dataURL,
+ * @excluding connectEnds, connectNulls, cropThreshold,
  *            findNearestPointBy, getExtremesFromAll, label, linecap, lineWidth,
  *            linkedTo, marker, negativeColor, pointInterval, pointIntervalUnit,
  *            pointPlacement, pointStart, softThreshold, stack, stacking, steps,

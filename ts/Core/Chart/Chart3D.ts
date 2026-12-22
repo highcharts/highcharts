@@ -32,17 +32,15 @@ const { parse: color } = Color;
 import D from '../Defaults.js';
 const { defaultOptions: genericDefaultOptions } = D;
 import Fx from '../Animation/Fx.js';
-import Math3D from '../Math3D.js';
-const {
+import {
     perspective,
     shapeArea3D
-} = Math3D;
+} from '../Math3D.js';
 import Series from '../Series/Series.js';
 import {
     addEvent,
     isArray,
     merge,
-    pick,
     wrap
 } from '../../Shared/Utilities.js';
 
@@ -69,12 +67,10 @@ declare module '../Chart/ChartBase'{
     }
 }
 
-declare module '../Chart/ChartOptions'{
+declare module '../Chart/ChartOptions' {
     interface ChartOptions {
         /**
-         * Options to render charts in 3 dimensions. This feature requires
-         * `highcharts-3d.js`, found in the download package or online at
-         * [code.highcharts.com/highcharts-3d.js](https://code.highcharts.com/highcharts-3d.js).
+         * Options to render chart in 3 dimensions.
          *
          * @since    4.0
          * @product  highcharts
@@ -137,7 +133,6 @@ interface ChartOptions3D {
      *
      * @since    4.0
      * @product  highcharts
-     * @requires highcharts-3d
      */
     frame?: Chart3D.FrameOptions;
     viewDistance?: number;
@@ -184,7 +179,6 @@ namespace Chart3D {
      *
      * @since    4.0
      * @product  highcharts
-     * @requires highcharts-3d
      */
     export interface FrameOptions {
 
@@ -243,7 +237,6 @@ namespace Chart3D {
      *
      * @since    4.0
      * @product  highcharts
-     * @requires highcharts-3d
      */
     export interface FrameSideOptions {
 
@@ -302,7 +295,6 @@ namespace Chart3D {
 
     /**
      * @optionparent
-     * @internal
      */
     export const defaultOptions = {
 
@@ -387,7 +379,6 @@ namespace Chart3D {
                  *
                  * @since    4.0
                  * @product  highcharts
-                 * @requires highcharts-3d
                  */
                 frame: {
 
@@ -406,7 +397,6 @@ namespace Chart3D {
                      *
                      * @since    4.0
                      * @product  highcharts
-                     * @requires highcharts-3d
                      */
 
                     /**
@@ -1464,13 +1454,7 @@ namespace Chart3D {
 
         if (this.is3d()) {
             (options.series || []).forEach(function (s): void {
-                const type = (
-                    s.type ||
-                    options.chart.type ||
-                    options.chart.defaultSeriesType
-                );
-
-                if (type === 'scatter') {
+                if ((s.type || options.chart.type) === 'scatter') {
                     s.type = 'scatter3d';
                 }
             });
@@ -1750,8 +1734,8 @@ namespace Chart3D {
                 }
 
                 return {
-                    size: pick(options.size, 1),
-                    color: pick(options.color, 'none'),
+                    size: (options.size ?? 1),
+                    color: (options.color ?? 'none'),
                     frontFacing: faceOrientation > 0,
                     visible: isVisible
                 };
@@ -2176,17 +2160,16 @@ export default Chart3D;
  *
  * The side for the frame around a 3D chart.
  *
- * @deprecated
+ * @deprecated 5.0.12
  * @since     4.0
  * @product   highcharts
- * @requires  highcharts-3d
  * @apioption chart.options3d.frame.side
  */
 
 /**
  * The color of the panel.
  *
- * @deprecated
+ * @deprecated 5.0.12
  * @type      {Highcharts.ColorType}
  * @default   transparent
  * @since     4.0
@@ -2197,7 +2180,7 @@ export default Chart3D;
 /**
  * The thickness of the panel.
  *
- * @deprecated
+ * @deprecated 5.0.12
  * @type      {number}
  * @default   1
  * @since     4.0

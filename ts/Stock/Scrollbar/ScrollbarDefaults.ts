@@ -20,8 +20,6 @@
 
 import type ScrollbarOptions from './ScrollbarOptions';
 
-import { Palette } from '../../Core/Color/Palettes.js';
-
 /* *
  *
  *  Constant
@@ -51,14 +49,12 @@ import { Palette } from '../../Core/Color/Palettes.js';
 const ScrollbarDefaults: ScrollbarOptions = {
 
     /**
-     * The height of the scrollbar. If `buttonsEnabled` is true , the height
+     * The height of the scrollbar. If `buttonsEnabled` is true, the height
      * also applies to the width of the scroll arrows so that they are always
      * squares.
      *
      * @sample stock/scrollbar/style/
      *         Non-default height
-     *
-     * @type    {number}
      */
     height: 10,
 
@@ -99,8 +95,8 @@ const ScrollbarDefaults: ScrollbarOptions = {
     /**
      * Whether to redraw the main chart as the scrollbar or the navigator
      * zoomed window is moved. Defaults to `true` for modern browsers and
-     * `false` for legacy IE browsers as well as mobile devices. This option
-     * works regardless of whether the scrollbar is enabled or not.
+     * `false` for mobile devices. This option works regardless of whether the
+     * scrollbar is enabled or not.
      *
      * @sample stock/scrollbar/liveredraw
      *         Setting live redraw to false
@@ -153,7 +149,7 @@ const ScrollbarDefaults: ScrollbarOptions = {
      *
      * @type {Highcharts.ColorType}
      */
-    barBackgroundColor: Palette.neutralColor20,
+    barBackgroundColor: 'var(--highcharts-neutral-color-20)',
 
     /**
      * The width of the bar's border.
@@ -168,7 +164,7 @@ const ScrollbarDefaults: ScrollbarOptions = {
      *
      * @type {Highcharts.ColorType}
      */
-    barBorderColor: Palette.neutralColor20,
+    barBorderColor: 'var(--highcharts-neutral-color-20)',
 
     /**
      * The color of the small arrow inside the scrollbar buttons.
@@ -178,7 +174,7 @@ const ScrollbarDefaults: ScrollbarOptions = {
      *
      * @type {Highcharts.ColorType}
      */
-    buttonArrowColor: Palette.neutralColor80,
+    buttonArrowColor: 'var(--highcharts-neutral-color-80)',
 
     /**
      * The color of scrollbar buttons.
@@ -188,7 +184,7 @@ const ScrollbarDefaults: ScrollbarOptions = {
      *
      * @type {Highcharts.ColorType}
      */
-    buttonBackgroundColor: Palette.neutralColor10,
+    buttonBackgroundColor: 'var(--highcharts-neutral-color-10)',
 
     /**
      * The color of the border of the scrollbar buttons.
@@ -198,7 +194,7 @@ const ScrollbarDefaults: ScrollbarOptions = {
      *
      * @type {Highcharts.ColorType}
      */
-    buttonBorderColor: Palette.neutralColor20,
+    buttonBorderColor: 'var(--highcharts-neutral-color-20)',
 
     /**
      * The border width of the scrollbar buttons.
@@ -233,7 +229,7 @@ const ScrollbarDefaults: ScrollbarOptions = {
      *
      * @type {Highcharts.ColorType}
      */
-    trackBorderColor: Palette.neutralColor20,
+    trackBorderColor: 'var(--highcharts-neutral-color-20)',
 
     /**
      * The corner radius of the border of the scrollbar track.

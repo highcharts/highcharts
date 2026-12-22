@@ -6,12 +6,14 @@
 const gulp = require('gulp');
 const log = require('../libs/log');
 const fs = require('fs-extra');
+const glob = require('glob');
 // const fs = require('fs');
 // const fsLib = require('../libs/fs');
 const { join } = require('path');
 const readline = require('readline');
 const argv = require('yargs').argv;
 const childProcess = require('child_process');
+const semver = require('semver');
 const { getFilesInFolder } = require('@highcharts/highcharts-assembler/src/build.js');
 const { removeFile } = require('@highcharts/highcharts-assembler/src/utilities.js');
 
@@ -23,6 +25,30 @@ const releaseRepos = {
     },
     Dashboards: 'dashboards-dist'
 };
+
+const releaseRepositoryMetadata = [
+    '^[.]git($|/)',
+    '^[.]github($|/)',
+    '^[.]gitignore$',
+    '^[.]npmignore$',
+    '^README[.]md$',
+    '^LICENSE[.]txt$',
+    '^SECURITY[.]md$',
+    '^package[.]json$',
+    '^bower[.]json$'
+];
+
+function getFilesForReleaseCleanup(folder) {
+    return glob.sync('**/*', {
+        cwd: folder,
+        dot: true,
+        follow: false,
+        ignore: {
+            childrenIgnored: path => /^[.]git(?:hub)?$/u.test(path.relativePosix())
+        },
+        nodir: true
+    }).map(file => file.replace(/\\/gu, '/'));
+}
 
 /**
  * Asks user a question, and waits for input.
@@ -71,19 +97,20 @@ async function runGit(version, push, productName) {
 
     for (const releaseRepo of handledRepos) {
         const commands = [
-            'git add --all',
-            'git commit -m "v' + version + '"',
-            'git tag -a "v' + version + '" -m "Tagged ' + releaseRepo + ' version ' + version + '"',
-            'git push',
-            'git push origin v' + version
+            ['add', '--all'],
+            ['commit', '-m', 'v' + version],
+            ['tag', '-a', 'v' + version, '-m', 'Tagged ' + releaseRepo + ' version ' + version],
+            ['push'],
+            ['push', 'origin', 'v' + version]
         ];
+        const previews = commands.map(args => 'git ' + args.map(arg => JSON.stringify(arg)).join(' '));
 
         const pathToDistRepo = join('..', releaseRepo);
 
         if (push) {
             const answer = await askUser(
                 '\nAbout to run the following commands in ' + pathToDistRepo + ': \n\n' +
-                commands.join('\n') +
+                previews.join('\n') +
                 `\n\nVerify the file changes in ${releaseRepo}. Look specifically \n` +
                 'for removed files. Check updated version numbers in some headers. \n' +
                 'To approve or disapprove, press [Y/n]'
@@ -93,14 +120,46 @@ async function runGit(version, push, productName) {
                 throw new Error(message);
             }
 
-            commands.forEach(command => {
-                log.message('Running command: ' + command);
-                childProcess.execSync(command, { cwd: pathToDistRepo });
+            commands.forEach((args, index) => {
+                log.message('Running command: ' + previews[index]);
+                childProcess.execFileSync('git', args, { cwd: pathToDistRepo });
             });
         } else {
-            log.message('\n-----(Dryrun)------\n Would have ran the following commands:\n\n' + commands.join(' &&\n') + '\n');
+            log.message('\n-----(Dryrun)------\n Would have ran the following commands:\n\n' + previews.join(' &&\n') + '\n');
         }
     }
+}
+
+/**
+ * Select an exact product entry before changing any release repository.
+ * @param {object} products Parsed product manifest.
+ * @param {string} productName Product being released.
+ * @return {string} Validated version shared by all product packages.
+ */
+function getReleaseVersion(products, productName) {
+    const keys = {
+        Highcharts: ['Highcharts'],
+        Grid: ['Highcharts Grid Lite', 'Highcharts Grid Pro'],
+        Dashboards: ['Highcharts Dashboards']
+    };
+    if (!Object.hasOwn(keys, productName)) {
+        throw new Error('Unsupported release product: ' + productName);
+    }
+    const versions = keys[productName].map(key => {
+        const entry = products && Object.hasOwn(products, key) && products[key];
+        const version = entry && entry.nr;
+        const parsed = typeof version === 'string' && semver.parse(version);
+        const canonical = parsed && parsed.version +
+            (parsed.build.length ? '+' + parsed.build.join('.') : '');
+        if (!parsed || canonical !== version) {
+            throw new Error('Missing or invalid release version for ' + key);
+        }
+        return version;
+    });
+    if (versions.some(version => version !== versions[0])) {
+        throw new Error('Grid Lite and Pro release versions must match');
+    }
+    return versions[0];
 }
 
 /**
@@ -163,12 +222,59 @@ async function npmPublish(push = false, releaseRepo = releaseRepos.Highcharts) {
  * @return {Promise<Array<*>>} result
  */
 async function removeFilesInFolder(folder, exceptions) {
-    const files = getFilesInFolder(folder, true, '');
+    const files = getFilesForReleaseCleanup(folder);
     const promises = files
     // Filter out files that should be kept
         .filter(file => !exceptions.some(pattern => file.match(pattern)))
         .map(file => removeFile(join(folder, file)));
     return Promise.all(promises);
+}
+
+/**
+ * Synchronize release package metadata before versioning.
+ * @param {Record<string, any>} json
+ * JSON object to update.
+ * @param {string} [productName] The product name.
+ * @return {Record<string, any>}
+ * Updated JSON object.
+ */
+function updateReleaseJSON(json, productName) {
+    if (productName === 'Highcharts') {
+        // The UMD submodules in `modules/*.js` read the shared namespace from
+        // `window._Highcharts`, which only the UMD bundle assigns. Declaring an
+        // ESM entry point makes bundlers resolve the bare specifier to the pure
+        // ESM bundle, while subpath imports keep loading UMD, leaving the
+        // namespace unassigned (#25072). Until subpath resolution follows the
+        // same bundle, the release package must not advertise one.
+        delete json.module;
+
+        json.types = (
+            json.main ?
+                json.main.replace(/\.js$/u, '.d.ts') :
+                'highcharts.d.ts'
+        );
+
+        if (json.dependencies) {
+            delete json.dependencies.jspdf;
+            delete json.dependencies['svg2pdf.js'];
+        }
+
+        json.peerDependencies = Object.assign({}, json.peerDependencies, {
+            jspdf: '^4.1.0',
+            'svg2pdf.js': '^2.7.0'
+        });
+
+        json.peerDependenciesMeta = Object.assign(
+            {},
+            json.peerDependenciesMeta,
+            {
+                jspdf: { optional: true },
+                'svg2pdf.js': { optional: true }
+            }
+        );
+    }
+
+    return json;
 }
 
 /**
@@ -186,32 +292,7 @@ function updateJSONFiles(version, files, productName) {
         files.forEach(function (file) {
             const fileData = fs.readFileSync('../' + releaseRepo + '/' + file + '.json');
             const json = JSON.parse(fileData);
-            if (productName === 'Highcharts') {
-                json.types = (
-                    json.main ?
-                        json.main.replace(/\.js$/u, '.d.ts') :
-                        'highcharts.d.ts'
-                );
-
-                if (json.dependencies) {
-                    delete json.dependencies.jspdf;
-                    delete json.dependencies['svg2pdf.js'];
-                }
-
-                json.peerDependencies = Object.assign({}, json.peerDependencies, {
-                    jspdf: '^4.1.0',
-                    'svg2pdf.js': '^2.7.0'
-                });
-
-                json.peerDependenciesMeta = Object.assign(
-                    {},
-                    json.peerDependenciesMeta,
-                    {
-                        jspdf: { optional: true },
-                        'svg2pdf.js': { optional: true }
-                    }
-                );
-            }
+            updateReleaseJSON(json, productName);
             json.version = version;
             const outputJson = JSON.stringify(json, null, '  ');
             fs.writeFileSync('../' + releaseRepo + '/' + file + '.json', outputJson);
@@ -231,12 +312,10 @@ function copyFiles() {
     const folders = [{
         from: 'code',
         to: pathToDistRepo
-    }, {
-        from: 'css',
-        to: join(pathToDistRepo, 'css')
     }];
 
     const files = {
+        'SECURITY.md': join(pathToDistRepo, 'SECURITY.md')
         // 'vendor/canvg.js': join(pathToDistRepo, 'lib/canvg.js'),
         // 'vendor/jspdf.js': join(pathToDistRepo, 'lib/jspdf.js'),
         // 'vendor/jspdf.src.js': join(pathToDistRepo, 'lib/jspdf.src.js'),
@@ -495,8 +574,7 @@ async function release() {
 
     // Release
     const products = await getProductsJs();
-    const key = Object.keys(products).find(k => k.includes(productName));
-    const version = products[key].nr;
+    const version = getReleaseVersion(products, productName);
 
     await checkIfCodeExists(productName);
 
@@ -520,8 +598,7 @@ async function release() {
             cwd: pathToDistRepo
         });
 
-        const keepFiles = ['^[.]git/', 'bower.json', 'package.json', 'README.md', 'LICENSE.txt'];
-        await removeFilesInFolder(pathToDistRepo, keepFiles);
+        await removeFilesInFolder(pathToDistRepo, releaseRepositoryMetadata);
         log.message('Successfully removed content of ' + pathToDistRepo);
     }
 
@@ -546,7 +623,7 @@ async function release() {
     return 'Success!';
 }
 
-release.description = 'Copies distribution contents to the dist repositories for the selected product, tags and publishes on npm (after manual approval).' +
+release.description = 'Copies distribution contents to the dist repositories for the selected product, tags and publishes on npm (after manual approval). ' +
                         'The task assumes that the product dist repositories are already cloned in sibling folders of this repo.';
 release.flags = {
     '--push': '(USE WITH CARE!) Will git commit, push and tag to the relevant dist repository or repositories, as well as publish to npm. ' +
@@ -557,3 +634,9 @@ release.flags = {
 };
 
 gulp.task('dist-release', release);
+
+module.exports = {
+    releaseRepositoryMetadata,
+    removeFilesInFolder,
+    updateReleaseJSON
+};

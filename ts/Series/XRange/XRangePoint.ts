@@ -29,24 +29,23 @@ import type {
     XRangePointPartialFillOptions
 } from './XRangePointOptions';
 
-import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    column: { prototype: { pointClass: ColumnPoint } }
-} = SeriesRegistry.seriesTypes;
+import ColumnSeries from '../Column/ColumnSeries.js';
 import XRangeSeries from './XRangeSeries.js';
 import { extend } from '../../Shared/Utilities.js';
+
+/* *
+ *
+ *  Constants
+ *
+ * */
+
+const ColumnPoint = ColumnSeries.prototype.pointClass;
 
 /* *
  *
  *  Declarations
  *
  * */
-
-declare module '../../Core/Series/PointBase' {
-    interface PointBase {
-        tooltipDateKeys?: Array<string>;
-    }
-}
 
 interface BBoxObjectWithCenter extends BBoxObject {
     centerX?: number;
@@ -69,7 +68,7 @@ class XRangePoint extends ColumnPoint {
     /**
      * Return color of a point based on its category.
      *
-     * @private
+     * @internal
      * @function getColorByCategory
      *
      * @param {object} series
@@ -85,11 +84,13 @@ class XRangePoint extends ColumnPoint {
         series: Series,
         point: Point
     ): AnyRecord {
-        const colors = series.options.colors || series.chart.options.colors,
+        const chart = series.chart,
+            colors = series.options.colors ||
+                chart.options.colors,
             colorCount = colors ?
                 colors.length :
-                series.chart.options.chart.colorCount as any,
-            colorIndex = (point.y as any) % colorCount,
+                (chart.options.chart.colorCount || 1),
+            colorIndex = (point.y || 0) % colorCount,
             color = colors?.[colorIndex];
 
         return {
@@ -105,8 +106,16 @@ class XRangePoint extends ColumnPoint {
      * */
 
     public options!: XRangePointOptions;
+    /** @internal */
     public series!: XRangeSeries;
+    /** @internal */
     public dlBox?: BBoxObjectWithCenter;
+
+    /**
+     * The formatted ending x-value (typically date), for use in a tooltip
+     * formatter.
+     */
+    public keyEnd?: string|number;
 
     /* *
      *
@@ -115,7 +124,16 @@ class XRangePoint extends ColumnPoint {
      * */
 
     /**
-     * @private
+     * Extend the parent function by setting an end key
+     * @internal
+     * */
+    public applyKey(): string|number|undefined {
+        this.keyEnd = super.applyKey(this.x2);
+        return super.applyKey(this.x);
+    }
+
+    /**
+     * @internal
      */
     public resolveColor(): void {
         const series = this.series;
@@ -141,20 +159,22 @@ class XRangePoint extends ColumnPoint {
     /**
      * Extend init to have y default to 0.
      *
-     * @private
+     * @internal
      */
-    public constructor(series: XRangeSeries, options: XRangePointOptions) {
-        super(series, options);
+    public constructor(
+        series: XRangeSeries,
+        options: XRangePointOptions,
+        x: number
+    ) {
+        super(series, options, x);
 
-        if (!this.y) {
-            this.y = 0;
-        }
+        this.y ||= 0;
     }
 
     /**
      * Extend applyOptions to handle time strings for x2
      *
-     * @private
+     * @internal
      */
     public applyOptions(
         options: XRangePointOptions,
@@ -168,7 +188,7 @@ class XRangePoint extends ColumnPoint {
     }
 
     /**
-     * @private
+     * @internal
      */
     public setState(): void {
         super.setState.apply(this, arguments as any);
@@ -177,7 +197,7 @@ class XRangePoint extends ColumnPoint {
     }
 
     /**
-     * @private
+     * @internal
      */
     public isValid(): boolean {
         return typeof this.x === 'number' &&
@@ -192,21 +212,20 @@ class XRangePoint extends ColumnPoint {
  *
  * */
 
+/** @internal */
 interface XRangePoint {
     clipRectArgs?: RectangleObject;
     len?: number;
     partialFill: XRangePointOptions['partialFill'];
     partShapeArgs?: XRangePointPartialFillOptions;
     shapeType: string;
-    tooltipDateKeys: Array<string>;
     x2?: number;
     yCategory?: string;
 
 }
 
 extend(XRangePoint.prototype, {
-    ttBelow: false,
-    tooltipDateKeys: ['x', 'x2']
+    ttBelow: false
 });
 
 /* *
@@ -228,6 +247,13 @@ export default XRangePoint;
  *  API Declarations
  *
  * */
+
+/**
+ * The formatted ending x-value (typically date), for use in a tooltip
+ * formatter.
+ *
+ * @name Highcharts.Point#keyEnd
+ */
 
 /**
  * The ending X value of the range point.

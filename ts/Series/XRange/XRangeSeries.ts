@@ -24,7 +24,6 @@ import type Axis from '../../Core/Axis/Axis';
 import type ColumnMetricsObject from '../Column/ColumnMetricsObject';
 import type DataTableCore from '../../Data/DataTableCore';
 import type SeriesClass from '../../Core/Series/Series';
-import type { SeriesStateHoverOptions } from '../../Core/Series/SeriesOptions';
 import type {
     XRangePointOptions,
     XRangePointPartialFillOptions
@@ -39,10 +38,8 @@ const {
 } = H;
 import Color from '../../Core/Color/Color.js';
 const { parse: color } = Color;
+import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    column: ColumnSeries
-} = SeriesRegistry.seriesTypes;
 import XRangeSeriesDefaults from './XRangeSeriesDefaults.js';
 import XRangePoint from './XRangePoint.js';
 import {
@@ -55,7 +52,6 @@ import {
     isNumber,
     isObject,
     merge,
-    pick,
     pushUnique,
     relativeLength
 } from '../../Shared/Utilities.js';
@@ -68,28 +64,33 @@ import {
 
 /**
  * Max x2 should be considered in xAxis extremes
- * @private
+ * @internal
  */
 function onAxisAfterGetSeriesExtremes(
     this: Axis
 ): void {
+
+    const time = this.chart.time;
+
     let dataMax: (number|undefined),
         modMax: (boolean|undefined);
 
     if (this.isXAxis) {
-        dataMax = pick(this.dataMax, -Number.MAX_VALUE);
+        dataMax = this.dataMax ?? -Number.MAX_VALUE;
         for (const series of this.series as Array<XRangeSeries>) {
             const column = (
                 series.dataTable.getColumn('x2', true) ||
-                series.dataTable.getColumn('end', true)
+                series.dataTable.getColumn('end', true) ||
+                []
             );
 
-            if (column) {
-                for (const val of (column as any)) {
-                    if (isNumber(val) && val > dataMax) {
-                        dataMax = val;
-                        modMax = true;
-                    }
+            for (let val of (column as any)) {
+                if (typeof val === 'string') {
+                    val = time.parse(val);
+                }
+                if (isNumber(val) && val > dataMax) {
+                    dataMax = val;
+                    modMax = true;
                 }
             }
         }
@@ -106,7 +107,6 @@ function onAxisAfterGetSeriesExtremes(
  * */
 
 /**
- * @private
  * @class
  * @name Highcharts.seriesTypes.xrange
  *
@@ -121,6 +121,7 @@ class XRangeSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public static defaultOptions: XRangeSeriesOptions = merge(
         ColumnSeries.defaultOptions,
         XRangeSeriesDefaults
@@ -132,6 +133,7 @@ class XRangeSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public static compose(
         AxisClass: typeof Axis
     ): void {
@@ -163,7 +165,7 @@ class XRangeSeries extends ColumnSeries {
      * */
 
     /**
-     * @private
+     * @internal
      */
     public init(): void {
         super.init.apply(this, arguments);
@@ -173,7 +175,7 @@ class XRangeSeries extends ColumnSeries {
     /**
      * Borrow the column series metrics, but with swapped axes. This gives
      * free access to features like groupPadding, grouping, pointWidth etc.
-     * @private
+     * @internal
      */
     public getColumnMetrics(): ColumnMetricsObject {
         const swapAxes = (): void => {
@@ -196,7 +198,7 @@ class XRangeSeries extends ColumnSeries {
     /**
      * Override cropData to show a point where x or x2 is outside visible range,
      * but one of them is inside.
-     * @private
+     * @internal
      */
     public cropData(
         table: DataTableCore,
@@ -226,7 +228,7 @@ class XRangeSeries extends ColumnSeries {
      * Finds the index of an existing point that matches the given point
      * options.
      *
-     * @private
+     * @internal
      *
      * @param {Highcharts.XRangePointOptions} options
      *        The options of the point.
@@ -267,9 +269,10 @@ class XRangeSeries extends ColumnSeries {
         return pointIndex;
     }
 
+    /** @internal */
     public alignDataLabel(point: XRangePoint): void {
         const oldPlotX = point.plotX;
-        point.plotX = pick(point.dlBox?.centerX, point.plotX);
+        point.plotX = point.dlBox?.centerX ?? point.plotX;
 
         if (point.dataLabel && point.shapeArgs?.width) {
             point.dataLabel.css({
@@ -282,7 +285,7 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
-     * @private
+     * @internal
      */
     public translatePoint(point: XRangePoint): void {
         const xAxis = this.xAxis,
@@ -292,7 +295,7 @@ class XRangeSeries extends ColumnSeries {
             minPointLength = options.minPointLength || 0,
             oldColWidth = (point.shapeArgs?.width || 0) / 2,
             seriesXOffset = this.pointXOffset = metrics.offset,
-            posX = pick(point.x2, (point.x as any) + (point.len || 0)),
+            posX = point.x2 ?? ((point.x as any) + (point.len || 0)),
             borderRadius = options.borderRadius,
             plotTop = this.chart.plotTop,
             plotLeft = this.chart.plotLeft;
@@ -309,7 +312,7 @@ class XRangeSeries extends ColumnSeries {
 
         const length = Math.abs((plotX2 as any) - (plotX as any)),
             inverted = this.chart.inverted,
-            borderWidth = pick(options.borderWidth, 1);
+            borderWidth = options.borderWidth ?? 1;
 
         let widthDifference,
             partialFill: number | XRangePointPartialFillOptions,
@@ -379,6 +382,11 @@ class XRangeSeries extends ColumnSeries {
         };
 
         point.shapeArgs = shapeArgs;
+
+        // Rank data labels by the length of the bar. The point's `y` is a
+        // category index here, so the generic value based rank would order
+        // the labels by their row rather than by size (#23585).
+        point.labelrank = point.options.labelrank ?? width;
 
         // Move tooltip to default position
         if (!inverted) {
@@ -477,7 +485,7 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
-     * @private
+     * @internal
      */
     public translate(): void {
         super.translate.apply(this, arguments);
@@ -493,7 +501,7 @@ class XRangeSeries extends ColumnSeries {
      * This override turns point.graphic into a group containing the
      * original graphic and an overlay displaying the partial fill.
      *
-     * @private
+     * @internal
      *
      * @param {Highcharts.Point} point
      *        An instance of Point in the series.
@@ -503,7 +511,7 @@ class XRangeSeries extends ColumnSeries {
      */
     public drawPoint(
         point: XRangePoint,
-        verb: string
+        verb: ('animate'|'attr')
     ): void {
         const seriesOpts = this.options,
             renderer = this.chart.renderer,
@@ -512,15 +520,12 @@ class XRangeSeries extends ColumnSeries {
             partShapeArgs = point.partShapeArgs,
             clipRectArgs = point.clipRectArgs,
             pointState = point.state,
-            stateOpts: SeriesStateHoverOptions = (
-                (seriesOpts.states as any)[pointState || 'normal'] ||
-                {}
-            ),
+            stateOpts = seriesOpts.states?.[pointState || 'normal'] || {},
             pointStateVerb = typeof pointState === 'undefined' ?
                 'attr' : verb,
             pointAttr = this.pointAttribs(point, pointState),
-            animation = pick(
-                this.chart.options.chart.animation,
+            animation = (
+                this.chart.options.chart.animation ??
                 stateOpts.animation
             );
 
@@ -528,20 +533,31 @@ class XRangeSeries extends ColumnSeries {
             pfOptions = point.partialFill;
 
         if (!point.isNull && point.visible !== false) {
+            const className = point.getClassName();
 
             // Original graphic
             if (graphic) { // Update
                 graphic.rect[verb](shapeArgs);
             } else {
                 point.graphic = graphic = renderer.g('point')
-                    .addClass(point.getClassName())
                     .add(point.group || this.group);
 
                 graphic.rect = (renderer as any)[type](merge(shapeArgs))
-                    .addClass(point.getClassName())
-                    .addClass('highcharts-partfill-original')
                     .add(graphic);
             }
+
+            graphic.addClass(
+                className + (
+                    pointState && pointState !== 'select' ?
+                        ' highcharts-point-' + pointState :
+                        ''
+                ),
+                true
+            );
+            graphic.rect.addClass(
+                className + ' highcharts-partfill-original',
+                true
+            );
 
             // Partial fill graphic
             if (partShapeArgs) {
@@ -614,7 +630,7 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
-     * @private
+     * @internal
      */
     public drawPoints(): void {
         const verb = this.getAnimationVerb();
@@ -629,9 +645,9 @@ class XRangeSeries extends ColumnSeries {
      * Returns "animate", or "attr" if the number of points is above the
      * animation limit.
      *
-     * @private
+     * @internal
      */
-    public getAnimationVerb(): string {
+    public getAnimationVerb(): ('animate'|'attr') {
         return (
             this.chart.pointCount < (this.options.animationLimit || 250) ?
                 'animate' :
@@ -640,7 +656,7 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
-     * @private
+     * @internal
      */
     public isPointInside(
         point: (XRangePoint|Record<string, number>)
@@ -685,12 +701,19 @@ class XRangeSeries extends ColumnSeries {
  * */
 
 interface XRangeSeries {
+    /** @internal */
     pointClass: typeof XRangePoint;
+    /** @internal */
     columnMetrics: ColumnMetricsObject;
+    /** @internal */
     getExtremesFromAll: boolean;
+    /** @internal */
     parallelArrays: Array<string>;
+    /** @internal */
     requireSorting: boolean;
+    /** @internal */
     type: string;
+    /** @internal */
     x2Data: Array<(number|undefined)>;
 }
 

@@ -22,11 +22,9 @@ import type ColumnPyramidPoint from './ColumnPyramidPoint';
 import type ColumnPyramidSeriesOptions from './ColumnPyramidSeriesOptions';
 
 import ColumnPyramidSeriesDefaults from './ColumnPyramidSeriesDefaults.js';
+import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    column: ColumnSeries
-} = SeriesRegistry.seriesTypes;
-import { clamp, merge, pick } from '../../Shared/Utilities.js';
+import { clamp, merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -37,7 +35,6 @@ import { clamp, merge, pick } from '../../Shared/Utilities.js';
 /**
  * The ColumnPyramidSeries class
  *
- * @private
  * @class
  * @name Highcharts.seriesTypes.columnpyramid
  *
@@ -51,6 +48,7 @@ class ColumnPyramidSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public static defaultOptions: ColumnPyramidSeriesOptions = merge(
         ColumnSeries.defaultOptions,
         ColumnPyramidSeriesDefaults
@@ -76,7 +74,7 @@ class ColumnPyramidSeries extends ColumnSeries {
 
     /**
      * Overrides the column translate method
-     * @private
+     * @internal
      */
     public translate(): void {
         const series = this,
@@ -84,13 +82,11 @@ class ColumnPyramidSeries extends ColumnSeries {
             options = series.options,
             dense = series.dense =
                 (series.closestPointRange as any) * series.xAxis.transA < 2,
-            borderWidth = series.borderWidth = pick(
-                options.borderWidth,
-                dense ? 0 : 1 // #3635
-            ),
+            borderWidth = series.borderWidth =
+                options.borderWidth ?? (dense ? 0 : 1),
             yAxis = series.yAxis,
             threshold = options.threshold,
-            minPointLength = pick(options.minPointLength, 5),
+            minPointLength = (options.minPointLength ?? 5),
             metrics = series.getColumnMetrics(),
             pointWidth = metrics.width,
             pointXOffset = series.pointXOffset = metrics.offset;
@@ -118,9 +114,7 @@ class ColumnPyramidSeries extends ColumnSeries {
 
         // Record the new values
         for (const point of series.points) {
-            const yBottom = pick<number|undefined, number>(
-                    point.yBottom, translatedThreshold as any
-                ),
+            const yBottom = (point.yBottom ?? translatedThreshold as any),
                 safeDistance = 999 + Math.abs(yBottom),
                 plotY = clamp(
                     point.plotY as any,

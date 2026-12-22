@@ -23,7 +23,7 @@ import type AxisType from '../../Core/Axis/AxisType';
 import type DataGroupingOptions from './DataGroupingOptions';
 
 import DataGroupingDefaults from './DataGroupingDefaults.js';
-import { addEvent, extend, merge, pick } from '../../Shared/Utilities.js';
+import { addEvent, extend, merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -63,9 +63,10 @@ let AxisConstructor: typeof Axis;
  * */
 
 /**
- * Check the groupPixelWidth and apply the grouping if needed.
+ * Check the `groupPixelWidth` and apply the grouping if needed.
  * Fired only after processing the data.
  *
+ * @internal
  * @product highstock
  *
  * @function Highcharts.Axis#applyGrouping
@@ -146,8 +147,8 @@ function getGroupPixelWidth(
             groupPixelWidth = Math.max(
                 groupPixelWidth,
                 // Fallback to commonOptions (#9693)
-                pick(
-                    dgOptions.groupPixelWidth,
+                (
+                    dgOptions.groupPixelWidth ??
                     DataGroupingDefaults.common.groupPixelWidth
                 )
             );
@@ -214,7 +215,7 @@ function setDataGrouping(
 
     let i;
 
-    redraw = pick(redraw, true);
+    redraw = (redraw ?? true);
 
     if (!dataGrouping) {
         dataGrouping = {

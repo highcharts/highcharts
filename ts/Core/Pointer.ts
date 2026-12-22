@@ -32,15 +32,12 @@ import type {
 import type Series from './Series/Series';
 import type SVGElement from './Renderer/SVG/SVGElement';
 
-import Color from './Color/Color.js';
-const { parse: color } = Color;
 import H from './Globals.js';
 const {
     charts,
     composed,
     isTouchDevice
 } = H;
-import { Palette } from '../Core/Color/Palettes.js';
 import SVGAttributes from './Renderer/SVG/SVGAttributes';
 import {
     addEvent,
@@ -54,7 +51,6 @@ import {
     isObject,
     objectEach,
     offset,
-    pick,
     pushUnique,
     splat
 } from '../Shared/Utilities.js';
@@ -71,6 +67,8 @@ declare module './Chart/ChartBase'{
         hoverPoint?: Point;
         hoverPoints?: Array<Point>;
         hoverSeries?: Series;
+        lastPanX?: number;
+        lastPanY?: number;
         mouseDownX?: number;
         mouseDownY?: number;
         mouseIsDown?: (boolean|string);
@@ -161,9 +159,6 @@ class Pointer {
      * @internal
      */
     public hasDragged: number = 0;
-
-    /** @internal */
-    public hasPinched?: boolean;
 
     /**
      * Indicates if there has been a movement larger than ~4px during
@@ -443,14 +438,15 @@ class Pointer {
     public drag(e: PointerEvent): void {
         const { chart } = this,
             {
-                mouseDownX = 0,
-                mouseDownY = 0
+                lastPanX = 0,
+                lastPanY = 0
             } = chart,
+            chartOptions = chart.options,
             {
                 panning,
                 panKey,
                 selectionMarkerFill
-            } = chart.options.chart,
+            } = chartOptions.chart,
             plotLeft = chart.plotLeft,
             plotTop = chart.plotTop,
             plotWidth = chart.plotWidth,
@@ -486,16 +482,16 @@ class Pointer {
             chartY = plotTop + plotHeight;
         }
 
-        // Determine if the mouse has moved more than 10px
+        // Determine if the mouse has moved more than 10px since the last pan
         this.hasDragged = Math.sqrt(
-            Math.pow(mouseDownX - chartX, 2) +
-            Math.pow(mouseDownY - chartY, 2)
+            Math.pow(lastPanX - chartX, 2) +
+            Math.pow(lastPanY - chartY, 2)
         );
 
         if (this.hasDragged > 10) {
             clickedInside = chart.isInsidePlot(
-                mouseDownX - plotLeft,
-                mouseDownY - plotTop,
+                lastPanX - plotLeft,
+                lastPanY - plotTop,
                 {
                     visiblePlotOnly: true
                 }
@@ -523,10 +519,7 @@ class Pointer {
 
                     if (!chart.styledMode) {
                         selectionMarker.attr({
-                            fill:
-                                selectionMarkerFill ||
-                                color(Palette.highlightColor80)
-                                    .setOpacity(0.25).get()
+                            fill: selectionMarkerFill
                         });
                     }
                 }
@@ -559,8 +552,8 @@ class Pointer {
         // Record the start position
         chart.mouseIsDown = e.type;
         chart.cancelClick = false;
-        chart.mouseDownX = e.chartX;
-        chart.mouseDownY = e.chartY;
+        chart.mouseDownX = chart.lastPanX = e.chartX;
+        chart.mouseDownY = chart.lastPanY = e.chartY;
     }
 
     /**
@@ -607,6 +600,13 @@ class Pointer {
                 }
             }
         }
+
+        // Run a final transform with a drop trigger to display the reset
+        // zoom button after a pinch gesture (#22128)
+        if (e?.type === 'touchend' && this.hasDragged) {
+            chart.transform({ trigger: 'drop' });
+        }
+
         if (redraw) {
             chart.redraw();
         }
@@ -724,6 +724,8 @@ class Pointer {
 
             if (// Check that we actually found a point on the series.
                 isObject(point, true) && point.series &&
+                // Skip points that are condemned for removal (#25063)
+                !point.condemned &&
                 // Use the new point if it is closer.
                 (!isObject(closest, true) ||
                 (sort(closest as any, point as any) > 0))
@@ -878,92 +880,83 @@ class Pointer {
         e?: PointerEvent
     ): Pointer.HoverDataObject {
         const hoverPoints = [] as Array<Point>,
-            useExisting = !!(isDirectTouch && existingHoverPoint),
-            filter = function (s: Series): boolean {
-                return (
-                    s.visible &&
-                    !(!shared && s.directTouch) && // #3821
-                    pick(s.options.enableMouseTracking, true)
-                );
-            };
-
-        let hoverSeries: Series = existingHoverSeries as any,
-            // Which series to look in for the hover point
-            searchSeries,
+            filter = (s: Series): boolean => (
+                s.visible &&
+                !(!shared && s.directTouch) && // #3821
+                (s.options.enableMouseTracking ?? true)
+            ),
             // Parameters needed for beforeGetHoverData event.
             eventArgs: Pointer.EventArgsObject = {
-                chartX: e ? e.chartX : void 0,
-                chartY: e ? e.chartY : void 0,
-                shared: shared
+                chartX: e?.chartX,
+                chartY: e?.chartY,
+                shared
             };
 
         // Find chart.hoverPane and update filter method in polar.
         fireEvent(this, 'beforeGetHoverData', eventArgs);
 
-        const notSticky = hoverSeries && !hoverSeries.stickyTracking;
-
-        searchSeries = notSticky ?
-            // Only search on hovered series if it has stickyTracking false
-            [hoverSeries as any] :
-            // Filter what series to look in.
-            series.filter(
-                (s): boolean => s.stickyTracking &&
-                (eventArgs.filter || filter)(s)
-            );
-
-        // Use existing hovered point or find the one closest to coordinates.
-        const hoverPoint = useExisting || !e ?
+        // Use the existing point, unless it has been removed (#25063)
+        let hoverPoint = existingHoverPoint?.series &&
+            !existingHoverPoint.condemned ?
             existingHoverPoint :
-            this.findNearestKDPoint(searchSeries, shared, e) as any;
+            void 0;
 
-        // Assign hover series
-        hoverSeries = hoverPoint?.series;
+        // Find the closest point, unless the pointer touches the existing one
+        if (e && !(isDirectTouch && hoverPoint)) {
+            hoverPoint = this.findNearestKDPoint(
+                // Only search the hovered series if it has stickyTracking false
+                existingHoverSeries && !existingHoverSeries.stickyTracking ?
+                    [existingHoverSeries] :
+                    series.filter((s): boolean => (
+                        s.stickyTracking && (eventArgs.filter || filter)(s)
+                    )),
+                shared,
+                e
+            );
+        }
 
-        // If we have a hoverPoint, assign hoverPoints.
         if (hoverPoint) {
             // When tooltip is shared, it displays more than one point
-            if (shared && !hoverSeries.noSharedTooltip) {
-                searchSeries = series.filter(function (s): boolean {
-                    return eventArgs.filter ?
-                        eventArgs.filter(s) : filter(s) && !s.noSharedTooltip;
-                });
+            if (shared && !hoverPoint.series.noSharedTooltip) {
+                const { x } = hoverPoint;
 
                 // Get all points with the same x value as the hoverPoint
-                searchSeries.forEach(function (s): any {
-                    const nullInteraction = s.options?.nullInteraction;
-                    let point = find(s.points, function (p: Point): boolean {
-                        return (
-                            p.x === hoverPoint.x && (
-                                !p.isNull ||
-                                !!nullInteraction
-                            )
-                        );
-                    });
+                for (const s of series) {
+                    if (
+                        eventArgs.filter ?
+                            eventArgs.filter(s) :
+                            filter(s) && !s.noSharedTooltip
+                    ) {
+                        const nullInteraction = s.options?.nullInteraction;
+                        let point = find(s.points, (p): boolean => (
+                            p.x === x &&
+                            !p.condemned && // #25063
+                            (!p.isNull || !!nullInteraction)
+                        ));
 
-                    if (isObject(point)) {
-                        /*
-                        * Boost returns a minimal point. Convert it to a usable
-                        * point for tooltip and states.
-                        */
-                        if (s.boosted && s.boost) {
-                            point = s.boost.getPoint(point);
+                        if (isObject(point)) {
+                            // Boost returns a minimal point. Convert it to a
+                            // usable point for tooltip and states.
+                            if (s.boosted && s.boost) {
+                                point = s.boost.getPoint(point);
+                            }
+                            hoverPoints.push(point);
                         }
-                        hoverPoints.push(point);
                     }
-                });
+                }
             } else {
                 hoverPoints.push(hoverPoint);
             }
         }
 
         // Check whether the hoverPoint is inside pane we are hovering over.
-        eventArgs = { hoverPoint: hoverPoint };
-        fireEvent(this, 'afterGetHoverData', eventArgs);
+        const afterArgs: Pointer.EventArgsObject = { hoverPoint };
+        fireEvent(this, 'afterGetHoverData', afterArgs);
 
         return {
-            hoverPoint: eventArgs.hoverPoint,
-            hoverSeries: hoverSeries,
-            hoverPoints: hoverPoints
+            hoverPoint: afterArgs.hoverPoint,
+            hoverSeries: hoverPoint?.series as Series,
+            hoverPoints
         };
     }
 
@@ -1101,10 +1094,9 @@ class Pointer {
             touches ?
                 touches.length ?
                     touches.item(0) as Touch :
-                    (pick( // #13534
-                        touches.changedTouches,
+                    (
+                        touches.changedTouches ??
                         (e as TouchEvent).changedTouches
-                    )
                     )[0] :
                 e as unknown as PointerEvent
         );
@@ -1212,7 +1204,7 @@ class Pointer {
      * @function Highcharts.Pointer#onContainerMouseLeave
      */
     public onContainerMouseLeave(e: MouseEvent): void {
-        const { pointer } = charts[pick(Pointer.hoverChartIndex, -1)] || {};
+        const { pointer } = charts[(Pointer.hoverChartIndex ?? -1)] || {};
 
         e = this.normalize(e);
 
@@ -1347,7 +1339,7 @@ class Pointer {
             e?.preventDefault?.();
         }
 
-        charts[pick(Pointer.hoverChartIndex, -1)]
+        charts[(Pointer.hoverChartIndex ?? -1)]
             ?.pointer
             ?.drop(e);
     }
@@ -1373,9 +1365,8 @@ class Pointer {
                 ) ||
                 pointer.runChartClick
             ),
-            tooltip = chart.tooltip,
             followTouchMove = touchesLength === 1 &&
-                pick(tooltip?.options.followTouchMove, true);
+                (chart.tooltip?.options.followTouchMove ?? true);
 
         // Don't initiate panning until the user has pinched. This prevents us
         // from blocking page scrolling as users scroll down a long page
@@ -1403,7 +1394,7 @@ class Pointer {
         if (e.type === 'touchstart') {
             pointer.pinchDown = touches;
             pointer.res = true; // Reset on next move
-            chart.mouseDownX = e.chartX;
+            chart.mouseDownX = chart.lastPanX = e.chartX;
 
         // Optionally move the tooltip on touchmove
         } else if (followTouchMove) {
@@ -1444,6 +1435,10 @@ class Pointer {
                     from: boxFromTouches(lastTouches),
                     trigger: e.type
                 });
+
+                // Record a truthy value in order to trigger the final transform
+                // in the drop function
+                pointer.hasDragged = 1;
 
             });
 
@@ -1793,8 +1788,9 @@ class Pointer {
                 chart.hoverPoint.firePointEvent('mouseOut');
             }
 
-            // Hover point may have been destroyed in the event handlers (#7127)
-            if (!hoverPoint.series) {
+            // Hover point may have been destroyed (#7127) or condemned (#25063)
+            // in the event handlers.
+            if (!hoverPoint.series || hoverPoint.condemned) {
                 return;
             }
 
@@ -1898,10 +1894,18 @@ class Pointer {
                     el.getRootNode() as ShadowRoot|undefined
                 )?.host?.parentElement;
 
-        container.onmousedown = this.onContainerMouseDown.bind(this);
-        container.onmousemove = this.onContainerMouseMove.bind(this);
-        container.onclick = this.onContainerClick.bind(this);
         this.eventsToUnbind.push(
+            addEvent(
+                container,
+                'mousedown',
+                this.onContainerMouseDown.bind(this)
+            ),
+            addEvent(
+                container,
+                'mousemove',
+                this.onContainerMouseMove.bind(this)
+            ),
+            addEvent(container, 'click', this.onContainerClick.bind(this)),
             addEvent(
                 container,
                 'mouseenter',
@@ -1981,10 +1985,7 @@ class Pointer {
             events = pointer.pointerCaptureEventsToUnbind,
             chart = pointer.chart,
             container = chart.container,
-            followTouchMove = pick(
-                chart.options.tooltip?.followTouchMove,
-                true
-            ),
+            followTouchMove = chart.options.tooltip?.followTouchMove ?? true,
             shouldHave = followTouchMove && chart.series.some(
                 (series): boolean => (series.options.findNearestPointBy as any)
                     .indexOf('y') > -1
@@ -2019,12 +2020,6 @@ class Pointer {
                 )
             );
 
-            if (!chart.styledMode) {
-                css(container, { 'touch-action': 'none' });
-            }
-            // Mostly for styled mode
-            container.className += ' highcharts-no-touch-action';
-
             pointer.hasPointerCapture = true;
         } else if (pointer.hasPointerCapture && !shouldHave) {
             // Remove
@@ -2032,20 +2027,6 @@ class Pointer {
             // Unbind
             events.forEach((e: Function): void => e());
             events.length = 0;
-
-            if (!chart.styledMode) {
-                css(container, {
-                    'touch-action': pick(
-                        chart.options.chart.style?.['touch-action'],
-                        'manipulation'
-                    )
-                });
-            }
-            // Mostly for styled mode
-            container.className = container.className.replace(
-                ' highcharts-no-touch-action',
-                ''
-            );
 
             pointer.hasPointerCapture = false;
         }
@@ -2059,7 +2040,7 @@ class Pointer {
      */
     public setHoverChartIndex(e?: MouseEvent): void {
         const chart = this.chart;
-        const hoverChart = H.charts[pick(Pointer.hoverChartIndex, -1)];
+        const hoverChart = H.charts[(Pointer.hoverChartIndex ?? -1)];
 
         if (
             hoverChart &&
@@ -2128,8 +2109,18 @@ class Pointer {
                         false;
                 }
 
-                if (pick(hasMoved, true)) {
+                if (hasMoved ?? true) {
                     this.pinch(e);
+                }
+
+                // If inside, capture touch-drag and display tooltip. If not
+                // inside, allow dragging the finger to scroll the page
+                if (
+                    this.hasPointerCapture && // #25095
+                    e.type === 'touchmove' &&
+                    !(chart.scrollablePixelsX || chart.scrollablePixelsY)
+                ) {
+                    e.preventDefault();
                 }
 
             } else if (start) {
@@ -2172,7 +2163,7 @@ class Pointer {
 
         // Look for the pinchType option
         if (/touch/.test(e.type)) {
-            zoomType = pick(chart.zooming.pinchType, zoomType);
+            zoomType = (chart.zooming.pinchType ?? zoomType);
         }
 
         this.zoomX = zoomX = /x/.test(zoomType);
@@ -2364,6 +2355,11 @@ namespace Pointer {
          */
         resetSelection?: boolean;
 
+        /**
+         * The chart that the selection event belongs to.
+         */
+        target: Chart;
+
         /** @internal */
         trigger?: string;
 
@@ -2392,12 +2388,27 @@ namespace Pointer {
 
     /* *
      *
+     *  Variables
+     *
+     * */
+
+    let PointerClass: typeof Pointer = Pointer;
+
+    /* *
+     *
      *  Functions
      *
      * */
 
     /** @internal */
-    export function compose(ChartClass: typeof Chart): void {
+    export function compose(
+        ChartClass: typeof Chart,
+        PointerSubclass?: typeof Pointer
+    ): void {
+
+        // A subclass, like MSPointer in the ES5 build, replaces the class
+        // instead of adding a second pointer to each chart
+        PointerClass = PointerSubclass || PointerClass;
 
         if (pushUnique(composed, 'Core.Pointer')) {
             addEvent(ChartClass, 'beforeRender', function (): void {
@@ -2410,7 +2421,7 @@ namespace Pointer {
                  * @type {Highcharts.Pointer}
                  * @instance
                  */
-                this.pointer = new Pointer(this, this.options);
+                this.pointer = new PointerClass(this, this.options);
             });
         }
 
@@ -2508,6 +2519,16 @@ export default Pointer;
  *
  * @name Highcharts.PointerEventObject#chartY
  * @type {number}
+ *//**
+ * Axis positions on the x-axis, when available for a chart click.
+ *
+ * @name Highcharts.PointerEventObject#xAxis
+ * @type {Array<Highcharts.PointerAxisCoordinateObject>|undefined}
+ *//**
+ * Axis positions on the y-axis, when available for a chart click.
+ *
+ * @name Highcharts.PointerEventObject#yAxis
+ * @type {Array<Highcharts.PointerAxisCoordinateObject>|undefined}
  */
 
 /**
@@ -2546,6 +2567,10 @@ export default Pointer;
  * Indicates a reset event to restore default state.
  * @name Highcharts.SelectEventObject#resetSelection
  * @type {boolean|undefined}
+ *//**
+ * The Chart that the selection belongs to.
+ * @name Highcharts.SelectEventObject#target
+ * @type {Highcharts.Chart}
  *//**
  * Arrays containing the axes of each dimension and each axis' min and max
  * values.

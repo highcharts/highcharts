@@ -25,10 +25,8 @@ import type { TypedArray } from '../../Shared/Types';
 import type RangeSelector from '../../Stock/RangeSelector/RangeSelector';
 import type VariwideSeriesOptions from './VariwideSeriesOptions';
 
+import ColumnSeries from '../Column/ColumnSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    column: ColumnSeries
-} = SeriesRegistry.seriesTypes;
 import VariwideComposition from './VariwideComposition.js';
 import VariwidePoint from './VariwidePoint.js';
 import VariwideSeriesDefaults from './VariwideSeriesDefaults.js';
@@ -38,8 +36,7 @@ import {
     arrayMin,
     crisp,
     extend,
-    merge,
-    pick
+    merge
 } from '../../Shared/Utilities.js';
 
 /* *
@@ -49,7 +46,6 @@ import {
  * */
 
 /**
- * @private
  * @class
  * @name Highcharts.seriesTypes.variwide
  *
@@ -64,8 +60,10 @@ class VariwideSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public static compose = VariwideComposition.compose;
 
+    /** @internal */
     public static defaultOptions: VariwideSeriesOptions = merge(
         ColumnSeries.defaultOptions,
         VariwideSeriesDefaults
@@ -77,12 +75,16 @@ class VariwideSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public crispOption?: boolean;
     public data!: Array<VariwidePoint>;
     public options!: VariwideSeriesOptions;
     public points!: Array<VariwidePoint>;
+    /** @internal */
     public relZ!: Array<number>;
+    /** @internal */
     public totalZ!: number;
+    /** @internal */
     public zData?: Array<number>;
 
     /* *
@@ -91,6 +93,7 @@ class VariwideSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public processData(force?: boolean): undefined {
         this.totalZ = 0;
         this.relZ = [];
@@ -127,7 +130,7 @@ class VariwideSeries extends ColumnSeries {
      * Translate an x value inside a given category index into the distorted
      * axis translation.
      *
-     * @private
+     * @internal
      * @function Highcharts.Series#postTranslate
      *
      * @param {number} index
@@ -169,8 +172,8 @@ class VariwideSeries extends ColumnSeries {
                 minPx - this.chart.plotLeft - goRight * axis.minPixelPadding,
             linearSlotLeft = i / relZ.length * len,
             linearSlotRight = (i + goRight) / relZ.length * len,
-            slotLeft = (pick(relZ[i], totalZ) / totalZ) * len,
-            slotRight = (pick(relZ[i + goRight], totalZ) / totalZ) * len,
+            slotLeft = ((relZ[i] ?? totalZ) / totalZ) * len,
+            slotRight = ((relZ[i + goRight] ?? totalZ) / totalZ) * len,
             xInsideLinearSlot = (x - (left + linearSlotLeft));
 
         // Set crosshairWidth for every point (#8173)
@@ -184,6 +187,7 @@ class VariwideSeries extends ColumnSeries {
     }
 
 
+    /** @internal */
     public translate(): void {
         // Temporarily disable crisping when computing original shapeArgs
         this.crispOption = this.options.crisp;
@@ -197,7 +201,7 @@ class VariwideSeries extends ColumnSeries {
 
     /**
      * Function that corrects stack labels positions
-     * @private
+     * @internal
      */
     public correctStackLabels(): void {
         const series = this,
@@ -239,6 +243,7 @@ class VariwideSeries extends ColumnSeries {
         }
     }
 
+    /** @internal */
     public getXExtremes(
         xData: Array<number>|TypedArray
     ): RangeSelector.RangeObject {
@@ -316,9 +321,13 @@ addEvent(VariwideSeries, 'afterColumnTranslate', function (): void {
  * */
 
 interface VariwideSeries {
+    /** @internal */
     irregularWidths: boolean;
+    /** @internal */
     parallelArrays: Array<string>;
+    /** @internal */
     pointArrayMap: Array<string>;
+    /** @internal */
     pointClass: typeof VariwidePoint;
 }
 

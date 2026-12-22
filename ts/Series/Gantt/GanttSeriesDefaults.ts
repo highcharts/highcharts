@@ -36,7 +36,7 @@ import { isNumber } from '../../Shared/Utilities.js';
  *
  * @extends      plotOptions.xrange
  * @product      gantt
- * @requires     highcharts-gantt
+ * @requires     modules/gantt
  * @optionparent plotOptions.gantt
  */
 const GanttSeriesDefaults: GanttSeriesOptions = {
@@ -156,11 +156,8 @@ const GanttSeriesDefaults: GanttSeriesOptions = {
  * A `gantt` series.
  *
  * @extends   series,plotOptions.gantt
- * @excluding boostThreshold, dashStyle, findNearestPointBy,
- *            getExtremesFromAll, marker, negativeColor, pointInterval,
- *            pointIntervalUnit, pointPlacement, pointStart
  * @product   gantt
- * @requires  highcharts-gantt
+ * @requires  modules/gantt
  * @apioption series.gantt
  */
 

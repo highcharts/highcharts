@@ -30,7 +30,6 @@ import type Time from '../Core/Time';
 import Axis from '../Core/Axis/Axis.js';
 import H from '../Core/Globals.js';
 const { composed } = H;
-import { Palette } from '../Core/Color/Palettes.js';
 import PlotLineOrBand from '../Core/Axis/PlotLineOrBand/PlotLineOrBand.js';
 import { addEvent, merge, pushUnique, wrap } from '../Shared/Utilities.js';
 
@@ -52,8 +51,9 @@ declare module '../Core/Axis/AxisOptions' {
          * @sample gantt/current-date-indicator/object-config
          *         Current date indicator with custom options
          *
-         * @default true
-         * @product gantt
+         * @default  true
+         * @product  gantt
+         * @requires modules/current-date-indicator
          */
         currentDateIndicator?: (boolean|CurrentDateIndicatorOptions);
     }
@@ -121,13 +121,14 @@ interface CurrentDateIndicatorOptions extends PlotLineOptions {
  * @extends   xAxis.plotLines
  * @excluding className, value
  * @product   gantt
+ * @requires  modules/current-date-indicator
  * @apioption xAxis.currentDateIndicator
  */
 const defaultOptions: CurrentDateIndicatorOptions = {
     /**
      * @type {Highcharts.ColorType}
      */
-    color: Palette.highlightColor20,
+    color: 'var(--highcharts-highlight-color-20)',
     width: 2,
     /**
      * @declare Highcharts.AxisCurrentDateIndicatorLabelOptions

@@ -48,24 +48,19 @@ const OHLCSeriesDefaults: OHLCSeriesOptions = {
      */
 
     /**
-     * Determines which one of  `open`, `high`, `low`, `close` values should
-     * be represented as `point.y`, which is later used to set dataLabel
-     * position and [compare](#plotOptions.series.compare).
+     * What type of legend symbol to render for this series. The default
+     * `ohlc` shows two stems, each with an open tick on the left and a close
+     * tick on the right. The first stands for a falling point, the second
+     * for a rising one.
      *
-     * @declare    Highcharts.OptionsPointValKeyValue
-     * @default    close
-     * @validvalue ["open", "high", "low", "close"]
-     * @product    highstock
-     * @apioption  plotOptions.ohlc.pointValKey
-     */
-
-    /**
-     * Line color for up points.
+     * @sample {highstock} stock/plotoptions/financial-legend-symbols/
+     *         Financial series legend symbols
      *
-     * @type      {Highcharts.ColorType}
+     * @default   ohlc
      * @product   highstock
-     * @apioption plotOptions.ohlc.upColor
+     * @apioption plotOptions.ohlc.legendSymbol
      */
+    legendSymbol: 'ohlc',
 
     tooltip: {
         pointFormat:
@@ -78,6 +73,26 @@ const OHLCSeriesDefaults: OHLCSeriesOptions = {
     }
 
 };
+
+/**
+ * Determines which one of  `open`, `high`, `low`, `close` values should
+ * be represented as `point.y`, which is later used to set dataLabel
+ * position and [compare](#plotOptions.series.compare).
+ *
+ * @declare    Highcharts.OptionsPointValKeyValue
+ * @default    close
+ * @validvalue ["open", "high", "low", "close"]
+ * @product    highstock
+ * @apioption  plotOptions.ohlc.pointValKey
+ */
+
+/**
+ * Line color for up points.
+ *
+ * @type      {Highcharts.ColorType}
+ * @product   highstock
+ * @apioption plotOptions.ohlc.upColor
+ */
 
 /**
  * The parameter allows setting line series type and use OHLC indicators.
@@ -96,7 +111,6 @@ const OHLCSeriesDefaults: OHLCSeriesOptions = {
  * specified, it is inherited from [chart.type](#chart.type).
  *
  * @extends   series,plotOptions.ohlc
- * @excluding dataParser, dataURL
  * @product   highstock
  * @apioption series.ohlc
  */
@@ -114,9 +128,9 @@ const OHLCSeriesDefaults: OHLCSeriesOptions = {
  *    series options.
  *    ```js
  *    data: [
- *        [0, 6, 5, 6, 7],
- *        [1, 9, 4, 8, 2],
- *        [2, 6, 3, 4, 10]
+ *        [0, 4, 7, 2, 6],
+ *        [1, 6, 8, 4, 5],
+ *        [2, 5, 9, 3, 8]
  *    ]
  *    ```
  *
@@ -129,17 +143,17 @@ const OHLCSeriesDefaults: OHLCSeriesOptions = {
  *    data: [{
  *        x: 1,
  *        open: 3,
- *        high: 4,
- *        low: 5,
- *        close: 2,
+ *        high: 9,
+ *        low: 2,
+ *        close: 7,
  *        name: "Point2",
  *        color: "#00FF00"
  *    }, {
  *        x: 1,
- *        open: 4,
- *        high: 3,
- *        low: 6,
- *        close: 7,
+ *        open: 7,
+ *        high: 8,
+ *        low: 4,
+ *        close: 5,
  *        name: "Point1",
  *        color: "#FF00FF"
  *    }]

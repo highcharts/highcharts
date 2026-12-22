@@ -37,11 +37,17 @@ import type { SeriesTooltipOptions } from '../../Core/TooltipOptions';
  *
  * */
 
+declare module '../../Core/Series/PointBase' {
+    interface PointBase {
+        borderWidth?: number;
+    }
+}
+
 declare module '../../Core/Series/SeriesOptions' {
     interface SeriesOptions {
         borderColor?: ColorType;
         borderDashStyle?: DashStyleValue;
-        borderRadius?: (number|string|BorderRadiusOptionsObject);
+        borderRadius?: (number|string|Partial<BorderRadiusOptionsObject>);
         borderWidth?: number;
         centerInCategory?: boolean;
         fillColor?: ColorType;
@@ -60,19 +66,18 @@ declare module '../../Core/Series/SeriesOptions' {
          */
         pointRange?: (number|null);
     }
-    interface SeriesStateHoverOptions {
-        borderColor?: ColorType;
-        borderDashStyle?: DashStyleValue;
-        borderRadius?: number;
-        borderWidth?: number;
-        brightness?: number;
-        color?: ColorType;
-        dashStyle?: DashStyleValue;
-    }
     interface SeriesZonesOptions {
         borderColor?: ColorType;
         borderWidth?: number;
         color?: ColorType;
+    }
+}
+
+declare module '../../Core/Series/StatesOptions' {
+    interface StateOptionsBase {
+        borderDashStyle?: DashStyleValue;
+        borderRadius?: (number|string|Partial<BorderRadiusOptionsObject>);
+        borderWidth?: number;
     }
 }
 
@@ -92,7 +97,7 @@ declare module '../../Core/Series/SeriesOptions' {
  *
  * @extends series,plotOptions.column
  *
- * @excluding connectEnds, connectNulls, dataParser, dataURL, gapSize, gapUnit,
+ * @excluding connectEnds, connectNulls, gapSize, gapUnit,
  *            linecap, lineWidth, marker, step, useOhlcData
  *
  * @product highcharts highstock
@@ -108,7 +113,7 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * @sample {highcharts} highcharts/plotoptions/column-bordercolor/
      *         Dark gray border
      *
-     * @default #ffffff
+     * @default 'var(--highcharts-background-color)'
      *
      * @product highcharts highstock gantt
      */
@@ -126,9 +131,11 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * @sample highcharts/plotoptions/series-border-radius
      *         Column and pie with rounded border
      *
+     * @default 3
+     *
      * @product highcharts highstock gantt
      */
-    borderRadius?: (number|string|BorderRadiusOptionsObject);
+    borderRadius?: (number|string|Partial<BorderRadiusOptionsObject>);
 
     /**
      * The width of the border surrounding each column or bar. Defaults to
@@ -140,6 +147,8 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      *
      * @sample {highcharts} highcharts/plotoptions/column-borderwidth/
      *         2px black border
+     *
+     * @default undefined
      *
      * @product highcharts highstock gantt
      */
@@ -153,49 +162,13 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * @sample {highcharts} highcharts/series-column/centerincategory/
      *         Center in category
      *
+     * @default false
+     *
      * @since 8.0.1
      *
      * @product highcharts highstock gantt
      */
     centerInCategory?: boolean;
-
-    /**
-     * When using automatic point colors pulled from the global
-     * [colors](colors) or series-specific
-     * [plotOptions.column.colors](series.colors) collections, this option
-     * determines whether the chart should receive one color per series or
-     * one color per point.
-     *
-     * In styled mode, the `colors` or `series.colors` arrays are not
-     * supported, and instead this option gives the points individual color
-     * class names on the form `highcharts-color-{n}`.
-     *
-     * @see [series colors](#plotOptions.column.colors)
-     *
-     * @sample {highcharts} highcharts/plotoptions/column-colorbypoint-false/
-     *         False by default
-     *
-     * @sample {highcharts} highcharts/plotoptions/column-colorbypoint-true/
-     *         True
-     *
-     * @default false
-     *
-     * @since 2.0
-     *
-     * @product highcharts highstock gantt
-     */
-    colorByPoint?: boolean;
-
-    /**
-     * A series specific or series type specific color set to apply instead
-     * of the global [colors](#colors) when [colorByPoint](
-     * #plotOptions.column.colorByPoint) is true.
-     *
-     * @since 3.0
-     *
-     * @product highcharts highstock gantt
-     */
-    colors?: Array<ColorType>;
 
     /**
      * When the series contains less points than the crop threshold, all
@@ -206,6 +179,8 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * the crop threshold, the series data is cropped to only contain points
      * that fall within the plot area. The advantage of cropping away
      * invisible points is to increase performance on large series.
+     *
+     * @default 50
      *
      * @product highcharts highstock gantt
      */
@@ -281,11 +256,7 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      *
      * @excluding marker
      *
-     * @type {Array<number|Array<(number|string),(number|null)>|null|*>}
-     *
      * @product highcharts highstock
-     *
-     * @apioption series.column.data
      */
     data?: Array<(ColumnPointOptions|PointShortOptions)>;
 
@@ -319,10 +290,13 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * @sample {highcharts} highcharts/plotoptions/column-grouppadding-none/
      *         No group padding - all columns are evenly spaced
      *
+     * @default 0.2
+     *
      * @product highcharts highstock gantt
      */
     groupPadding?: number;
 
+    /** @default null */
     marker?: PointMarkerOptions;
 
     /**
@@ -349,14 +323,20 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * The minimal height for a column or width for a bar. By default,
      * 0 values are not shown. To visualize a 0 (or close to zero) point,
      * set the minimal point length to a pixel value like 3\. In stacked
-     * column charts, minPointLength might not be respected for tightly
-     * packed values.
+     * column charts, the length is applied to each point in isolation, so
+     * tightly packed values may overlap. See the stacked sample below for a
+     * plugin that lays out the stack as a whole instead.
      *
      * @sample {highcharts} highcharts/plotoptions/column-minpointlength/
      *         Zero base value
      *
      * @sample {highcharts} highcharts/plotoptions/column-minpointlength-pos-and-neg/
      *         Positive and negative close to zero values
+     *
+     * @sample {highcharts} highcharts/plotoptions/column-minpointlength-stacked/
+     *         Stack-aware minimum length
+     *
+     * @default 0
      *
      * @product highcharts highstock gantt
      */
@@ -373,6 +353,11 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      *
      * @sample {highcharts} highcharts/plotoptions/column-pointpadding-none/
      *         0 for tightly packed columns
+     *
+     * @sample {highcharts} highcharts/plotoptions/pie-pointpadding/
+     *         Pie point padding plugin
+     *
+     * @default 0.1
      *
      * @product highcharts highstock gantt
      */
@@ -393,6 +378,8 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      * @sample {highcharts} highcharts/plotoptions/column-pointrange/
      *         Set the point range to one day on a data set with one week
      *         between the points
+     *
+     * @default null
      *
      * @since 2.3
      *
@@ -419,42 +406,20 @@ export interface ColumnSeriesOptions extends SeriesOptions {
      */
     pointWidth?: number;
 
+    /** @default false */
     stickyTracking?: boolean;
 
+    /** @default true */
     startFromThreshold?: boolean;
 
     states?: SeriesStatesOptions<ColumnSeriesOptions>;
 
     /**
-     * Options for the hovered point. These settings override the normal
-     * state options when a point is moused over or touched.
-     *
-     * @extends plotOptions.series.states.hover
-     *
-     * @excluding halo, lineWidth, lineWidthPlus, marker
-     *
-     * @product highcharts highstock gantt
-     *
-     * @apioption series.column.states.hover
-     */
-
-    /**
-     * Options for the selected point. These settings override the
-     * normal state options when a point is selected.
-     *
-     * @extends plotOptions.series.states.select
-     *
-     * @excluding halo, lineWidth, lineWidthPlus, marker
-     *
-     * @product highcharts highstock gantt
-     *
-     * @apioption series.column.states.select
-     */
-
-    /**
      * The Y axis value to serve as the base for the columns, for
      * distinguishing between values above and below a threshold. If `null`,
      * the columns extend from the padding Y axis minimum.
+     *
+     * @default 0
      *
      * @since 2.0
      *

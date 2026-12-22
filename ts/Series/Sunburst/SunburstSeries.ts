@@ -39,11 +39,9 @@ const {
 } = CU;
 import H from '../../Core/Globals.js';
 const { noop } = H;
+import ColumnSeries from '../Column/ColumnSeries.js';
+import TreemapSeries from '../Treemap/TreemapSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    column: ColumnSeries,
-    treemap: TreemapSeries
-} = SeriesRegistry.seriesTypes;
 import SunburstPoint from './SunburstPoint.js';
 import SunburstUtilities from './SunburstUtilities.js';
 import TU from '../TreeUtilities.js';
@@ -84,7 +82,7 @@ const rad2deg = 180 / Math.PI;
  *
  * */
 
-/** @private */
+/** @internal */
 function isBoolean(x: unknown): x is boolean {
     return typeof x === 'boolean';
 }
@@ -93,7 +91,7 @@ function isBoolean(x: unknown): x is boolean {
  * Find a set of coordinates given a start coordinates, an angle, and a
  * distance.
  *
- * @private
+ * @internal
  * @function getEndPoint
  *
  * @param {number} x
@@ -123,7 +121,7 @@ const getEndPoint = function getEndPoint(
     };
 };
 
-/** @private */
+/** @internal */
 function getDlOptions(
     params: SunburstSeries.DlOptionsParams
 ): SunburstDataLabelOptions {
@@ -146,6 +144,9 @@ function getDlOptions(
         )[0],
         options = merge<SunburstDataLabelOptions>(optionsLevel, optionsPoint),
         style = options.style = options.style || {},
+        padding: Array<number> = splat(options.padding || 0),
+        paddingLeft = padding[3 % padding.length],
+        paddingRight = padding[1 % padding.length],
         { innerArcLength = 0, outerArcLength = 0 } = point;
 
     let rotationRad: (number|undefined),
@@ -252,7 +253,7 @@ function getDlOptions(
 
         // Apply padding (#8515)
         width = Math.max(
-            (width || 0) - 2 * (options.padding || 0),
+            (width || 0) - paddingLeft - paddingRight,
             1
         );
 
@@ -282,8 +283,8 @@ function getDlOptions(
             options.textPath.enabled = false;
             // Setting width and padding
             width = Math.max(
-                (point.shapeExisting.r * 2) -
-                2 * (options.padding || 0), 1
+                (point.shapeExisting.r * 2) - paddingLeft - paddingRight,
+                1
             );
         } else if (
             point.dlOptions?.textPath &&
@@ -299,7 +300,8 @@ function getDlOptions(
             // Setting width and padding
             width = Math.max(
                 (outerArcLength + innerArcLength) / 2 -
-                2 * (options.padding || 0), 1
+                    paddingLeft - paddingRight,
+                1
             );
             style.whiteSpace = 'nowrap';
         }
@@ -309,7 +311,7 @@ function getDlOptions(
     return options;
 }
 
-/** @private */
+/** @internal */
 function getAnimation(
     shape: SunburstNode.NodeValuesObject,
     params: SunburstSeries.AnimationParams
@@ -385,7 +387,7 @@ function getAnimation(
     };
 }
 
-/** @private */
+/** @internal */
 function getDrillId(
     point: SunburstPoint,
     idRoot: string,
@@ -409,7 +411,7 @@ function getDrillId(
     return drillId;
 }
 
-/** @private */
+/** @internal */
 function cbSetTreeValuesBefore(
     node: SunburstNode,
     options: SunburstNode.NodeValuesObject
@@ -461,6 +463,7 @@ class SunburstSeries extends TreemapSeries {
      *
      * */
 
+    /** @internal */
     public static defaultOptions: SunburstSeriesOptions = merge(
         TreemapSeries.defaultOptions,
         SunburstSeriesDefaults
@@ -472,22 +475,28 @@ class SunburstSeries extends TreemapSeries {
      *
      * */
 
+    /** @internal */
     public center!: Array<number>;
 
     public data!: Array<SunburstPoint>;
 
+    /** @internal */
     public mapOptionsToLevel!: Record<string, SunburstSeriesLevelOptions>;
 
+    /** @internal */
     public nodeMap!: Record<string, SunburstNode>;
 
     public options!: SunburstSeriesOptions;
 
     public points!: Array<SunburstPoint>;
 
+    /** @internal */
     public shapeRoot?: SunburstNode.NodeValuesObject;
 
+    /** @internal */
     public startAndEndRadians!: CU.RadianAngles;
 
+    /** @internal */
     public tree!: SunburstNode;
 
     /* *
@@ -496,6 +505,7 @@ class SunburstSeries extends TreemapSeries {
      *
      * */
 
+    /** @internal */
     public alignDataLabel(
         point: SunburstPoint,
         dataLabel: SVGLabel,
@@ -515,7 +525,7 @@ class SunburstSeries extends TreemapSeries {
 
     /**
      * Animate the slices in. Similar to the animation of polar charts.
-     * @private
+     * @internal
      */
     public animate(init?: boolean): void {
         const chart = this.chart,
@@ -558,6 +568,7 @@ class SunburstSeries extends TreemapSeries {
         }
     }
 
+    /** @internal */
     public drawPoints(): void {
         const series = this,
             mapOptionsToLevel = series.mapOptionsToLevel,
@@ -711,7 +722,7 @@ class SunburstSeries extends TreemapSeries {
 
     /**
      * The layout algorithm for the levels.
-     * @private
+     * @internal
      */
     public layoutAlgorithm(
         parent: SunburstNode.NodeValuesObject,
@@ -768,6 +779,7 @@ class SunburstSeries extends TreemapSeries {
         }, [] as Array<SunburstNode.NodeValuesObject>);
     }
 
+    /** @internal */
     public setRootNode(
         id: string,
         redraw?: boolean,
@@ -793,7 +805,7 @@ class SunburstSeries extends TreemapSeries {
 
     /**
      * Set the shape arguments on the nodes. Recursive from root down.
-     * @private
+     * @internal
      */
     public setShapeArgs(
         parent: SunburstNode,
@@ -859,6 +871,7 @@ class SunburstSeries extends TreemapSeries {
         }
     }
 
+    /** @internal */
     public translate(this: SunburstSeries): void {
         const series = this,
             options = series.options,
@@ -960,9 +973,13 @@ class SunburstSeries extends TreemapSeries {
  * */
 
 interface SunburstSeries {
+    /** @internal */
     getCenter: typeof CU['getCenter'];
+    /** @internal */
     pointClass: typeof SunburstPoint;
+    /** @internal */
     utils: typeof SunburstUtilities;
+    /** @internal */
     NodeClass: typeof SunburstNode;
 }
 
@@ -993,12 +1010,14 @@ namespace SunburstSeries {
      *
      * */
 
+    /** @internal */
     export interface AnimationParams {
         center: PositionObject;
         idPreviousRoot?: string;
         idRoot: string;
         innerR: number;
         point: SunburstPoint;
+        /** @internal */
         radians: CU.RadianAngles;
         shapeExisting: SunburstNode.NodeValuesObject;
         shapePreviousRoot?: SunburstNode.NodeValuesObject;
@@ -1006,6 +1025,7 @@ namespace SunburstSeries {
         visible: boolean;
     }
 
+    /** @internal */
     export interface DlOptionsParams {
         level: SunburstSeriesLevelOptions;
         optionsPoint: SunburstPointOptions;
@@ -1013,6 +1033,7 @@ namespace SunburstSeries {
         shapeArgs: SunburstNode.NodeValuesObject;
     }
 
+    /** @internal */
     export interface SetRootNodeObject {
         newRootId?: string;
         previousRootId?: string;

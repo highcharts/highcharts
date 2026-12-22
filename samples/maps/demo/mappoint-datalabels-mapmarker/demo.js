@@ -351,7 +351,7 @@
         },
 
         title: {
-            text: 'Winter day temperatures in  Europe',
+            text: 'Winter day temperatures in Europe',
             align: 'right',
             floating: true,
             style: {
@@ -458,11 +458,12 @@
                 shape: 'mapmarker',
                 borderColor: 'black',
                 borderWidth: 1,
-                backgroundColor: 'auto'
+                backgroundColor: 'auto',
+                padding: 5
             },
             accessibility: {
                 point: {
-                    valueDescriptionFormat: '{xDescription}, {point.temp}°C.'
+                    valueDescriptionFormat: '{xDescription}, {point.y}°C.'
                 }
             }
         }]

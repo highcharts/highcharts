@@ -865,3 +865,167 @@ QUnit.test(
         assert.strictEqual(actualMin, -75, 'Min must be -75; not panning');
     }
 );
+
+QUnit.test('The chart.events.pan event (#10833)', function (assert) {
+    const panEvents = [];
+    let prevented = false;
+
+    const chart = Highcharts.chart('container', {
+            chart: {
+                events: {
+                    pan: function (e) {
+                        panEvents.push(e);
+                        if (prevented) {
+                            e.preventDefault();
+                        }
+                    }
+                },
+                panning: {
+                    enabled: true
+                }
+            },
+            xAxis: {
+                max: 6,
+                min: 3
+            },
+            series: [
+                {
+                    data: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+                }
+            ]
+        }),
+        controller = new TestController(chart);
+
+    controller.pan([400, 200], [300, 200]);
+
+    assert.ok(
+        panEvents.length > 0,
+        'The event should fire while dragging'
+    );
+    assert.strictEqual(
+        panEvents[0].target,
+        chart,
+        'The event target should be the chart'
+    );
+    assert.ok(
+        Highcharts.isNumber(panEvents[0].originalEvent.chartX),
+        'The event should expose the originating pointer event'
+    );
+    assert.ok(
+        chart.xAxis[0].min > 3,
+        'The default action should pan the axis'
+    );
+
+    const panned = chart.xAxis[0].getExtremes();
+
+    prevented = true;
+    controller.pan([400, 200], [300, 200]);
+
+    assert.deepEqual(
+        [chart.xAxis[0].min, chart.xAxis[0].max],
+        [panned.min, panned.max],
+        'Calling preventDefault should leave the extremes unchanged'
+    );
+});
+
+QUnit.test('Panning y-axes in multiple panes (#21809)', function (assert) {
+    const data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        chart = Highcharts.chart('container', {
+            chart: {
+                panning: {
+                    enabled: true,
+                    type: 'xy'
+                }
+            },
+            yAxis: [{
+                height: '50%',
+                max: 6
+            }, {
+                top: '50%',
+                height: '50%',
+                max: 6
+            }],
+            series: [{
+                data
+            }, {
+                data,
+                yAxis: 1
+            }]
+        }),
+        controller = new TestController(chart),
+        [top, bottom] = chart.yAxis,
+        x = chart.plotLeft + chart.plotWidth / 2,
+        initialMax = top.max,
+        panIn = axis => {
+            const y = axis.pos + axis.len / 2;
+            controller.pan([x, y], [x, y + 50]);
+        };
+
+    panIn(bottom);
+
+    assert.deepEqual(
+        [top.max, bottom.max > initialMax],
+        [initialMax, true],
+        'Dragging the bottom pane should pan only the bottom y-axis'
+    );
+
+    const bottomMax = bottom.max;
+
+    panIn(top);
+
+    assert.deepEqual(
+        [top.max > initialMax, bottom.max],
+        [true, bottomMax],
+        'Dragging the top pane should pan only the top y-axis'
+    );
+
+    const topMax = top.max;
+
+    controller.pan([x, top.pos + top.len - 10], [x, bottom.pos + 40]);
+
+    assert.deepEqual(
+        [top.max > topMax, bottom.max],
+        [true, bottomMax],
+        'Dragging into another pane should keep panning the initial pane'
+    );
+
+    let extremes = [top.max, bottom.max];
+
+    bottom.update({ panningEnabled: false });
+    panIn(bottom);
+
+    assert.deepEqual(
+        [top.max, bottom.max],
+        extremes,
+        'Updating panningEnabled to false should disable panning of the pane'
+    );
+
+    top.update({ height: '40%' }, false);
+    top.setExtremes(2, 6, false);
+    bottom.update({ top: '60%', height: '40%' });
+
+    const y = top.pos + top.len - 30;
+
+    extremes = [top.min, top.max];
+
+    controller.setPosition(x, y);
+    controller.mouseDown();
+    controller.moveTo(x, y + 50);
+    controller.moveTo(x, y);
+
+    assert.deepEqual(
+        [top.min, top.max].map(Math.round),
+        extremes,
+        'Dragging into the pane gap and back should restore the extremes'
+    );
+
+    controller.moveTo(x, y + 20);
+
+    assert.deepEqual(
+        [chart.mouseDownX, chart.mouseDownY],
+        [x, y].map(Math.round),
+        'The mouse down position should not change while panning'
+    );
+
+    controller.mouseUp();
+});

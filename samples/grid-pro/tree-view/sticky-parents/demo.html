@@ -1,5 +1,5 @@
-<script src="https://cdn.jsdelivr.net/npm/@highcharts/grid-pro/grid-pro.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@highcharts/controls@0.7.0" type="module"></script>
+<script src="https://code.highcharts.com/grid-pro/grid-pro.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@highcharts/controls@0.10.0" type="module"></script>
 
 <div class="demo">
     <div id="container"></div>
@@ -9,7 +9,7 @@
     <highcharts-controls target="#container">
         <highcharts-control
             type="boolean"
-            path="data.treeView.stickyParents"
+            path="rendering.rows.stickyParents"
             value="true"
         ></highcharts-control>
         <highcharts-control
@@ -19,7 +19,7 @@
         ></highcharts-control>
         <highcharts-control
             type="boolean"
-            path="data.treeView.input.showFullPath"
+            path="treeView.input.showFullPath"
             value="false"
         ></highcharts-control>
     </highcharts-controls>

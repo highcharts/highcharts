@@ -43,11 +43,19 @@ import RowPinningController, {
     type RowPinningPosition,
     type RowPinningSectionOptions
 } from './RowPinningController.js';
+import type {
+    CellMenuTarget,
+    MenuContext
+} from '../../Core/ContextMenu/ContextMenuTarget';
+
 import RowPinningView, { classNames } from './RowPinningView.js';
 import PinnedTableCell from './PinnedTableCell.js';
-import { registerBuiltInAction } from '../../Core/Table/Body/CellContextMenuBuiltInActions.js';
+import { registerMenuItem } from '../../Core/ContextMenu/ContextMenuRegistry.js';
 import {
     addEvent,
+    defined,
+    isNumber,
+    isString,
     merge,
     pushUnique
 } from '../../../Shared/Utilities.js';
@@ -62,9 +70,12 @@ export const defaultOptions: DeepPartial<Options> = {
         }
     },
     lang: {
-        pinRowTop: 'Pin row to top',
-        pinRowBottom: 'Pin row to bottom',
-        unpinRow: 'Unpin row',
+        rowPinning: {
+            label: 'Row pinning',
+            pinRowTop: 'Pin row to top',
+            pinRowBottom: 'Pin row to bottom',
+            unpinRow: 'Unpin row'
+        },
         accessibility: {
             rowPinning: {
                 announcements: {
@@ -84,7 +95,7 @@ export const defaultOptions: DeepPartial<Options> = {
     rendering: {
         rows: {
             pinning: {
-                enabled: true,
+                enabled: false,
                 topIds: [],
                 bottomIds: [],
                 events: {},
@@ -101,6 +112,13 @@ const defaultPinnedRowsState = {
     topIds: [],
     bottomIds: []
 };
+
+type RowPinningActionLangKey = 'pinRowTop'|'pinRowBottom'|'unpinRow';
+
+interface RowPinningContextMenuContext {
+    grid: Grid;
+    rowId?: GridRowId;
+}
 
 /**
  * Compose row pinning APIs into Grid Pro.
@@ -148,58 +166,128 @@ export function compose(
 }
 
 /**
- * Registers row pinning built-in context menu actions.
+ * Narrows a menu context down to what the row pinning helpers need.
+ *
+ * @param context
+ * Context the menu was opened in.
+ *
+ * @return
+ * Row pinning context.
+ */
+function pinningContext(
+    context: MenuContext<CellMenuTarget>
+): RowPinningContextMenuContext {
+    const rowId = context.target.row.id;
+
+    return {
+        grid: context.grid,
+        rowId: isString(rowId) || isNumber(rowId) ? rowId : void 0
+    };
+}
+
+/**
+ * Registers row pinning built-in context menu actions and group.
  */
 function registerBuiltInActions(): void {
-    registerBuiltInAction(
-        'pinRowTop',
-        {
-            getLabel: (cell): string =>
-                cell.row.viewport.grid.options?.lang?.pinRowTop || '',
-            icon: 'pin',
-            isVisible: (cell, rowId): boolean =>
-                isRowPinningActionVisible(cell, rowId),
-            isDisabled: (cell, rowId): boolean =>
-                isRowPinningActionDisabled('pinRowTop', cell, rowId),
-            onClick: (cell, rowId): void => {
-                void cell.row.viewport.grid.rowPinning?.pin(rowId, 'top');
+    registerMenuItem<CellMenuTarget>('pinRowTop', {
+        icon: 'pin',
+        label: (context): string =>
+            getRowPinningActionLabel(pinningContext(context), 'pinRowTop'),
+        targets: ['cell'],
+        visible: (context): boolean =>
+            isRowPinningActionVisible(pinningContext(context)),
+        disabled: (context): boolean =>
+            isRowPinningActionDisabled('pinRowTop', pinningContext(context)),
+        onClick: (_target, context): void => {
+            const { rowId } = pinningContext(context);
+
+            if (rowId !== void 0) {
+                void context.grid.rowPinning?.pin(rowId, 'top');
             }
-        },
-        true
+        }
+    });
+
+    registerMenuItem<CellMenuTarget>('pinRowBottom', {
+        icon: 'pin',
+        label: (context): string =>
+            getRowPinningActionLabel(pinningContext(context), 'pinRowBottom'),
+        targets: ['cell'],
+        visible: (context): boolean =>
+            isRowPinningActionVisible(pinningContext(context)),
+        disabled: (context): boolean =>
+            isRowPinningActionDisabled('pinRowBottom', pinningContext(context)),
+        onClick: (_target, context): void => {
+            const { rowId } = pinningContext(context);
+
+            if (rowId !== void 0) {
+                void context.grid.rowPinning?.pin(rowId, 'bottom');
+            }
+        }
+    });
+
+    registerMenuItem<CellMenuTarget>('unpinRow', {
+        icon: 'unpin',
+        label: (context): string =>
+            getRowPinningActionLabel(pinningContext(context), 'unpinRow'),
+        targets: ['cell'],
+        visible: (context): boolean =>
+            isRowPinningActionVisible(pinningContext(context)),
+        disabled: (context): boolean =>
+            isRowPinningActionDisabled('unpinRow', pinningContext(context)),
+        onClick: (_target, context): void => {
+            const { rowId } = pinningContext(context);
+
+            if (rowId !== void 0) {
+                void context.grid.rowPinning?.unpin(rowId);
+            }
+        }
+    });
+
+    registerMenuItem<CellMenuTarget>('pinning', {
+        defaultIn: ['cell'],
+        icon: 'pin',
+        items: ['pinRowTop', 'pinRowBottom', 'unpinRow'],
+        label: (context): string =>
+            context.grid.options?.lang?.rowPinning?.label || '',
+        targets: ['cell'],
+        visible: (context): boolean =>
+            isRowPinningActionVisible(pinningContext(context))
+    });
+}
+
+/**
+ * Returns a row pinning action label with support for deprecated root lang
+ * keys.
+ *
+ * @param context
+ * Context menu runtime context.
+ *
+ * @param key
+ * Row pinning action language key.
+ */
+function getRowPinningActionLabel(
+    context: RowPinningContextMenuContext,
+    key: RowPinningActionLangKey
+): string {
+    const { grid } = context;
+    const lang = grid.options?.lang;
+    const userLang = grid.userOptions?.lang;
+    const userValue = (
+        userLang?.rowPinning?.[key] ||
+        userLang?.[key]
+    );
+    const value = lang?.rowPinning?.[key];
+    const defaultValue = defaultOptions.lang?.rowPinning?.[key];
+    const hasNonDefaultValue = (
+        defined(value) &&
+        value !== defaultValue
     );
 
-    registerBuiltInAction(
-        'pinRowBottom',
-        {
-            getLabel: (cell): string =>
-                cell.row.viewport.grid.options?.lang?.pinRowBottom || '',
-            icon: 'pin',
-            isVisible: (cell, rowId): boolean =>
-                isRowPinningActionVisible(cell, rowId),
-            isDisabled: (cell, rowId): boolean =>
-                isRowPinningActionDisabled('pinRowBottom', cell, rowId),
-            onClick: (cell, rowId): void => {
-                void cell.row.viewport.grid.rowPinning?.pin(rowId, 'bottom');
-            }
-        },
-        true
-    );
-
-    registerBuiltInAction(
-        'unpinRow',
-        {
-            getLabel: (cell): string =>
-                cell.row.viewport.grid.options?.lang?.unpinRow || '',
-            icon: 'unpin',
-            isVisible: (cell, rowId): boolean =>
-                isRowPinningActionVisible(cell, rowId),
-            isDisabled: (cell, rowId): boolean =>
-                isRowPinningActionDisabled('unpinRow', cell, rowId),
-            onClick: (cell, rowId): void => {
-                void cell.row.viewport.grid.rowPinning?.unpin(rowId);
-            }
-        },
-        true
+    return (
+        userValue ||
+        (hasNonDefaultValue ? value : lang?.[key]) ||
+        value ||
+        ''
     );
 }
 
@@ -207,9 +295,6 @@ function registerBuiltInActions(): void {
  * Initializes row pinning state for a grid instance.
  */
 function initRowPinning(this: Grid): void {
-    syncPinningIdColumnOption(this.userOptions);
-    syncPinningIdColumnOption(this.options);
-
     this.rowPinning = new RowPinningController(this);
     this.rowPinning.loadOptions();
 }
@@ -352,8 +437,6 @@ function onBeforeGridUpdate(
         return;
     }
 
-    syncPinningIdColumnOption(updateOptions as Partial<Options>);
-
     if (
         hasOwnPath(
             updateOptions,
@@ -374,32 +457,13 @@ function onBeforeGridUpdate(
 /**
  * Returns whether a row pinning built-in action should be visible.
  *
- * @param cell
- * Context menu cell context.
- *
- * @param cell.row
- * Row context.
- *
- * @param cell.row.viewport
- * Viewport context.
- *
- * @param cell.row.viewport.grid
- * Owning grid instance.
- *
- * @param rowId
- * Current row identifier.
+ * @param context
+ * Context menu runtime context.
  */
 function isRowPinningActionVisible(
-    cell: {
-        row: {
-            viewport: {
-                grid: Grid;
-            };
-        };
-    },
-    rowId: GridRowId | undefined
+    context: RowPinningContextMenuContext
 ): boolean {
-    const { grid } = cell.row.viewport;
+    const { grid, rowId } = context;
 
     return (
         rowId !== void 0 &&
@@ -414,37 +478,14 @@ function isRowPinningActionVisible(
  * @param actionId
  * Built-in action identifier.
  *
- * @param cell
- * Context menu cell context.
- *
- * @param cell.row
- * Row context.
- *
- * @param cell.row.id
- * Current row identifier.
- *
- * @param cell.row.viewport
- * Viewport context.
- *
- * @param cell.row.viewport.grid
- * Owning grid instance.
- *
- * @param rowId
- * Current row identifier.
+ * @param context
+ * Context menu runtime context.
  */
 function isRowPinningActionDisabled(
     actionId: 'pinRowTop'|'pinRowBottom'|'unpinRow',
-    cell: {
-        row: {
-            id?: GridRowId;
-            viewport: {
-                grid: Grid;
-            };
-        };
-    },
-    rowId: GridRowId | undefined
+    context: RowPinningContextMenuContext
 ): boolean {
-    const { grid } = cell.row.viewport;
+    const { grid, rowId } = context;
 
     if (
         rowId === void 0 ||
@@ -498,35 +539,6 @@ function hasOwnPath(
     }
 
     return true;
-}
-
-/**
- * Mirrors `rendering.rows.pinning.idColumn` into `data.idColumn`.
- *
- * @param options
- * Options object to normalize.
- */
-function syncPinningIdColumnOption(
-    options?: Partial<Options> | Record<string, unknown>
-): void {
-    if (!options || typeof options !== 'object') {
-        return;
-    }
-
-    const rendering = (options as Partial<Options>).rendering;
-    const idColumn = rendering?.rows?.pinning?.idColumn;
-
-    if (!idColumn) {
-        return;
-    }
-
-    if (!(options as Partial<Options>).data) {
-        (options as Partial<Options>).data = {};
-    }
-
-    if ((options as Partial<Options>).data?.idColumn === void 0) {
-        (options as Partial<Options>).data!.idColumn = idColumn;
-    }
 }
 
 /**

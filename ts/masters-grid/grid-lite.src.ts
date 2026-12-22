@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Highcharts
 /**
- * @license Highcharts Grid v@product.version@ (@product.date@)
+ * @license Highcharts Grid Lite v@product.version@ (@product.date@)
  * @module grid/grid-lite
  *
  * (c) 2009-2026 Highsoft AS
  *
- * A commercial license may be required depending on use,
- * see www.highcharts.com/license
+ * All use of this software is governed by
+ * the Highsoft EULA for Highcharts Grid Lite,
+ * see www.highcharts.com/license-grid-lite
  */
 
 
@@ -30,7 +31,13 @@ import DataPool from '../Data/DataPool.js';
 import DataTable from '../Data/DataTable.js';
 import Defaults from '../Grid/Core/Defaults.js';
 import Globals from '../Grid/Core/Globals.js';
-import whcm from '../Accessibility/HighContrastMode.js';
+import CellContextMenuBuiltInActions
+    from '../Grid/Core/ContextMenu/ContextMenuCompat.js';
+import ContextMenu
+    from '../Grid/Core/ContextMenu/ContextMenuRegistry.js';
+import {
+    isHighContrastModeActive
+} from '../Accessibility/HighContrastMode.js';
 import Table from '../Grid/Core/Table/Table.js';
 import CreditsLiteComposition from '../Grid/Lite/Credits/CreditsLiteComposition.js';
 import SvgIcons from '../Grid/Core/UI/SvgIcons.js';
@@ -62,6 +69,8 @@ import '../Grid/Core/Responsive/ResponsiveComposition.js';
 
 const G = {
     AST,
+    CellContextMenuBuiltInActions,
+    ContextMenu,
     ColumnResizing,
     DataConnector,
     DataConverter,
@@ -74,7 +83,7 @@ const G = {
     Grid: _Grid,
     grid: _Grid.grid,
     grids: _Grid.grids,
-    isHighContrastModeActive: whcm.isHighContrastModeActive,
+    isHighContrastModeActive,
     merge: merge,
     Pagination,
     product: 'Grid Lite',
@@ -98,6 +107,8 @@ ResponsiveComposition.compose(G.Grid);
 
 export {
     AST,
+    CellContextMenuBuiltInActions,
+    ContextMenu,
     ColumnResizing,
     DataConnector,
     DataConverter,
@@ -107,6 +118,7 @@ export {
     DataProviderRegistry,
     DataTable,
     _Grid as Grid,
+    isHighContrastModeActive,
     _Options as Options,
     Pagination,
     SvgIcons,
@@ -118,7 +130,6 @@ export const {
     defaultOptions,
     grid,
     grids,
-    isHighContrastModeActive,
     product,
     setOptions,
     version,

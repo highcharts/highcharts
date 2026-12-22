@@ -41,8 +41,7 @@ import type SVGElement from '../../Core/Renderer/SVG/SVGElement';
 import type SVGPath from '../../Core/Renderer/SVG/SVGPath';
 import type VennSeriesOptions from './VennSeriesOptions';
 
-import A from '../../Core/Animation/AnimationUtilities.js';
-const { animObject } = A;
+import { animObject } from '../../Core/Animation/AnimationUtilities.js';
 import Color from '../../Core/Color/Color.js';
 const { parse: color } = Color;
 import CU from '../../Core/Geometry/CircleUtilities.js';
@@ -56,10 +55,8 @@ const {
 import DPU from '../DrawPointUtilities.js';
 import GU from '../../Core/Geometry/GeometryUtilities.js';
 const { getCenterOfPoints } = GU;
+import ScatterSeries from '../Scatter/ScatterSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    scatter: ScatterSeries
-} = SeriesRegistry.seriesTypes;
 import VennPoint from './VennPoint.js';
 import VennSeriesDefaults from './VennSeriesDefaults.js';
 import VennUtils from './VennUtils.js';
@@ -79,7 +76,6 @@ import {
  * */
 
 /**
- * @private
  * @class
  * @name Highcharts.seriesTypes.venn
  *
@@ -93,8 +89,10 @@ class VennSeries extends ScatterSeries {
      *
      * */
 
+    /** @internal */
     public static splitter = 'highcharts-split';
 
+    /** @internal */
     public static defaultOptions: VennSeriesOptions = merge(
         ScatterSeries.defaultOptions,
         VennSeriesDefaults
@@ -110,7 +108,7 @@ class VennSeries extends ScatterSeries {
      * Finds the optimal label position by looking for a position that has a low
      * distance from the internal circles, and as large possible distance to the
      * external circles.
-     * @private
+     * @internal
      * @todo Optimize the initial position.
      * @todo Add unit tests.
      * @param {Array<Highcharts.CircleObject>} internal
@@ -207,7 +205,7 @@ class VennSeries extends ScatterSeries {
     /**
      * Calculates data label values for a given relations object.
      *
-     * @private
+     * @internal
      * @todo add unit tests
      * @param {Highcharts.VennRelationObject} relation A relations object.
      * @param {Array<Highcharts.VennRelationObject>} setRelations The list of
@@ -272,7 +270,7 @@ class VennSeries extends ScatterSeries {
      * Calculates the positions, and the label values of all the sets in the
      * venn diagram.
      *
-     * @private
+     * @internal
      * @todo Add support for constrained MDS.
      * @param {Array<Highcharts.VennRelationObject>} relations
      * List of the overlap between two or more sets, or the size of a single
@@ -320,7 +318,7 @@ class VennSeries extends ScatterSeries {
 
     /**
      * Calculates the proper scale to fit the cloud inside the plotting area.
-     * @private
+     * @internal
      * @todo add unit test
      * @param {number} targetWidth
      * Width of target area.
@@ -356,7 +354,7 @@ class VennSeries extends ScatterSeries {
      * If a circle is outside a give field, then the boundaries of the field is
      * adjusted accordingly. Modifies the field object which is passed as the
      * first parameter.
-     * @private
+     * @internal
      * @todo NOTE: Copied from wordcloud, can probably be unified.
      * @param {Highcharts.PolygonBoxObject} field
      * The bounding box of a playing field.
@@ -398,6 +396,7 @@ class VennSeries extends ScatterSeries {
 
     public data!: Array<VennPoint>;
 
+    /** @internal */
     public mapOfIdToRelation!: Record<string, VennRelationObject>;
 
     public options!: VennSeriesOptions;
@@ -411,6 +410,7 @@ class VennSeries extends ScatterSeries {
      * */
 
 
+    /** @internal */
     public animate(init?: boolean): void {
         if (!init) {
             const series = this,
@@ -452,7 +452,7 @@ class VennSeries extends ScatterSeries {
 
     /**
      * Draw the graphics for each point.
-     * @private
+     * @internal
      */
     public drawPoints(): void {
         const series = this,
@@ -487,6 +487,7 @@ class VennSeries extends ScatterSeries {
 
     }
 
+    /** @internal */
     public init(): void {
         ScatterSeries.prototype.init.apply(this, arguments);
 
@@ -497,7 +498,7 @@ class VennSeries extends ScatterSeries {
     /**
      * Calculates the style attributes for a point. The attributes can vary
      * depending on the state of the point.
-     * @private
+     * @internal
      * @param {Highcharts.Point} point
      * The point which will get the resulting attributes.
      * @param {string} [state]
@@ -512,19 +513,17 @@ class VennSeries extends ScatterSeries {
         const series = this,
             seriesOptions = series.options || {},
             pointOptions = point?.options || {},
-            stateOptions =
-                (state && (seriesOptions.states as any)[state as any]) || {},
+            stateOptions = (state && seriesOptions.states?.[state]) || {},
             options = merge(
                 seriesOptions,
-                { color: point?.color },
                 pointOptions,
                 stateOptions
             );
 
         // Return resulting values for the attributes.
         return {
-            'fill': color(options.color)
-                .brighten(options.brightness as any)
+            'fill': color(options.color || point.color)
+                .brighten(options.brightness || 0)
                 .get(),
             // Set opacity directly to the SVG element, not to pattern #14372.
             opacity: options.opacity,
@@ -534,6 +533,7 @@ class VennSeries extends ScatterSeries {
         };
     }
 
+    /** @internal */
     public translate(): void {
 
         const chart = this.chart;
@@ -543,7 +543,7 @@ class VennSeries extends ScatterSeries {
 
         // Process the data before passing it into the layout function.
         const relations = VennUtils.processVennData(
-            this.options.data as any,
+            this.dataTable,
             VennSeries.splitter
         );
 
@@ -663,10 +663,15 @@ class VennSeries extends ScatterSeries {
  * */
 
 interface VennSeries {
+    /** @internal */
     directTouch: boolean;
+    /** @internal */
     isCartesian: boolean;
+    /** @internal */
     pointArrayMap: Array<string>;
+    /** @internal */
     pointClass: typeof VennPoint;
+    /** @internal */
     utils: typeof VennUtils;
 }
 
@@ -681,6 +686,7 @@ extend(VennSeries.prototype, {
 
 // Modify final series options.
 addEvent(VennSeries, 'afterSetOptions', function (
+    /** @internal */
     e: { options: VennSeriesOptions }
 ): void {
     const options = e.options,

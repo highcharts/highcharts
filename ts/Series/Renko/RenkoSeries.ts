@@ -19,6 +19,7 @@
  * */
 
 import type RenkoSeriesOptions from './RenkoSeriesOptions';
+import type AnimationOptions from '../../Core/Animation/AnimationOptions';
 import type ColorType from '../../Core/Color/ColorType';
 import type Series from '../../Core/Series/Series';
 import type PointOptions from '../../Core/Series/PointOptions';
@@ -28,7 +29,6 @@ import RenkoPoint from './RenkoPoint.js';
 import RenkoSeriesDefaults from './RenkoSeriesDefaults.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
 import ColumnSeries from '../Column/ColumnSeries.js';
-import type AnimationOptions from '../../Core/Animation/AnimationOptions';
 import {
     extend,
     isNumber,
@@ -36,6 +36,7 @@ import {
     relativeLength
 } from '../../Shared/Utilities.js';
 
+/** @internal */
 interface RenkoData {
     x: number;
     low: number;
@@ -52,7 +53,6 @@ interface RenkoData {
 /**
  * The renko series type.
  *
- * @private
  * @class
  * @name Highcharts.seriesTypes.renko
  *
@@ -61,16 +61,24 @@ interface RenkoData {
 class RenkoSeries extends ColumnSeries {
     /**
      * Renko data created from linear data
+     *
+     * @internal
      */
     public renkoData?: RenkoData[];
+
+    /** @internal */
     public hasDerivedData = true;
+
+    /** @internal */
     public allowDG = false;
 
+    /** @internal */
     public init(): void {
         super.init.apply(this, arguments);
         this.renkoData = [];
     }
 
+    /** @internal */
     public setData(
         data: (PointOptions | PointShortOptions)[],
         redraw?: boolean,
@@ -80,6 +88,7 @@ class RenkoSeries extends ColumnSeries {
         super.setData(data, redraw, animation, false);
     }
 
+    /** @internal */
     public getXExtremes(xData: number[]): { min: number; max: number } {
         this.processData();
 
@@ -90,11 +99,14 @@ class RenkoSeries extends ColumnSeries {
         };
     }
 
+    /** @internal */
     public getProcessedData(): Series.ProcessedDataObject {
         const modified = this.dataTable.getModified();
         const processedXData: number[] = [];
         const processedYData: number[] = [];
         const processedLowData: number[] = [];
+        const processedColorData: (ColorType|undefined)[] = [];
+        const processedUpTrendData: (boolean|undefined)[] = [];
         const xData = this.getColumn('x', true);
         const yData = this.getColumn('y', true);
         if (!this.renkoData || this.renkoData.length > 0) {
@@ -158,13 +170,17 @@ class RenkoSeries extends ColumnSeries {
             processedXData.push(point.x);
             processedYData.push(point.y);
             processedLowData.push(point.low);
+            processedColorData.push(point.color);
+            processedUpTrendData.push(point.upTrend);
         }
 
-        this.processedData = renkoData;
+        this.hasProcessedDataTable = true;
 
         modified.setColumn('x', processedXData);
         modified.setColumn('y', processedYData);
         modified.setColumn('low', processedLowData);
+        modified.setColumn('color', processedColorData as any);
+        modified.setColumn('upTrend', processedUpTrendData);
 
         return {
             modified,
@@ -180,6 +196,7 @@ class RenkoSeries extends ColumnSeries {
      *
      * */
 
+    /** @internal */
     public static defaultOptions: RenkoSeriesOptions = merge(
         ColumnSeries.defaultOptions,
         RenkoSeriesDefaults
@@ -205,6 +222,7 @@ class RenkoSeries extends ColumnSeries {
 }
 
 interface RenkoSeries {
+    /** @internal */
     pointClass: typeof RenkoPoint;
 }
 

@@ -54,8 +54,7 @@ import {
     diffObjects,
     isNumber,
     isString,
-    merge,
-    pick
+    merge
 } from '../../../Shared/Utilities.js';
 
 
@@ -76,7 +75,7 @@ class NavigatorComponent extends Component {
      *
      * */
 
-    /** @private */
+    /** @internal */
     public static charter: H;
 
     /**
@@ -155,14 +154,14 @@ class NavigatorComponent extends Component {
 
     /**
      * The content of the navigator is of type string.
-     * @private
+     * @internal
      */
     private stringData?: boolean;
 
 
     /**
      * An array of virtual x-axis categories. Index is value on the x-axis.
-     * @private
+     * @internal
      */
     private categories?: string[];
 
@@ -173,13 +172,10 @@ class NavigatorComponent extends Component {
      *
      * */
 
-    /** @private */
+    /** @internal */
     private adjustNavigator(): void {
         const chart = this.chart,
-            height = pick(
-                chart.chartHeight,
-                this.contentElement.clientHeight
-            ),
+            height = (chart.chartHeight ?? this.contentElement.clientHeight),
             width = this.contentElement.clientWidth,
             chartUpdates: DeepPartial<HighchartsOptions> = {};
 
@@ -224,7 +220,7 @@ class NavigatorComponent extends Component {
 
     /**
      * Returns the first column of columnAssignment to use for navigator data.
-     * @private
+     * @internal
      *
      * @return
      * Navigator column assignment.
@@ -298,7 +294,7 @@ class NavigatorComponent extends Component {
         return [min, max];
     }
 
-    /** @private */
+    /** @internal */
     public async load(): Promise<this> {
         await super.load();
 
@@ -318,7 +314,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     private redrawNavigator(): void {
         const timeouts = this.resizeTimeouts;
 
@@ -329,13 +325,17 @@ class NavigatorComponent extends Component {
         timeouts.length = 0;
 
         timeouts.push(setTimeout((): void => {
+            if (!this.chart.container) {
+                return;
+            }
+
             this.adjustNavigator();
             this.chart.redraw();
         }, 33));
     }
 
 
-    /** @private */
+    /** @internal */
     public render(): this {
         const component = this;
 
@@ -349,7 +349,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     private renderNavigator(): void {
         const chart = this.chart;
         const table = this.getDataTable();
@@ -423,7 +423,7 @@ class NavigatorComponent extends Component {
         }
 
         uniqueXValues.sort((a, b): number => (
-            pick(a, NaN) < pick(b, NaN) ? -1 : a === b ? 0 : 1
+            (a ?? NaN) < (b ?? NaN) ? -1 : a === b ? 0 : 1
         ));
 
         let filteredValues: (number | string)[];
@@ -497,7 +497,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     public resize(
         width?: (number|string|null),
         height?: (number|string|null)
@@ -505,6 +505,15 @@ class NavigatorComponent extends Component {
         super.resize(width, height);
         this.redrawNavigator();
         return this;
+    }
+
+
+    /**
+     * Destroys the navigator component.
+     */
+    public override destroy(): void {
+        this.chart.destroy();
+        super.destroy();
     }
 
 

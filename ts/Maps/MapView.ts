@@ -63,7 +63,6 @@ import {
     isObject,
     isString,
     merge,
-    pick,
     pushUnique,
     relativeLength
 } from '../Shared/Utilities.js';
@@ -329,7 +328,7 @@ class MapView {
          * The current center of the view in terms of `[longitude, latitude]`.
          * @name Highcharts.MapView#center
          * @readonly
-         * @type {LonLatArray}
+         * @type {Highcharts.LonLatArray}
          */
         this.center = o.center;
         this.options = o;
@@ -496,7 +495,9 @@ class MapView {
 
         if (b) {
 
-            const pad = pick(padding, bounds ? 0 : this.options.padding),
+            const pad = padding ?? (
+                    bounds ? 0 : this.options.padding
+                ),
                 fullField = this.getField(false),
                 padArr = isArray(pad) ? pad : [pad, pad, pad, pad];
 
@@ -1003,6 +1004,12 @@ class MapView {
 
     /**
      * Set the view to given center and zoom values.
+     *
+     * Listen with `Highcharts.addEvent(mapView, 'afterSetView', handler)` to
+     * respond to view changes. The event fires synchronously after the view is
+     * updated and before the optional chart redraw, including when `redraw`
+     * is `false`. It also fires when built-in map navigation calls `setView`.
+     *
      * @function Highcharts.MapView#setView
      * @param {Highcharts.LonLatArray|undefined} center
      *        The center point
@@ -1015,6 +1022,8 @@ class MapView {
      *
      * @sample maps/mapview/setview
      *        Set the view programmatically
+     * @sample maps/mapview/after-set-view
+     *        Pause and interrupt a camera animation with afterSetView
      */
     public setView(
         center?: LonLatArray,
@@ -1414,7 +1423,7 @@ class MapView {
         }
 
         if (redraw) {
-            this.chart.redraw(animation);
+            this.redraw(animation);
         }
     }
 

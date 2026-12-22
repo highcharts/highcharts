@@ -16,10 +16,14 @@
  * */
 
 import type AnimationOptions from '../../Animation/AnimationOptions';
-import type AxisOptions from '../AxisOptions';
+import type {
+    AxisOptions,
+    AxisTitleOptions
+} from '../AxisOptions';
 import type ColorType from '../../Color/ColorType';
 import type GradientColor from '../../Color/GradientColor';
 import type LegendOptions from '../../Legend/LegendOptions';
+import type { SymbolKey } from '../../Renderer/SVG/SymbolType';
 
 /* *
  *
@@ -143,11 +147,48 @@ export interface ColorAxisMarkerOptions {
     animation?: (boolean|Partial<AnimationOptions>);
 
     /**
-     * The color of the marker.
+     * Whether to clip the marker within the plot area. Always false for the
+     * color axis marker.
      *
+     * @internal
+     * */
+    clip?: boolean;
+
+    /**
+     * The fill color of the marker.
+     *
+     * @sample highcharts/coloraxis/marker
+     *         Marker symbol options
      * @product highcharts highstock highmaps
      */
     color?: ColorType;
+
+    /**
+     * The color of the marker's outline.
+     *
+     * @sample highcharts/coloraxis/marker
+     *         Marker symbol options
+     * @since 13.0.0
+     */
+    lineColor?: ColorType;
+
+    /**
+     * The width of the marker's outline.
+     *
+     * @since 13.0.0
+     * @product highcharts highstock highmaps
+     */
+    lineWidth?: number;
+
+    /**
+     * The symbol of the marker. Can be one of the predefined symbols ('circle',
+     * 'square', 'diamond', 'triangle', 'triangle-down') or a custom symbol URL.
+     *
+     * @sample highcharts/coloraxis/marker
+     *         Marker symbol options
+     * @since 13.0.0
+     */
+    symbol?: SymbolKey;
 
     /**
      * Maps to stroke-width because marker options are passed as crosshair.
@@ -158,6 +199,11 @@ export interface ColorAxisMarkerOptions {
      */
     width?: number;
 
+}
+
+export interface ColorAxisTitleOptions extends AxisTitleOptions {
+    /** @default 5 */
+    margin?: AxisTitleOptions['margin'];
 }
 
 /**
@@ -208,6 +254,7 @@ export interface ColorAxisMarkerOptions {
 export interface ColorAxisOptions extends AxisOptions {
 
     // TODO alignTicks?: undefined;
+    /** @default true */
     allowDecimals?: undefined;
     alternateGridColor?: undefined;
     breaks?: undefined;
@@ -220,6 +267,7 @@ export interface ColorAxisOptions extends AxisOptions {
     maxZoom?: undefined;
     minRange?: undefined;
     minTickInterval?: undefined;
+    /** @default 0 */
     offset?: 0;
     opposite?: undefined;
     pane?: undefined;
@@ -311,6 +359,8 @@ export interface ColorAxisOptions extends AxisOptions {
      * @sample {highmaps} maps/coloraxis/mincolor-maxcolor-dataclasses/
      *         On data classes
      *
+     * @default 'var(--highcharts-highlight-color-100)'
+     *
      * @product highcharts highstock highmaps
      */
     maxColor?: ColorType;
@@ -330,6 +380,8 @@ export interface ColorAxisOptions extends AxisOptions {
      * @sample {highmaps} maps/coloraxis/mincolor-maxcolor-dataclasses/
      *         On data classes
      *
+     * @default 'var(--highcharts-highlight-color-10)'
+     *
      * @product highcharts highstock highmaps
      */
     minColor?: ColorType;
@@ -339,6 +391,8 @@ export interface ColorAxisOptions extends AxisOptions {
      *
      * @sample highcharts/coloraxis/hidden-coloraxis-with-3d-chart/
      *         Hidden color axis with 3d chart
+     *
+     * @default true
      *
      * @see [heatmap.showInLegend](#series.heatmap.showInLegend)
      *
@@ -374,7 +428,7 @@ export interface ColorAxisOptions extends AxisOptions {
      *
      * @product highcharts highstock highmaps
      */
-    title: AxisOptions['title'];
+    title: ColorAxisTitleOptions;
 
     /**
      * The type of interpolation to use for the color axis. Can be

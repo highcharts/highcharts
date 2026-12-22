@@ -31,8 +31,7 @@ import {
     defined,
     internalClearTimeout,
     isObject,
-    merge,
-    pick
+    merge
 } from '../../Shared/Utilities.js';
 const { getAssignedAxis } = NBU;
 
@@ -80,11 +79,7 @@ const zoomBy = function (
     mouseY: number,
     options: MouseWheelZoomOptions
 ): boolean {
-    const type = pick(
-        options.type,
-        chart.zooming.type,
-        ''
-    );
+    const type = (options.type ?? chart.zooming.type ?? '');
 
     let axes: Array<Axis> = [];
     if (type === 'x') {
@@ -243,7 +238,6 @@ export default MouseWheelZoomComposition;
  * @type      {boolean}
  * @default   true
  * @since 11.1.0
- * @requires  modules/mouse-wheel-zoom
  * @apioption chart.zooming.mouseWheel.enabled
  */
 
@@ -255,7 +249,6 @@ export default MouseWheelZoomComposition;
  * @type      {number}
  * @default   1.1
  * @since 11.1.0
- * @requires  modules/mouse-wheel-zoom
  * @sample    {highcharts} highcharts/mouse-wheel-zoom/sensitivity
  *            Change mouse wheel zoom sensitivity
  * @sample    {highstock} stock/mouse-wheel-zoom/sensitivity
@@ -280,7 +273,6 @@ export default MouseWheelZoomComposition;
  * @default   {highstock} x
  * @validvalue ["x", "y", "xy"]
  * @since 11.1.0
- * @requires  modules/mouse-wheel-zoom
  * @apioption chart.zooming.mouseWheel.type
  */
 
@@ -289,8 +281,7 @@ export default MouseWheelZoomComposition;
  *
  * @type      {boolean}
  * @default   false
- * @since {next}
- * @requires  modules/mouse-wheel-zoom
+ * @since     12.5.0
  * @sample    {highcharts} highcharts/mouse-wheel-zoom/reset-zoom-button
  *            Enable reset zoom button for mouse wheel zooming
  * @sample    {highstock} stock/mouse-wheel-zoom/reset-zoom-button

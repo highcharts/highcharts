@@ -30,7 +30,6 @@ import type Options from '../Options';
 import Chart from './Chart.js';
 import D from '../Defaults.js';
 const { defaultOptions } = D;
-import { Palette } from '../Color/Palettes.js';
 import { isArray, merge, splat } from '../../Shared/Utilities.js';
 
 /* *
@@ -79,9 +78,10 @@ class GanttChart extends Chart {
      * @param {Highcharts.Options} userOptions
      *        Custom options.
      *
-     * @param {Function} [callback]
+     * @param {Function|true} [callback]
      *        Function to run when the chart has loaded and all external
-     *        images are loaded.
+     *        images are loaded. Set to `true` to return a promise that
+     *        resolves when the chart is ready.
      *
      *
      * @emits Highcharts.GanttChart#event:init
@@ -89,7 +89,7 @@ class GanttChart extends Chart {
      */
     public init(
         userOptions: Partial<Options>,
-        callback?: Chart.CallbackFunction
+        callback?: Chart.CallbackFunction|true
     ): void {
         const xAxisOptions = userOptions.xAxis,
             yAxisOptions = userOptions.yAxis;
@@ -149,8 +149,6 @@ class GanttChart extends Chart {
                 // Defaults
                 {
                     grid: {
-                        borderColor: defaultOptions.xAxis?.grid?.borderColor ||
-                            Palette.neutralColor20,
                         enabled: true
                     },
                     opposite: defaultOptions.xAxis?.opposite ??
@@ -174,8 +172,6 @@ class GanttChart extends Chart {
             // Defaults
             {
                 grid: {
-                    borderColor: defaultOptions.yAxis?.grid?.borderColor ||
-                        Palette.neutralColor20,
                     enabled: true
                 },
 
@@ -244,13 +240,31 @@ namespace GanttChart {
      *
      * @return {Highcharts.GanttChart}
      *         Returns the Chart object.
+     *//**
+     * Factory function for Gantt charts that returns a promise.
+     *
+     * @function Highcharts.ganttChart
+     *
+     * @param {string|Highcharts.HTMLDOMElement} renderTo
+     *        The DOM element to render to, or its id.
+     *
+     * @param {Highcharts.Options} options
+     *        The chart options structure.
+     *
+     * @param {true} callback
+     *        Set to `true` to return a promise that resolves when the chart
+     *        has loaded and all external images are loaded.
+     *
+     * @return {Promise<Highcharts.GanttChart>}
+     *         Returns a promise that resolves with the Chart object.
      */
     export function ganttChart(
         a: (string|HTMLDOMElement|Options),
-        b?: (Chart.CallbackFunction|Options),
-        c?: Chart.CallbackFunction
-    ): GanttChart {
-        return new GanttChart(a as any, b as any, c);
+        b?: (Chart.CallbackFunction|true|Options),
+        c?: Chart.CallbackFunction|true
+    ): GanttChart|Promise<GanttChart> {
+        const chart = new GanttChart(a as any, b as any, c);
+        return chart.promise || chart;
     }
 
     /* eslint-enable jsdoc/check-param-names */

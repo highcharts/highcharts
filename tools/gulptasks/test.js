@@ -21,9 +21,7 @@ const CONFIGURATION_FILE = path.join(
     BASE, 'node_modules', '_gulptasks_test.json'
 );
 
-const JS_DIRECTORY = path.join(BASE, 'js');
-
-const KARMA_CONFIG_FILE = path.join(BASE, 'test', 'karma-conf.js');
+const TS_DIRECTORY = path.join(BASE, 'ts');
 
 const TESTS_DIRECTORY = path.join(BASE, 'samples', 'unit-tests');
 
@@ -32,6 +30,44 @@ const TESTS_DIRECTORY = path.join(BASE, 'samples', 'unit-tests');
  *  Functions
  *
  * */
+
+/**
+ * Reject legacy runner flags that Playwright does not receive.
+ *
+ * @param {Object} argv Command-line arguments.
+ * @return {void}
+ */
+function rejectRetiredFlags(argv) {
+    const retiredVisualFlag = ['reference', 'visualcompare']
+        .find(flag => flag in argv);
+
+    if (retiredVisualFlag) {
+        throw new Error(
+            `--${retiredVisualFlag} is no longer supported by gulp test. ` +
+            'Use `npm run test:pw:visual` for visual tests. ' +
+            'Set VISUAL_TEST_REFERENCE=1 when generating references.'
+        );
+    }
+
+    const retiredFlag = [
+        'browsers', 'browsercount', 'splitbrowsers', 'debug',
+        'testsAbsolutePath', 'ts', 'dots', 'timeout'
+    ].find(flag => flag in argv);
+
+    if (argv.tests) {
+        throw new Error(`
+            --tests is no longer supported by gulp test.
+            Instead, try running playwright with an environment variable:
+            QUNIT_TEST_PATH=${argv.tests} npx playwright test --project=qunit
+        `);
+    } else if (retiredFlag) {
+        throw new Error(
+            `--${retiredFlag} is no longer supported by gulp test. ` +
+            'Use `npx playwright test` for browser selection, test filtering ' +
+            'and other Playwright options.'
+        );
+    }
+}
 
 /**
  * Check that each demo.details has the correct js_wrap setting required for it
@@ -73,13 +109,11 @@ function checkJSWrap() {
     }
 }
 
-async function checkSamplesConsistency() {
+function checkSamplesConsistency() {
     const FSLib = require('../libs/fs.js');
     const { existsSync } = require('node:fs');
     const glob = require('glob');
     const LogLib = require('../libs/log');
-    const { calculateChecksum } = await import('../sample-generator/index.ts');
-    const fs = require('fs');
 
     let errors = 0;
 
@@ -107,93 +141,6 @@ async function checkSamplesConsistency() {
             }
         }
     });
-
-    // Validate checksums for samples with config.ts
-    const configPaths = glob.sync(
-        FSLib.path(process.cwd() + '/samples/**/config.ts', true)
-    );
-
-
-    // Check generated sample files against stored checksums
-    const sampleGeneratorErrors = [];
-    for (const configPath of configPaths) {
-        const dir = path.dirname(configPath);
-        const checksumPath = path.join(dir, '.generated-checksum');
-        const relativePath = path.relative(process.cwd(), configPath),
-            shortPath = relativePath
-                .replace(/samples[\/\\]/u, '')
-                .replace(/\/config\.ts$/u, '');
-
-        // Check if any generated files exist
-        const generatedFiles = ['demo.ts', 'demo.html', 'demo.css', 'demo.details'];
-        const hasGeneratedFiles = generatedFiles.some(file =>
-            existsSync(path.join(dir, file)));
-
-        if (!hasGeneratedFiles) {
-            return; // Skip if no generated files
-        }
-
-        const checksumExists = existsSync(checksumPath);
-        let checksumMisMatch = false;
-
-        // Check if checksum matches
-        if (checksumExists) {
-            // Calculate current checksum
-            const currentChecksum = await calculateChecksum(dir);
-
-            // Read saved checksum
-            const savedChecksum = fs.readFileSync(checksumPath, 'utf-8').trim();
-
-            // Compare checksums
-            if (savedChecksum !== currentChecksum) {
-                checksumMisMatch = true;
-            }
-        }
-
-        if (!checksumExists || checksumMisMatch) {
-            // Checksum file is missing or not matching. Check if this is a fresh
-            // checkout or if the user has manually edited the generated files.
-            // Compare modification times: if the most recent generated file is more
-            // than one minute newer than config.ts, assume manual edits.
-            const configMtime = fs.statSync(configPath).mtime.getTime();
-            let mostRecentGeneratedMtime = 0;
-
-            for (const file of generatedFiles) {
-                const filePath = path.join(dir, file);
-                if (existsSync(filePath)) {
-                    const mtime = fs.statSync(filePath).mtime.getTime();
-                    if (mtime > mostRecentGeneratedMtime) {
-                        mostRecentGeneratedMtime = mtime;
-                    }
-                }
-            }
-
-            // If generated files are more than 1 minute newer than config.ts,
-            // assume they were manually edited
-            const timeDiffMs = mostRecentGeneratedMtime - configMtime;
-            const oneMinuteMs = 60 * 1000;
-
-            if (timeDiffMs > oneMinuteMs) {
-                sampleGeneratorErrors.push(relativePath);
-                errors++;
-            }
-            // Otherwise, assume fresh checkout without checksum files - OK
-        }
-    }
-    if (sampleGeneratorErrors.length) {
-        if (sampleGeneratorErrors.length < 3) {
-            LogLib.failure(
-                `Generated samples not in sync with config.ts:
-                - ${sampleGeneratorErrors.join('\n- ')}`
-            );
-        } else {
-            LogLib.failure(
-                `${sampleGeneratorErrors.length}/${configPaths.length} generated samples not in sync with config.ts:
-                - Run \`gulp generate-samples\``
-            );
-        }
-    }
-
 
     if (errors) {
         throw new Error('Samples validation failed');
@@ -250,7 +197,7 @@ function checkDemosConsistency() {
 
         if (/\/samples\/(\w+)\/demo\//u.test(detailsFile)) {
             try {
-                const details = yaml.load(
+                const details = yaml.safeLoad(
                     fs.readFileSync(detailsFile, 'utf-8')
                 );
 
@@ -375,39 +322,29 @@ function checkDocsConsistency() {
  */
 async function test(gulpback) {
     const argv = require('yargs').argv;
-    const childProcess = require('node:child_process');
     const logLib = require('../libs/log');
     const PluginError = require('plugin-error');
 
     const { shouldRun, saveRun, HELP_TEXT_COMMON } = require('./lib/test');
 
+    rejectRetiredFlags(argv);
+
     if (argv.help || argv.helpme) {
         logLib.message(
-            `HIGHCHARTS TYPESCRIPT TEST RUNNER
+            `HIGHCHARTS PLAYWRIGHT TEST RUNNER
 
 Available arguments for 'gulp test':` +
-            HELP_TEXT_COMMON +
-            `--visualcompare
-Performs a visual comparison of the output and creates a reference.svg and candidate.svg
-when doing so. A JSON file with the results is produced in the location
-specified by config.imageCapture.resultsOutputPath.
-            `
+            HELP_TEXT_COMMON
         );
         return;
     }
 
     checkDocsConsistency();
-    await checkSamplesConsistency();
+    checkSamplesConsistency();
     checkDemosConsistency();
     checkJSWrap();
 
-    const forceRun = !!(
-        argv.browsers ||
-        argv.browsercount ||
-        argv.force ||
-        argv.tests ||
-        argv.testsAbsolutePath
-    );
+    const forceRun = !!argv.force;
 
     // Extract --project parameter from command line arguments
     // This is passed directly to Playwright, not parsed by yargs
@@ -432,7 +369,7 @@ specified by config.imageCapture.resultsOutputPath.
     const runConfig = {
         configFile,
         codeDirectory: CODE_DIRECTORY,
-        jsDirectory: JS_DIRECTORY,
+        tsDirectory: TS_DIRECTORY,
         testsDirectory: TESTS_DIRECTORY,
         project: projectParam
     };
@@ -440,8 +377,7 @@ specified by config.imageCapture.resultsOutputPath.
     const { getProductTests, getProducts } = require('./lib/test');
     const productTests = getProductTests();
 
-    // If false, there's no modified products
-    // If undefined, there's no product argument, so fall back to karma config
+    // If false, there are no modified products. If undefined, run all tests.
     if (productTests === false) {
         logLib.message('No tests to run, exiting early');
         return;
@@ -467,93 +403,57 @@ specified by config.imageCapture.resultsOutputPath.
 
         logLib.message('Run `gulp test --help` for available options');
 
-        // Visual tests use Karma, unit tests use Playwright
-        const isVisualTest = argv.visualcompare || argv.reference;
+        // Unit tests use Playwright
+        const processLib = require('../libs/process');
 
-        if (isVisualTest) {
-            // Visual comparison tests - keep using Karma
-            await gulp.task('scripts')(gulpback);
+        // Conditionally build required code
+        await gulp.task('scripts')(gulpback);
 
-            const testArgumentParts = [];
+        // Determine which Playwright projects to run
+        const products = argv.modified ? getProducts() : (argv.product ? [argv.product] : null);
+        const prods = products?.length ? products : ['Core'];
+        const hasGrid = prods.includes('Grid');
 
-            if (Array.isArray(productTests)) {
-                testArgumentParts.push('--tests');
-                productTests.forEach(testPath =>
-                    testArgumentParts.push(`unit-tests/${testPath}/**/demo.js`));
-            }
+        const hasDashboards = prods.includes('Dashboards');
+        const hasHC = prods.some(p => ['Core', 'Stock', 'Maps', 'Gantt', 'Accessibility'].includes(p));
 
-            const result = childProcess.spawnSync('npx', [
-                'karma', 'start', KARMA_CONFIG_FILE,
-                testArgumentParts.join(' '),
-                ...process.argv
-            ], {
-                cwd: process.cwd(),
-                stdio: ['ignore', process.stdout, process.stderr],
-                timeout: 1800000,
-                shell: path.sep === path.win32.sep
-            });
+        const gridLiteProj = ['grid-lite', 'grid-shared'];
+        const gridProProj = ['grid-pro'];
+        const dashProj = ['setup-dashboards', 'dashboards'];
+        const hcProj = ['setup-highcharts', 'highcharts', 'qunit'];
+        const a11yProj = ['setup-highcharts', 'qunit'];
 
-            if (result.error || result.status !== 0) {
+        const commands = [];
+        if (hasGrid) {
+            commands.push({ projects: gridLiteProj, grep: '' });
+            commands.push({ projects: gridProProj, grep: '' });
+        }
+        if (hasDashboards) {
+            commands.push({ projects: dashProj, grep: '' });
+        }
+        if (hasHC) {
+            const hcGrep = Array.isArray(productTests) && productTests.length > 0 ?
+                `--grep "unit-tests/(${productTests.join('|')})"` :
+                '';
+            commands.push({ projects: hcProj, grep: hcGrep });
+        }
+        if ((hasGrid || hasDashboards) && !hasHC) {
+            commands.push({ projects: a11yProj, grep: '--grep "unit-tests/(accessibility)"' });
+        }
+        if (commands.length === 0) {
+            commands.push({ projects: hcProj, grep: '' });
+        }
+
+        for (const { projects, grep } of commands) {
+            const cmd = `npx playwright test ${projects.map(p => `--project=${p}`).join(' ')} ${grep}`.trim();
+            logLib.message(`Running: ${cmd}`);
+            try {
+                await processLib.exec(cmd);
+            } catch {
                 if (argv.speak) {
                     logLib.say('Tests failed!');
                 }
-                throw new PluginError('karma', {
-                    message: 'Tests failed'
-                });
-            }
-        } else {
-            // Unit tests - use Playwright
-            const processLib = require('../libs/process');
-
-            // Conditionally build required code
-            await gulp.task('scripts')(gulpback);
-
-            // Determine which Playwright projects to run
-            const products = argv.modified ? getProducts() : (argv.product ? [argv.product] : null);
-            const prods = products?.length ? products : ['Core'];
-            const hasGrid = prods.includes('Grid');
-
-            const hasDashboards = prods.includes('Dashboards');
-            const hasHC = prods.some(p => ['Core', 'Stock', 'Maps', 'Gantt', 'Accessibility'].includes(p));
-
-            const gridLiteProj = ['grid-lite', 'grid-shared'];
-            const gridProProj = ['grid-pro'];
-            const dashProj = ['setup-dashboards', 'dashboards'];
-            const hcProj = ['setup-highcharts', 'highcharts', 'qunit'];
-            const a11yProj = ['setup-highcharts', 'qunit'];
-
-            const commands = [];
-            if (hasGrid) {
-                commands.push({ projects: gridLiteProj, grep: '' });
-                commands.push({ projects: gridProProj, grep: '' });
-            }
-            if (hasDashboards) {
-                commands.push({ projects: dashProj, grep: '' });
-            }
-            if (hasHC) {
-                const hcGrep = Array.isArray(productTests) && productTests.length > 0 ?
-                    `--grep "unit-tests/(${productTests.join('|')})"` :
-                    '';
-                commands.push({ projects: hcProj, grep: hcGrep });
-            }
-            if ((hasGrid || hasDashboards) && !hasHC) {
-                commands.push({ projects: a11yProj, grep: '--grep "unit-tests/(accessibility)"' });
-            }
-            if (commands.length === 0) {
-                commands.push({ projects: hcProj, grep: '' });
-            }
-
-            for (const { projects, grep } of commands) {
-                const cmd = `npx playwright test ${projects.map(p => `--project=${p}`).join(' ')} ${grep}`.trim();
-                logLib.message(`Running: ${cmd}`);
-                try {
-                    await processLib.exec(cmd);
-                } catch {
-                    if (argv.speak) {
-                        logLib.say('Tests failed!');
-                    }
-                    throw new PluginError('playwright', { message: 'Tests failed' });
-                }
+                throw new PluginError('playwright', { message: 'Tests failed' });
             }
         }
 

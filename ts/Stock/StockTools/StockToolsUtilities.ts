@@ -239,7 +239,7 @@ function addFlagFromForm(
                 ): void {
                     navigation.fieldsToOptions(
                         data.fields,
-                        (seriesOptions.data as any)[0]
+                        seriesOptions.data?.[0]
                     );
                     chart.addSeries(seriesOptions);
                 }
@@ -288,7 +288,7 @@ function attractToPoint(
         }
     });
 
-    if (closestPoint && closestPoint.x && closestPoint.y) {
+    if (closestPoint && isNumber(closestPoint.y)) {
         return {
             x: closestPoint.x,
             y: closestPoint.y,

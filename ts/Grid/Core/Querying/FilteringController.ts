@@ -26,11 +26,49 @@
 import type {
     FilterCondition
 } from '../../../Data/Modifiers/FilterModifierOptions.js';
-import type { FilteringCondition } from '../Options.js';
+import type {
+    ColumnFilteringOptions,
+    FilteringCondition
+} from '../Options.js';
 
 import FilterModifier from '../../../Data/Modifiers/FilterModifier.js';
 import QueryingController from './QueryingController.js';
-import { isString } from '../../../Shared/Utilities.js';
+import type { Condition } from '../Table/Actions/ColumnFiltering/FilteringTypes.js';
+import { operatorAliases } from '../Table/Actions/ColumnFiltering/FilteringTypes.js';
+import { fireEvent, isString } from '../../../Shared/Utilities.js';
+
+
+/* *
+ *
+ *  Declarations
+ *
+ * */
+
+/**
+ * Event that allows data projection features to redirect a filter condition
+ * built for a column, e.g. from a generated column to its source columns.
+ */
+export interface ResolveFilterConditionEvent {
+    /**
+     * Grid column id the filter is applied to.
+     */
+    columnId: string;
+
+    /**
+     * Condition built from the filtering options. Can be replaced.
+     */
+    condition?: FilterCondition;
+
+    /**
+     * Filtering options the condition was built from.
+     */
+    options: ColumnFilteringOptions;
+
+    /**
+     * Source column id resolved for the Grid column.
+     */
+    sourceColumnId: string;
+}
 
 
 /* *
@@ -100,9 +138,18 @@ class FilteringController {
      */
     public static mapOptionsToFilter(
         columnId: string,
-        options: FilteringCondition
+        options: ColumnFilteringOptions
     ): FilterCondition | undefined {
-        const { condition, value } = options;
+        const condition = options.rule?.operator ?? options.condition;
+        let operator: Condition | undefined;
+        if (condition) {
+            // TODO: Remove, deprecated.
+            // Legacy `before`/`after` → `lessThan`/`greaterThan` aliases.
+            const alias =
+                operatorAliases[condition as keyof typeof operatorAliases];
+            operator = (alias ?? condition) as Condition;
+        }
+        const value = options.rule?.value ?? options.value;
         const isStringValue = isString(value);
         const stringifiedValue = isStringValue ? value : '';
         const nonValueConditions = ['empty', 'notEmpty', 'true', 'false'];
@@ -111,12 +158,12 @@ class FilteringController {
             (
                 typeof value === 'undefined' ||
                 (isStringValue && !stringifiedValue)
-            ) && !nonValueConditions.includes(condition ?? '')
+            ) && !nonValueConditions.includes(operator ?? '')
         ) {
             return;
         }
 
-        switch (condition) {
+        switch (operator) {
             case 'contains':
                 return {
                     columnId,
@@ -187,20 +234,6 @@ class FilteringController {
                 return {
                     columnId,
                     operator: '<=',
-                    value
-                };
-
-            case 'before':
-                return {
-                    columnId,
-                    operator: '<',
-                    value
-                };
-
-            case 'after':
-                return {
-                    columnId,
-                    operator: '>',
                     value
                 };
 
@@ -321,11 +354,15 @@ class FilteringController {
                 .getIndividualColumnOptions(columnId)
                 ?.filtering;
 
-            if (!filteringOptions || !sourceColumnId) {
+            if (
+                !filteringOptions ||
+                !sourceColumnId
+            ) {
                 continue;
             }
 
-            const condition = FilteringController.mapOptionsToFilter(
+            const condition = this.createColumnCondition(
+                columnId,
                 sourceColumnId,
                 filteringOptions
             );
@@ -340,39 +377,70 @@ class FilteringController {
     }
 
     /**
-     * Adds a new filtering condition to the specified column.
+     * Adds a new filtering condition to the specified column. Filters on
+     * other columns that can't be combined with it, as set by
+     * `filtering.multiColumn`, are cleared.
      *
      * @param columnId
      * The column ID to filter in.
      *
      * @param options
      * The filtering options.
+     *
+     * @return
+     * The IDs of the columns whose filters were cleared.
      */
     public addColumnFilterCondition(
         columnId: string,
         options: FilteringCondition
-    ): void {
-        if (this.querying.grid.columnPolicy.isColumnUnbound(columnId)) {
-            return;
+    ): string[] {
+        const columnPolicy = this.querying.grid.columnPolicy;
+        const clearedColumnIds: string[] = [];
+
+        if (columnPolicy.isColumnUnbound(columnId)) {
+            return clearedColumnIds;
         }
-        const sourceColumnId = this.querying.grid
-            .columnPolicy.getColumnSourceId(columnId);
+        const sourceColumnId = columnPolicy.getColumnSourceId(columnId);
         if (!sourceColumnId) {
-            return;
+            return clearedColumnIds;
         }
 
-        const condition = FilteringController.mapOptionsToFilter(
+        const condition = this.createColumnCondition(
+            columnId,
             sourceColumnId,
             options
         );
 
         if (condition) {
+            const exclusive =
+                !columnPolicy.isColumnMultiFilteringEnabled(columnId);
+
+            for (const id of Object.keys(this.columnConditions)) {
+                if (
+                    id !== columnId && (
+                        exclusive ||
+                        !columnPolicy.isColumnMultiFilteringEnabled(id)
+                    )
+                ) {
+                    const filtering = columnPolicy
+                        .getIndividualColumnOptions(id)?.filtering;
+
+                    delete this.columnConditions[id];
+                    delete filtering?.rule;
+                    delete filtering?.condition;
+                    delete filtering?.value;
+                    clearedColumnIds.push(id);
+                }
+            }
+
             this.columnConditions[columnId] = condition;
         } else {
             delete this.columnConditions[columnId];
         }
 
         this.updateModifier();
+
+        return clearedColumnIds;
     }
 
     /**
@@ -395,13 +463,53 @@ class FilteringController {
 
 
     /**
+     * Builds the filter condition for a column, letting data projection
+     * features redirect it to the columns actually backing the data.
+     *
+     * @param columnId
+     * Grid column id.
+     *
+     * @param sourceColumnId
+     * Source column id resolved for the Grid column.
+     *
+     * @param options
+     * Filtering options of the column.
+     *
+     * @internal
+     */
+    public createColumnCondition(
+        columnId: string,
+        sourceColumnId: string,
+        options: ColumnFilteringOptions
+    ): FilterCondition | undefined {
+        const e: ResolveFilterConditionEvent = {
+            columnId,
+            condition: FilteringController.mapOptionsToFilter(
+                sourceColumnId,
+                options
+            ),
+            options,
+            sourceColumnId
+        };
+
+        fireEvent(this.querying.grid, 'resolveFilterCondition', e);
+
+        return e.condition;
+    }
+
+    /**
      * Updates the modifier based on the current column conditions.
+     *
+     * Features can contribute their own conditions through the
+     * `getFilterConditions` event. All conditions are combined with `and`.
      */
     private updateModifier(): void {
-        const columnConditions = Object.values(this.columnConditions);
+        const conditions = Object.values(this.columnConditions);
         this.querying.shouldBeUpdated = true;
 
-        if (columnConditions.length < 1) {
+        fireEvent(this.querying.grid, 'getFilterConditions', { conditions });
+
+        if (conditions.length < 1) {
             delete this.modifier;
             return;
         }
@@ -409,7 +517,7 @@ class FilteringController {
         this.modifier = new FilterModifier({
             condition: {
                 operator: 'and',
-                conditions: columnConditions
+                conditions
             }
         });
     }

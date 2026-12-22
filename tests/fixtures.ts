@@ -1,4 +1,5 @@
 
+
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 import type {
     Route,
@@ -12,23 +13,31 @@ import type Highcharts from '~code/esm/highcharts.src';
 
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { relative, sep } from 'node:path';
 import { join, extname } from 'node:path/posix';
+import { isDeepStrictEqual } from 'node:util';
 
 import { test as base } from '@playwright/test';
 import { getKarmaScripts, setTestingOptions } from './utils';
+import { qunitAssetUrl, qunitScript, qunitStyles } from './qunit/assets';
 
-const contentTypes: Record<string, string> = {
+// Exported for tests/lighthouse/server.ts. Not in a separate file, as
+// visual-compare-playwright.yml copies a fixed list of test files.
+export const contentTypes: Record<string, string> = {
     '.js': 'application/javascript',
     '.json': 'application/json',
     '.css': 'text/css',
     '.csv': 'text/csv',
-    '.svg': 'image/svg+xml'
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png'
 };
 
-async function replaceHCCode(route: Route) {
-    const url = route.request().url();
+/** Local file for a `code.highcharts.com` URL, relative to the repo root. */
+export function resolveCodeFile(url: string): string {
     let relativePath = url.split('/code.highcharts.com/')[1]
-        .replace(/^(stock|maps|gantt)\//u, '');
+        .replace(/^(stock|maps|gantt)\//u, '')
+        // Locally both Grid products are built into the same folder
+        .replace(/^grid-(lite|pro)\/(css\/)?/u, 'grid/');
 
     if (relativePath.endsWith('.js') && !relativePath.endsWith('.src.js')) {
         relativePath = relativePath.replace('.js', '.src.js');
@@ -36,12 +45,11 @@ async function replaceHCCode(route: Route) {
 
     let rootPath = 'code';
 
-    if (relativePath.includes('gfx')) {
+    // Both `gfx/…` and e.g. `dashboards/gfx/…` are served from `gfx/`
+    const gfxIndex = relativePath.indexOf('gfx/');
+    if (gfxIndex >= 0) {
         rootPath = '';
-        const { preceding } =
-            relativePath.match(/(?<preceding>^.+)\/gfx/).groups;
-
-        relativePath = relativePath.replace(preceding, '');
+        relativePath = relativePath.slice(gfxIndex);
     }
 
     if (rootPath === 'code') {
@@ -181,20 +189,41 @@ async function replaceHCCode(route: Route) {
         }
     }
 
-    const localPath = join(
-        __dirname,
-        '..',
-        resolvedRootPath,
-        resolvedRelativePath
-    );
+    return join(resolvedRootPath, resolvedRelativePath);
+}
+
+/** Page of a sample like `/dashboards/demo/minimal`, if it has `demo.html`. */
+export async function buildSamplePage(
+    pathname: string
+): Promise<string | undefined> {
+    const sampleDir = join(__dirname, '..', 'samples', pathname);
+    const read = (file: string) => readFile(join(sampleDir, file), 'utf8')
+        .catch(() => '');
+
+    const html = await read('demo.html');
+
+    if (!html) {
+        return;
+    }
+
+    return `<!DOCTYPE html>
+<meta charset="utf-8">
+<style>${await read('demo.css')}</style>
+<div id="demo-content">${html}</div>
+<script>${await read('demo.js')}</script>`;
+}
+
+async function replaceHCCode(route: Route) {
+    const url = route.request().url();
+    const localPath = resolveCodeFile(url);
 
     test.info().annotations.push({
         type: 'redirect',
-        description: `${url} --> ${join(resolvedRootPath, resolvedRelativePath)}`
+        description: `${url} --> ${localPath}`
     });
 
     try {
-        const body = await readFile(localPath);
+        const body = await readFile(join(__dirname, '..', localPath));
         await route.fulfill({
             status: 200,
             body,
@@ -202,7 +231,7 @@ async function replaceHCCode(route: Route) {
         });
     } catch {
         await route.abort();
-        throw new Error(`Missing local file for ${relativePath}`);
+        throw new Error(`Missing local file for ${localPath}`);
     }
 }
 
@@ -218,13 +247,46 @@ async function getJSONSources(): Promise<RouteType[]> {
         { with: { type: 'json' } }
     );
 
-    for (const source of sources as {url: string, filename: string}[]) {
+    const visualSources = test.info().project.name === 'visual' ?
+        (await import('./visual/data/index.json', {
+            with: { type: 'json' }
+        })).default.map(source => ({
+            ...source,
+            directory: 'tests/visual/data'
+        })) : [];
+
+    type JSONSource = {
+        url: string;
+        filename: string;
+        directory?: string;
+        method?: string;
+        postData?: unknown;
+    };
+    const sourcesByURL = new Map<string, JSONSource[]>();
+    for (const source of [...sources, ...visualSources] as JSONSource[]) {
+        const matches = sourcesByURL.get(source.url) || [];
+        matches.push(source);
+        sourcesByURL.set(source.url, matches);
+    }
+
+    for (const [url, matchingSources] of sourcesByURL) {
         routes.push({
-            pattern: source.url,
+            pattern: url,
             handler: async route => {
                 try {
+                    const source = matchingSources.find(source =>
+                        (!source.method ||
+                            route.request().method() === source.method) &&
+                        (!source.postData || isDeepStrictEqual(
+                            route.request().postDataJSON(), source.postData
+                        ))
+                    );
+                    if (!source) {
+                        await route.abort();
+                        return;
+                    }
                     const localPath = join(
-                        'samples/data/json-sources',
+                        source.directory || 'samples/data/json-sources',
                         source.filename
                     );
 
@@ -232,7 +294,7 @@ async function getJSONSources(): Promise<RouteType[]> {
 
                     test.info().annotations.push({
                         type: 'redirect',
-                        description: `${source.url} --> ${localPath}`
+                        description: `${url} --> ${localPath}`
                     });
 
                     await route.fulfill({
@@ -242,7 +304,7 @@ async function getJSONSources(): Promise<RouteType[]> {
                     });
                 } catch {
                     await route.abort();
-                    throw new Error(`Unable to resolve local JSON source for ${source.url}`);
+                    throw new Error(`Unable to resolve local JSON source for ${url}`);
                 }
             }
         });
@@ -385,104 +447,67 @@ export async function replaceSampleData(route: Route) {
     throw new Error('Failed to find a matching dataset');
 }
 
+const qunitAssets = new Map([
+    [`${qunitAssetUrl}.js`, qunitScript],
+    [`${qunitAssetUrl}.css`, qunitStyles]
+]);
+
+/**
+ * Serves the page of a sample in `samples/dashboards/` or
+ * `samples/highcharts/`.
+ */
+async function replaceSamplePage(route: Route) {
+    const { pathname } = new URL(route.request().url());
+    const body = await buildSamplePage(pathname);
+
+    if (!body) {
+        await route.abort();
+        throw new Error(`Missing sample for ${pathname}`);
+    }
+
+    test.info().annotations.push({
+        type: 'redirect',
+        description: `${pathname} --> samples${pathname}`
+    });
+
+    await route.fulfill({
+        contentType: 'text/html',
+        body
+    });
+}
+
 export async function setupRoutes(page: Page){
     if (!process.env.NO_REWRITES) {
         const routes: RouteType[] = [
-            {
-                pattern: '**/code.highcharts.com/connectors/morningstar/**',
-                handler: replaceMorningstarConnectors
-            },
             {
                 pattern: '**/code.highcharts.com/**',
                 handler: replaceHCCode
             },
             {
-                pattern: '**/cdn.jsdelivr.net/npm/@highcharts/**',
-                handler: async (route) => {
-                    const url = new URL(route.request().url());
-                    const pathname = url.pathname;
-
-                    // Extract path after /npm/@highcharts/
-                    const match = pathname.match(/\/npm\/@highcharts\/(.+)/);
-                    if (!match) {
-                        await route.abort();
-                        return;
-                    }
-
-                    const relativePath = match[1];
-                    let localPath: string;
-
-                    // Handle grid-lite.js and grid-pro.js
-                    if (relativePath === 'grid-lite/grid-lite.js') {
-                        localPath = join('code', 'grid', 'grid-lite.src.js');
-                    } else if (relativePath === 'grid-pro/grid-pro.js') {
-                        localPath = join('code', 'grid', 'grid-pro.src.js');
-                    } else if (relativePath === 'grid-lite/grid-lite.css') {
-                        localPath = join('css', 'grid', 'grid-lite.css');
-                    } else if (relativePath === 'grid-pro/grid-pro.css') {
-                        localPath = join('css', 'grid', 'grid-pro.css');
-                    } else {
-                        await route.abort();
-                        return;
-                    }
-
-                    const ext = extname(localPath);
-
-                    try {
-                        const body = await readFile(
-                            join(__dirname, '..', localPath)
-                        );
-
-                        test.info().annotations.push({
-                            type: 'redirect',
-                            description: `${url} --> ${localPath}`
-                        });
-
-                        await route.fulfill({
-                            status: 200,
-                            body,
-                            contentType: contentTypes[ext] ??
-                                'application/javascript'
-                        });
-                        return;
-                    } catch (error) {
-                        console.error(`Failed to load ${localPath}:`, error);
-                        await route.abort();
-                    }
-                }
+                // After the route above: the last registered route runs first
+                pattern: '**/code.highcharts.com/connectors/morningstar/**',
+                handler: replaceMorningstarConnectors
             },
             {
                 pattern: 'https://code.jquery.com/qunit/**',
-                handler: async (route) => {
+                handler: async (route: Route) => {
                     const url = new URL(route.request().url());
-                    const filename = url.pathname.split('/').pop();
-
-                    if (!filename) {
+                    const asset = url.origin + url.pathname;
+                    const path = qunitAssets.get(asset);
+                    if (!path) {
                         await route.abort();
-                        throw new Error('Invalid QUnit asset request');
+                        throw new Error(`Missing local QUnit asset for ${asset}`);
                     }
-
-                    const localPath = join(
-                        'tests', 'qunit', 'vendor', filename
-                    );
-
-                    try {
-                        await route.fulfill({
-                            path: localPath,
-                            contentType: contentTypes[extname(filename)] ??
-                                'application/octet-stream'
-                        });
-
-                        test.info().annotations.push({
-                            type: 'redirect',
-                            description: `${url} --> ${localPath}`
-                        });
-                    } catch {
-                        await route.abort();
-                        throw new Error(
-                            `Missing local QUnit asset for ${filename}`
-                        );
-                    }
+                    await route.fulfill({
+                        path,
+                        contentType: contentTypes[extname(url.pathname)]
+                    });
+                    const localPath = relative(process.cwd(), path)
+                        .split(sep).join('/');
+                    test.info().annotations.push({
+                        type: 'redirect',
+                        description: `${url.href} --> ${localPath}`
+                    });
                 }
             },
             {
@@ -659,9 +684,16 @@ export async function setupRoutes(page: Page){
                 }
             },
             {
-                pattern: '**/grid-lite/**',
+                pattern: url => /^\/(?:samples\/)?grid-lite\//u.test(url.pathname),
                 handler: async (route) => {
                     const url = new URL(route.request().url());
+
+                    // Product files, not samples - let the CDN routes serve them
+                    if (url.hostname === 'code.highcharts.com') {
+                        await route.fallback();
+                        return;
+                    }
+
                     const pathMatch = url.pathname.match(/\/grid-lite\/(.+)/);
                     if (pathMatch) {
                         let relativePath = pathMatch[1];
@@ -713,15 +745,6 @@ export async function setupRoutes(page: Page){
                                     join(__dirname, '..', htmlPath), 'utf8'
                                 );
 
-                                // Replace CDN URLs with code.highcharts.com URLs
-                                htmlBody = htmlBody.replace(
-                                    /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/(grid-lite|grid-pro)\.js/gu,
-                                    'https://code.highcharts.com/grid/$2.js'
-                                );
-                                htmlBody = htmlBody.replace(
-                                    /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/(grid-lite|grid-pro)\.css/gu,
-                                    'https://code.highcharts.com/grid/$2.css'
-                                );
 
                                 // Check if demo.css exists and inject it
                                 const cssPath = htmlPath.replace(
@@ -731,25 +754,19 @@ export async function setupRoutes(page: Page){
                                     const cssContent = await readFile(
                                         join(__dirname, '..', cssPath), 'utf8'
                                     );
-                                    // Replace CDN URLs in CSS @import
-                                    const cssWithReplacedUrls = cssContent
-                                        .replace(
-                                            /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/css\/(grid-lite|grid-pro)\.css/gu,
-                                            'https://code.highcharts.com/grid/$2.css'
-                                        );
                                     // Inject CSS in head or at the beginning
                                     if (htmlBody.includes('</head>')) {
                                         htmlBody = htmlBody.replace(
                                             '</head>',
-                                            `<style>${cssWithReplacedUrls}</style></head>`
+                                            `<style>${cssContent}</style></head>`
                                         );
                                     } else if (htmlBody.includes('<head>')) {
                                         htmlBody = htmlBody.replace(
                                             '<head>',
-                                            `<head><style>${cssWithReplacedUrls}</style>`
+                                            `<head><style>${cssContent}</style>`
                                         );
                                     } else {
-                                        htmlBody = `<style>${cssWithReplacedUrls}</style>\n${htmlBody}`;
+                                        htmlBody = `<style>${cssContent}</style>\n${htmlBody}`;
                                     }
                                 }
 
@@ -818,9 +835,16 @@ export async function setupRoutes(page: Page){
                 }
             },
             {
-                pattern: '**/grid-pro/**',
+                pattern: url => /^\/(?:samples\/)?grid-pro\//u.test(url.pathname),
                 handler: async (route) => {
                     const url = new URL(route.request().url());
+
+                    // Product files, not samples - let the CDN routes serve them
+                    if (url.hostname === 'code.highcharts.com') {
+                        await route.fallback();
+                        return;
+                    }
+
                     const pathMatch = url.pathname.match(/\/grid-pro\/(.+)/);
                     if (pathMatch) {
                         let relativePath = pathMatch[1];
@@ -862,33 +886,18 @@ export async function setupRoutes(page: Page){
                             try {
                                 let htmlBody = await readFile(join(__dirname, '..', htmlPath), 'utf8');
 
-                                // Replace CDN URLs with code.highcharts.com URLs
-                                htmlBody = htmlBody.replace(
-                                    /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/(grid-lite|grid-pro)\.js/gu,
-                                    'https://code.highcharts.com/grid/$2.js'
-                                );
-                                htmlBody = htmlBody.replace(
-                                    /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/(grid-lite|grid-pro)\.css/gu,
-                                    'https://code.highcharts.com/grid/$2.css'
-                                );
 
                                 // Check if demo.css exists and inject it
                                 const cssPath = htmlPath.replace('demo.html', 'demo.css');
                                 if (existsSync(join(__dirname, '..', cssPath))) {
                                     const cssContent = await readFile(join(__dirname, '..', cssPath), 'utf8');
-                                    // Replace CDN URLs in CSS @import
-                                    const cssWithReplacedUrls = cssContent
-                                        .replace(
-                                            /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/css\/(grid-lite|grid-pro)\.css/gu,
-                                            'https://code.highcharts.com/grid/$2.css'
-                                        );
                                     // Inject CSS in head or at the beginning
                                     if (htmlBody.includes('</head>')) {
-                                        htmlBody = htmlBody.replace('</head>', `<style>${cssWithReplacedUrls}</style></head>`);
+                                        htmlBody = htmlBody.replace('</head>', `<style>${cssContent}</style></head>`);
                                     } else if (htmlBody.includes('<head>')) {
-                                        htmlBody = htmlBody.replace('<head>', `<head><style>${cssWithReplacedUrls}</style>`);
+                                        htmlBody = htmlBody.replace('<head>', `<head><style>${cssContent}</style>`);
                                     } else {
-                                        htmlBody = `<style>${cssWithReplacedUrls}</style>\n${htmlBody}`;
+                                        htmlBody = `<style>${cssContent}</style>\n${htmlBody}`;
                                     }
                                 }
 
@@ -946,130 +955,9 @@ export async function setupRoutes(page: Page){
                 }
             },
             {
-                pattern: '**/dashboards/cypress/**',
-                handler: async (route) => {
-                    const url = new URL(route.request().url());
-                    const pathMatch = url.pathname.match(/\/dashboards\/cypress\/(.+)/);
-                    if (pathMatch) {
-                        let relativePath = pathMatch[1];
-                        const ext = extname(relativePath);
-
-                        // If path doesn't have extension, try demo.html
-                        if (!ext) {
-                            relativePath = join(relativePath, 'demo.html');
-                        }
-
-                        // Handle demo.js requests
-                        if (relativePath.endsWith('demo.js')) {
-                            const filePath = join('samples/dashboards/cypress', relativePath);
-                            try {
-                                const body = await readFile(join(__dirname, '..', filePath));
-                                test.info().annotations.push({
-                                    type: 'redirect',
-                                    description: `${url.pathname} --> ${filePath}`
-                                });
-                                await route.fulfill({
-                                    status: 200,
-                                    body,
-                                    contentType: 'application/javascript'
-                                });
-                                return;
-                            } catch {
-                                await route.abort();
-                                return;
-                            }
-                        }
-
-                        // Handle demo.html - inject demo.js and demo.css if they exist
-                        if (relativePath.endsWith('demo.html')) {
-                            const htmlPath = join('samples/dashboards/cypress', relativePath);
-                            const jsPath = htmlPath.replace('demo.html', 'demo.js');
-
-                            try {
-                                let htmlBody = await readFile(join(__dirname, '..', htmlPath), 'utf8');
-
-                                // Replace CDN URLs with code.highcharts.com URLs
-                                htmlBody = htmlBody.replace(
-                                    /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/(grid-lite|grid-pro)\.js/gu,
-                                    'https://code.highcharts.com/grid/$2.js'
-                                );
-                                htmlBody = htmlBody.replace(
-                                    /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/(grid-lite|grid-pro)\.css/gu,
-                                    'https://code.highcharts.com/grid/$2.css'
-                                );
-
-                                // Check if demo.css exists and inject it
-                                const cssPath = htmlPath.replace('demo.html', 'demo.css');
-                                if (existsSync(join(__dirname, '..', cssPath))) {
-                                    const cssContent = await readFile(join(__dirname, '..', cssPath), 'utf8');
-                                    // Replace CDN URLs in CSS @import
-                                    const cssWithReplacedUrls = cssContent
-                                        .replace(
-                                            /https:\/\/cdn\.jsdelivr\.net\/npm\/@highcharts\/(grid-lite|grid-pro)\/css\/(grid-lite|grid-pro)\.css/gu,
-                                            'https://code.highcharts.com/grid/$2.css'
-                                        );
-                                    // Inject CSS in head or at the beginning
-                                    if (htmlBody.includes('</head>')) {
-                                        htmlBody = htmlBody.replace('</head>', `<style>${cssWithReplacedUrls}</style></head>`);
-                                    } else if (htmlBody.includes('<head>')) {
-                                        htmlBody = htmlBody.replace('<head>', `<head><style>${cssWithReplacedUrls}</style>`);
-                                    } else {
-                                        htmlBody = `<style>${cssWithReplacedUrls}</style>\n${htmlBody}`;
-                                    }
-                                }
-
-                                // Check if demo.js exists and inject it
-                                if (existsSync(join(__dirname, '..', jsPath))) {
-                                    const jsContent = await readFile(join(__dirname, '..', jsPath), 'utf8');
-                                    // Inject demo.js before closing body tag, or at the end if no body tag
-                                    if (htmlBody.includes('</body>')) {
-                                        htmlBody = htmlBody.replace('</body>', `<script>${jsContent}</script></body>`);
-                                    } else if (htmlBody.includes('</html>')) {
-                                        htmlBody = htmlBody.replace('</html>', `<script>${jsContent}</script></html>`);
-                                    } else {
-                                        htmlBody += `\n<script>${jsContent}</script>`;
-                                    }
-                                }
-
-                                test.info().annotations.push({
-                                    type: 'redirect',
-                                    description: `${url.pathname} --> ${htmlPath} (with demo.js and demo.css injected)`
-                                });
-
-                                await route.fulfill({
-                                    status: 200,
-                                    body: htmlBody,
-                                    contentType: 'text/html'
-                                });
-                                return;
-                            } catch {
-                                // Fall through to abort
-                            }
-                        }
-
-                        // Handle other files (CSS, etc.)
-                        const filePath = join('samples/dashboards/cypress', relativePath);
-                        try {
-                            const body = await readFile(join(__dirname, '..', filePath));
-                            const fileExt = extname(relativePath);
-
-                            test.info().annotations.push({
-                                type: 'redirect',
-                                description: `${url.pathname} --> ${filePath}`
-                            });
-
-                            await route.fulfill({
-                                status: 200,
-                                body,
-                                contentType: contentTypes[fileExt] ?? 'text/html'
-                            });
-                            return;
-                        } catch {
-                            // Fall through to abort
-                        }
-                    }
-                    await route.abort();
-                }
+                pattern: url => url.hostname === 'localhost' &&
+                    /^\/(?:dashboards|highcharts)\//u.test(url.pathname),
+                handler: replaceSamplePage
             },
             {
                 pattern: '**/testimage.png',
@@ -1095,6 +983,15 @@ export async function setupRoutes(page: Page){
 
         for (const route of routes) {
             await page.route(route.pattern, route.handler);
+        }
+        if (test.info().project.name === 'visual') {
+            await page.route(
+                'https://wp-assets.highcharts.com/www-highcharts-com/blog/wp-content/uploads/2021/05/19085042/favicon-1.ico',
+                route => route.fulfill({
+                    path: 'tests/visual/data/highcharts-favicon.ico',
+                    contentType: 'image/x-icon'
+                })
+            );
         }
     }
 }
@@ -1312,7 +1209,7 @@ export async function createChart(
             >;
 
             const HCInstance =
-                (HC ?? window.Highcharts) as unknown as ChartFactories;
+                (HC ?? window.Highcharts) as ChartFactories;
 
             const callback = serializedCallback ?
                 (chart: Highcharts.Chart) => {

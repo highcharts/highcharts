@@ -84,7 +84,7 @@ class HighchartsComponent extends Component {
      *
      * */
 
-    /** @private */
+    /** @internal */
     public static charter: H;
 
     /**
@@ -271,7 +271,7 @@ class HighchartsComponent extends Component {
 
     /**
      * Adds call update value in store, when chart's point is updated.
-     * @private
+     * @internal
      */
     private setupConnectorUpdate(): void {
         const { connectorHandlers, chart } = this;
@@ -386,7 +386,7 @@ class HighchartsComponent extends Component {
 
     /**
      * Updates chart's series when the data table is changed.
-     * @private
+     * @internal
      */
     public updateSeries(): void {
         const { chart } = this;
@@ -448,7 +448,7 @@ class HighchartsComponent extends Component {
     /**
      * Updates the series based on the connector from each connector handler.
      * @param connectorHandler The connector handler.
-     * @private
+     * @internal
      */
     private updateSeriesFromConnector(
         connectorHandler: HCConnectorHandler
@@ -505,10 +505,11 @@ class HighchartsComponent extends Component {
                     columnId === dataStructure
                 ));
             } else if (Array.isArray(dataStructure)) {
-                const seriesTable = new DataTable({
-                    columns: table.getColumns(dataStructure)
-                });
-                seriesOptions.data = seriesTable.getRows() as [][];
+                seriesOptions.data = table.getRows(
+                    0,
+                    table.rowCount,
+                    dataStructure
+                ) as [][];
 
                 adjustDraggableOptions((columnId): boolean => (
                     dataStructure.some((name): boolean => name === columnId)
@@ -520,12 +521,12 @@ class HighchartsComponent extends Component {
                     columnIds.push(dataStructure[keys[j]]);
                 }
 
-                const seriesTable = new DataTable({
-                    columns: table.getColumns(columnIds)
-                });
-
                 seriesOptions.keys = keys;
-                seriesOptions.data = seriesTable.getRows() as [][];
+                seriesOptions.data = table.getRows(
+                    0,
+                    table.rowCount,
+                    columnIds
+                ) as [][];
 
                 adjustDraggableOptions((columnId): boolean => (
                     columnIds.some((name): boolean => name === columnId)
@@ -552,7 +553,7 @@ class HighchartsComponent extends Component {
      * @returns
      * The chart.
      *
-     * @private
+     * @internal
      *
      */
     private getChart(): Chart|undefined {
@@ -586,7 +587,7 @@ class HighchartsComponent extends Component {
      * @returns
      * The record of mapping
      *
-     * @private
+     * @internal
      *
      */
     private getDefaultColumnAssignment(
@@ -622,20 +623,28 @@ class HighchartsComponent extends Component {
      * @returns
      * The chart.
      *
-     * @private
+     * @internal
      *
      */
     private createChart(): Chart|undefined {
         const charter = HighchartsComponent.charter || Globals.win.Highcharts;
+        const constructorType = this.chartConstructor = [
+            'chart',
+            'stockChart',
+            'mapChart',
+            'ganttChart'
+        ].indexOf(this.chartConstructor) >= 0 ?
+            this.chartConstructor :
+            'chart';
 
-        if (!this.chartConstructor) {
-            this.chartConstructor = 'chart';
-        }
+        const Factory = Object.hasOwnProperty.call(
+            charter,
+            constructorType
+        ) && charter[constructorType];
 
-        const Factory = charter[this.chartConstructor];
         if (Factory) {
             try {
-                if (this.chartConstructor === 'chart') {
+                if (constructorType === 'chart') {
                     return charter.Chart.chart(
                         this.chartContainer,
                         this.chartOptions
@@ -754,13 +763,13 @@ class HighchartsComponent extends Component {
  *
  * */
 
-/** @private */
+/** @internal */
 export type ComponentType = HighchartsComponent;
 
-/** @private */
+/** @internal */
 export type ChartComponentEvents = ComponentEventTypes;
 
-/** @private */
+/** @internal */
 export interface HCConnectorHandler extends ConnectorHandler {
     columnAssignment?: ColumnAssignmentOptions[];
 }
