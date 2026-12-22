@@ -294,11 +294,13 @@ class PieSeries extends Series {
 
     /**
      * Define hasData function for non-cartesian series. Returns true if the
-     * series has at least one visible point (#23235)
+     * series is visible and has at least one visible point (#23235). Both
+     * levels matter: the legend toggles points, the API toggles the series.
      * @internal
      */
     public hasData(): boolean {
-        return this.points.some((point): boolean => point.visible);
+        return this.visible &&
+            this.points.some((point): boolean => point.visible);
     }
 
     /**
