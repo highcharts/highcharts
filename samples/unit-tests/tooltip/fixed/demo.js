@@ -100,3 +100,34 @@ QUnit.test('Fixed tooltip', function (assert) {
             '(fixed + split + useHTML)'
     );
 });
+QUnit.test('Fixed shared tooltip with relativeTo (#25798)', function (assert) {
+    const chart = Highcharts.chart('container', {
+        chart: {
+            type: 'column',
+            width: 600
+        },
+        tooltip: {
+            shared: true,
+            fixed: true,
+            position: {
+                align: 'right',
+                relativeTo: 'chart'
+            }
+        },
+        series: [{
+            data: [1, 2]
+        }, {
+            data: [2, 1]
+        }]
+    });
+
+    const { series, tooltip } = chart;
+
+    tooltip.refresh([series[0].points[0], series[1].points[0]]);
+    assert.close(
+        tooltip.label.translateX + tooltip.label.getBBox().width,
+        chart.chartWidth,
+        1,
+        'Relative to chart, shared, tooltip should be right-aligned to chart'
+    );
+});
