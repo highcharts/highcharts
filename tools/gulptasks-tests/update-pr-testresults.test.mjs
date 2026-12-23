@@ -135,9 +135,9 @@ async function runComment({
             ...args
         });
 
-        globalThis.fetch = async (...args) => {
-            requests.push(args);
-            return fetchImplementation(...args, requests.length);
+        globalThis.fetch = async (...fetchArgs) => {
+            requests.push(fetchArgs);
+            return fetchImplementation(...fetchArgs, requests.length);
         };
         if (immediateTimers) {
             globalThis.setTimeout = callback => {
@@ -226,13 +226,13 @@ for (const compared of [0, 1]) {
             }]
         });
         const { title, body } = JSON.parse(comment);
-        assert.match(title, compared ? /Partial comparison/ : /No comparable samples/);
-        assert.doesNotMatch(title, /No difference found/);
-        assert.match(body, new RegExp(`Compared \\*\\*${compared}\\*\\* samples`));
+        assert.match(title, compared ? /Partial comparison/u : /No comparable samples/u);
+        assert.doesNotMatch(title, /No difference found/u);
+        assert.match(body, new RegExp(`Compared \\*\\*${compared}\\*\\* samples`, 'u'));
         assert.equal([...body.matchAll(/Compared /gu)].length, 1);
-        assert.match(body, /\*\*1\*\* candidates rendered without a reference/);
-        assert.match(body, /stock\/financial\/interactive-chart/);
-        assert.match(body, /getRow is not a function/);
+        assert.match(body, /\*\*1\*\* candidates rendered without a reference/u);
+        assert.match(body, /stock\/financial\/interactive-chart/u);
+        assert.match(body, /getRow is not a function/u);
         assert.equal(requests.length, 2);
     });
 }
@@ -417,7 +417,7 @@ test('does not write a success comment after execution errors', async () => {
 const submissionFailures = [
     ['finalization', {
         fetchImplementation: (_, __, callNumber) =>
-            callNumber === 1 ? response() : response(400, 'finalization failed'),
+            (callNumber === 1 ? response() : response(400, 'finalization failed')),
         expectedRequests: 2,
         message: /returned 400/u
     }],

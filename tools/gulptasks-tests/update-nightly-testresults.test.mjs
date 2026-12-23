@@ -74,8 +74,7 @@ async function writeSample(root, sampleName, files) {
     const samplePath = join(root, ...sampleName.split('/'));
     await mkdir(samplePath, { recursive: true });
     await Promise.all(Object.entries(files).map(([name, contents]) =>
-        writeFile(join(samplePath, name), contents)
-    ));
+        writeFile(join(samplePath, name), contents)));
 }
 
 test('creates nightly API samples from generated reference files', async () => {
@@ -356,12 +355,12 @@ test('fails when the selected nightly archive is no longer current', async () =>
             unzipImpl: async () => {
                 assert.fail('A missing archive should not be extracted');
             },
-            fetchImpl: async () => ++requests === 1 ?
+            fetchImpl: async () => (++requests === 1 ?
                 response(200, JSON.stringify([{
                     runId: '9007199254740994',
                     runAttempt: '2'
                 }])) :
-                response(404, 'Nightly artifact archive not found'),
+                response(404, 'Nightly artifact archive not found')),
             referenceRoot,
             sampleRoot
         }), error => (
@@ -572,8 +571,7 @@ test('nightly completion gate handles actual Playwright reporter outcomes', asyn
     const root = await mkdtemp(join(tmpdir(), 'highcharts-nightly-completion-'));
     const id = 'highcharts/demo/basic-line';
     const gate = visualSteps.find(step =>
-        step.name === 'Verify nightly visual completion'
-    ).run;
+        step.name === 'Verify nightly visual completion').run;
     try {
         for (const scenario of ['success', 'sample-error', 'terminal-error']) {
             const reporter = new VisualReporter({ root, referenceMode: false });
