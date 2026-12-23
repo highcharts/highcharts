@@ -83,13 +83,19 @@ async function withFixture(check) {
 
 describe('nightly distribution credential boundary', () => {
     it('builds the run SHA without publication credentials or an environment', () => {
-        ok(!JSON.stringify(build).includes('secrets.'));
-        strictEqual('environment' in build, false);
-        for (const checkout of build.steps.filter(item =>
-            item.uses?.startsWith('actions/checkout@'))) {
-            strictEqual(checkout.with['persist-credentials'], false);
+        for (const job of [
+            build,
+            workflow.jobs.nightly_grid_dist,
+            workflow.jobs.nightly_dashboards_dist
+        ]) {
+            ok(!JSON.stringify(job).includes('secrets.'));
+            strictEqual('environment' in job, false);
+            for (const checkout of job.steps.filter(item =>
+                item.uses?.startsWith('actions/checkout@'))) {
+                strictEqual(checkout.with['persist-credentials'], false);
+            }
+            strictEqual(job.steps[0].with.ref, '${{ github.sha }}');
         }
-        strictEqual(build.steps[0].with.ref, '${{ github.sha }}');
         const artifact = build.steps.find(item =>
             item.uses?.startsWith('actions/upload-artifact@'));
         strictEqual(artifact.with.path, '${{ runner.temp }}/staged-core/');

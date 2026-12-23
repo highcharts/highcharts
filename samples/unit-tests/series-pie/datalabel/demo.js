@@ -724,13 +724,13 @@ QUnit.test(
         });
 
         assert.strictEqual(
-            chart.options.plotOptions.pie.dataLabels[0].distance,
+            chart.series[0].options.dataLabels[0].distance,
             20,
             'Distance is defined by user, should not be merged with defaults'
         );
 
         assert.strictEqual(
-            chart.options.plotOptions.pie.dataLabels[0].connectorShape,
+            chart.series[0].options.dataLabels[0].connectorShape,
             'crookedLine',
             'ConnectorShape is not defined by user, merged with defaults'
         );
@@ -771,13 +771,13 @@ QUnit.test(
         });
 
         assert.strictEqual(
-            chart.options.plotOptions.pie.dataLabels[0].distance,
+            chart.series[0].options.dataLabels[0].distance,
             20,
             'Distance should not be merged with defaults'
         );
 
         assert.strictEqual(
-            chart.options.plotOptions.pie.dataLabels[0].connectorShape,
+            chart.series[0].options.dataLabels[0].connectorShape,
             'crookedLine',
             'ConnectorShape should be merged with defaults'
         );

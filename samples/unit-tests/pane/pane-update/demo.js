@@ -73,6 +73,15 @@ QUnit.test('Pane update, single', function (assert) {
         2,
         'New border width'
     );
+
+    chart.pane[0].update({
+        background: []
+    });
+
+    assert.ok(
+        chart.yAxis[0].gridGroup.element.childNodes.length > 0,
+        'Grid lines are rendered with an empty background array (#25723)'
+    );
 });
 
 QUnit.test('Pane update through chart.update', function (assert) {

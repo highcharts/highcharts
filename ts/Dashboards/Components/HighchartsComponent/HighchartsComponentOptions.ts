@@ -55,7 +55,7 @@ export interface Options extends ComponentOptions {
      *
      * Try it:
      *
-     * {@link https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/dashboards/demo/grid-sync/ | Allow connector update comparison}
+     * {@link https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/dashboards/demo/grid-edit-sync/ | Allow connector update comparison}
      *
      * @default true
      */

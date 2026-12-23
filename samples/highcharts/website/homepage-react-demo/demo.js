@@ -21,7 +21,7 @@ Highcharts.chart('container', {
     series: [
         {
             type: 'bubble',
-            name: 'Blue bubbles',
+            name: 'Series 1',
             data: [
                 [9, 81, 63],
                 [98, 5, 89],
@@ -41,7 +41,7 @@ Highcharts.chart('container', {
         },
         {
             type: 'bubble',
-            name: 'Purple bubbles',
+            name: 'Series 2',
             data: [
                 [42, 38, 20],
                 [6, 18, 1],

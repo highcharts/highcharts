@@ -67,19 +67,16 @@ function updateReleaseJSON(json, productName) {
 /**
  * Assemble Core over the preserved release metadata.
  * @param {object} options Staging options.
- * @param {string} options.sourceRoot Source checkout containing code and css.
+ * @param {string} options.sourceRoot Source checkout containing built code.
  * @param {string} options.destination Cleaned directory with release metadata.
  * @param {string} options.version Validated release version.
  * @return {object} Versioned package manifest.
  */
 function stageCorePackage({ sourceRoot, destination, version }) {
-    const folders = [
-        [join(sourceRoot, 'code'), destination],
-        [join(sourceRoot, 'css'), join(destination, 'css')]
-    ];
+    const code = join(sourceRoot, 'code');
     const filesToIgnore = ['.DS_Store', 'package.json', '.js.map'];
     const pathsToIgnore = ['dashboards', 'grid', 'es5'];
-    const files = folders.flatMap(([from, to]) => getFilesInFolder(from, true)
+    const files = getFilesInFolder(code, true)
         .filter(path => (
             (
                 path.startsWith('es-modules/masters') ||
@@ -89,7 +86,7 @@ function stageCorePackage({ sourceRoot, destination, version }) {
             !pathsToIgnore.some(pattern => path.startsWith(pattern)) &&
             !filesToIgnore.some(pattern => path.endsWith(pattern))
         ))
-        .map(file => [join(from, file), join(to, file)]));
+        .map(file => [join(code, file), join(destination, file)]);
     files.push([join(sourceRoot, 'SECURITY.md'), join(destination, 'SECURITY.md')]);
 
     for (const [from, to] of files) {

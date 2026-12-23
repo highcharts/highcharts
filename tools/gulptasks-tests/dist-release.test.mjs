@@ -158,7 +158,7 @@ it('stages Core from committed metadata and built files in release order', async
     });
     stage(output);
     const read = file => readFileSync(join(output, file), 'utf8');
-    strictEqual(read('css/highcharts.css'), 'release styles');
+    strictEqual(read('css/highcharts.css'), 'generated styles');
     strictEqual(read('SECURITY.md'), 'source policy');
     strictEqual(read('es-modules/masters/highcharts.src.d.ts'), 'public declaration');
     strictEqual(read('.github/workflows/publish.yml'), 'retained metadata');
