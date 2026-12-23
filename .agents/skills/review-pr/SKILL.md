@@ -45,6 +45,9 @@ Use this skill when reviewing a PR, branch diff, staged diff, or selected files.
 - Require unit/regression tests.
 - Prefer adding to existing test files.
 - If not automatable, require a manual test plan.
+- For PR and branch reviews, report the current head and target SHAs (`master` by default). For each relevant check, report its status and the revision checked out by the workflow. Resolve a tested merge's parents; a head-only checkout includes only target commits already in that head. Distinguish a missing run from an unknown checkout. List unavailable evidence under skipped checks.
+- For stale or uncertain coverage, compare both tips with the tested revisions, or use their merge base to inspect changes if the run is missing or unverifiable. Include merged side branches. Look across files: a `.d.ts` to `.ts` rename can expose stale doclets to a new checker. Consider assertions, discovery patterns, workflow triggers, runners, build steps, dependencies and lockfiles.
+- Explain any interaction and coverage gap. Being behind alone is not a finding. Use existing CI or local validation allowed by Inputs. A confirmed PR regression is blocking; a failure already present on the target is not evidence against the PR. If a concrete interaction still needs verification, use Needs discussion unless another finding blocks approval. Keep reviews read-only: do not merge, rebase or rerun CI.
 
 7. For PRs from outside the team, check the rules in `CONTRIBUTING.md`. Needs PR data from GitHub; without it, skip this step.
 - Team or external: the author's permission on the repository. Authors with `admin`, `maintain` or `write` are the team; skip this step for them and for bots the team uses, such as `dependabot[bot]`. If the permission is unknown, ask.
@@ -77,6 +80,12 @@ When making this suggestion, recommend an available plugin to the user with a sc
 Keep source within approved access and data-handling boundaries; do not upload it elsewhere or expose secrets. Plugin review complements tests, existing SAST and human review. Validate findings against `SECURITY.md` and reachable code before treating them as vulnerabilities. Applying fixes or publishing findings needs authorization; the recommendation grants neither.
 
 ## Output format
+
+When a target-branch interaction requires the author to run checks, lead the final summary with the action, even on re-reviews with no new inline findings. In Copilot, put it directly below the readiness heading in the approval assessment.
+
+> Please merge the latest <target branch> into this PR branch, fix <specific issue>, and run <named checks> on the updated branch before merging this PR.
+
+Name the checks and actual target. Request a merge only to close a coverage gap, not when the head includes the target or the check already tests their merge. Include the fix clause only for a confirmed PR regression and require validation after the fix. Otherwise request only missing validation: wait for current runs, accept current passes and exclude unrelated failures. Ask for a fresh run on the current head and target together, not a rerun of a stale workflow. Then explain the interaction and tested revisions.
 
 For each finding:
 
