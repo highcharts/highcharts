@@ -8,6 +8,7 @@
  * in each sub-directory of this directory into a new html output file.
  */
 var path = require('path');
+const { getZipFileName } = require('../tools/gulptasks/utils');
 
 /**
  * Parse markdown content and extract structured data for JSON output.
@@ -187,44 +188,37 @@ function generateHTML() {
                 </div>
                 <div class="changelog-container">`);
         }
-        function getBaseURL(name) {
-            if (name === 'highcharts-dashboards') {
-                return 'https://code.highcharts.com/dashboards/zips/';
+        function downloadLinksHTML(name, version, productName) {
+            const directory = name === 'highcharts-dashboards' && semver.satisfies(version, '<4.0.0') ?
+                'dashboards/zips' : 'zips';
+            function downloadLink(archiveName, edition = '') {
+                const url = `https://code.highcharts.com/${directory}/${getZipFileName(archiveName, version)}`;
+                const title = `Download the zip archive for ${productName}${edition} v${version}`;
+                return `<span class="download-link" ><a href="${url}" title="${title}"><i class="fas fa-download"></i>${edition}</a></span>`;
             }
             if (name === 'highcharts-grid') {
-                return 'https://code.highcharts.com/grid/zips/';
+                const lite = downloadLink('Highcharts Grid Lite', ' Lite');
+                return semver.satisfies(version, '>=2.0.0') ?
+                    lite + ' ' + downloadLink('Highcharts Grid Pro', ' Pro') : lite;
             }
-
-            return 'https://code.highcharts.com/zips/';
-        }
-        function gerURLPath(version, name) {
-            var filePrefixMap = {
-                'highcharts-stock': 'Highstock',
-                'highcharts-maps': 'Highmaps',
-                'highcharts-dashboards': 'Highcharts-Dashboards',
-                'highcharts-grid': 'Highcharts-Grid'
-            };
-            if (semver.satisfies(version, '>=8.1.0') || (name === 'highcharts' || name === 'highcharts-gantt')) {
-                return name
-                    .split('-')
-                    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join('-');
+            const legacyPrefix = { 'highcharts-stock': 'Highstock', 'highcharts-maps': 'Highmaps' }[name];
+            if (legacyPrefix && !semver.satisfies(version, '>=8.1.0')) {
+                return downloadLink(legacyPrefix);
             }
-            return filePrefixMap[name];
+            return downloadLink(productName);
         }
         function featureHTMLStructure() {
             if (changelog.features) {
                 const version = changelog.header.version.split('-').join('.');
                 const id = changelog.header.name + '-v' + version;
                 const name = changelog.header.name;
-                const downloadLink = getBaseURL(name) + gerURLPath(version, name) + '-' + version + '.zip';
 
                 return (
                     `<h3 class="release-header">
                         <a id="${id}"></a>
                         <span>${changelog.header.productName} v${version} ${changelog.header.date}</span>
                         <a class="release-header-hashtag" href="#${id}">#</a>
-                        <span class="download-link" ><a href="${downloadLink}" title="Download the zip archive for ${changelog.header.productName} v${version}"><i class="fas fa-download"></i></a></span>
+                        ${downloadLinksHTML(name, version, changelog.header.productName)}
                     </h3>
                     ${marked.parser(changelog.features)}`
                 );

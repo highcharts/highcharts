@@ -57,7 +57,8 @@ function zipProductAPI(distPath, zipName) {
             `${DIR_API}/server.js`,
             `${DIR_API}/README.md`
         ], {
-            base: DIR_BUILD
+            base: DIR_BUILD,
+            encoding: false
         })
             .pipe(zip(zipName))
             .pipe(gulp.dest(DIR_ZIPS))
