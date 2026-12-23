@@ -541,8 +541,12 @@ function defaultPointDescriptionFormatter(
         annotationsDesc = getPointAnnotationDescription(point),
         pointAnnotationsText = annotationsDesc ? ' ' + annotationsDesc : '';
 
-    point.accessibility = point.accessibility || {};
-    point.accessibility.valueDescription = valText;
+    // Copy the object, as `point.accessibility` may reference the user's
+    // point options, which must not be mutated (#25736)
+    point.accessibility = {
+        ...point.accessibility,
+        valueDescription: valText
+    };
 
     return valText + userDescText + seriesNameText + pointAnnotationsText;
 }
