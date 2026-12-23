@@ -46,8 +46,9 @@ const LineShader: string = Prelude + `
 // Below this length, in device pixels, a segment carries no direction.
 const EPS = 1e-6;
 
-// Reciprocal of the SVG default stroke-miterlimit of 4.
-const MITER_LIMIT = 0.25;
+// How far a corner may stand proud of the round join it stands in for,
+// in device pixels.
+const JOIN_SLACK = 1.0;
 
 struct LineOut {
     @builtin(position) pos : vec4f,
@@ -241,14 +242,21 @@ fn vsLine(@builtin(vertex_index) vi : u32) -> LineOut {
             // Grows as 1 / sin(theta / 2) towards a reversal.
             let sinHalf = dot(n, vec2f(-uIn.y, uIn.x));
 
-            if (sinHalf >= MITER_LIMIT) {
+            // The SVG graph joins with an arc of radius halfWidth about
+            // the point. A miter reaches halfWidth / sinHalf, so it
+            // stands halfWidth * (1 / sinHalf - 1) proud of that arc,
+            // which is the spike a sharp corner grows. Keep the miter
+            // only while that is under a pixel; the bevel past it is a
+            // chord of the same arc and cannot spike at all.
+            let limit = u.halfWidth / (u.halfWidth + JOIN_SLACK);
+
+            if (sinHalf >= limit) {
                 // Both halves meet at the miter point, which leaves the
                 // two join triangles with no area.
                 //
-                // Only the stroke is stretched by the angle. Stretching
-                // the pad as well would carry four pixels of fade into
-                // the corner and reach a third beyond where SVG puts
-                // the same miter.
+                // Only the stroke is stretched by the angle; stretching
+                // the pad with it would carry several pixels of fade
+                // into the corner.
                 out.pos = toClip(
                     curr + n * side * (u.halfWidth / sinHalf + AA_PAD)
                 );
