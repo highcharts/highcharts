@@ -1,3 +1,36 @@
+QUnit.test('Independent packed bubble charts (#24134)', function (assert) {
+    const options = {
+        chart: { type: 'packedbubble', width: 400, height: 300 },
+        plotOptions: {
+            packedbubble: {
+                layoutAlgorithm: {
+                    enableSimulation: false,
+                    maxIterations: 100,
+                    splitSeries: true
+                }
+            }
+        },
+        series: [{ data: [1, 2] }, { data: [3, 4] }]
+    };
+    const first = Highcharts.chart('container', options);
+    const positions = () => first.series.map(({ parentNode }) =>
+        [parentNode.plotX, parentNode.plotY]
+    );
+    const before = positions();
+    const otherContainer = document.createElement('div');
+    document.body.appendChild(otherContainer);
+    const second = Highcharts.chart(otherContainer, options);
+
+    assert.deepEqual(
+        positions(),
+        before,
+        'Creating a second chart should leave the first chart in place.'
+    );
+
+    second.destroy();
+    otherContainer.remove();
+});
+
 QUnit.test('Packed Bubble layouts operations', function (assert) {
     let chart = Highcharts.chart('container', {
         chart: {
@@ -62,7 +95,12 @@ QUnit.test('Packed Bubble layouts operations', function (assert) {
             }
         ]
     });
+    const removedParent = chart.series[2].parentNode;
     chart.series[2].remove();
+    assert.notOk(
+        chart.allParentNodes.includes(removedParent),
+        'Removing a series should release its parent node from the layout.'
+    );
     function compareCollections(collections, collection) {
         var equal = true;
         collections.forEach(function (c) {
