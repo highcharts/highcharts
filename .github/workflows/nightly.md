@@ -50,8 +50,9 @@ artifacts are evidence for the new run.
 ## Grid Lite pilot
 
 Dispatch **Nightly** with `validateGridLite: true` and `pushToDist: false`.
-Run it again with `gridLiteMissingCss: true` to test the missing-stylesheet
-diagnostic. The pilot runs alongside the existing Nightly jobs and skips
+For the missing-stylesheet diagnostic, use `gridLiteMissingCss: true` instead
+of `validateGridLite: true`. Keep `pushToDist: false` for both runs.
+Either input starts the pilot alongside the existing Nightly jobs and skips
 publication to Visual Review. The Grid Lite job builds and packs Grid Lite
 using release metadata from a pinned
 `grid-lite-dist` commit. Both the candidate and stable consumers check vanilla
@@ -63,7 +64,7 @@ package** for the stable and candidate outcomes and the evidence link.
 
 ```sh
 gh workflow run nightly.yml --ref "$REF" -f validateGridLite=true -f pushToDist=false
-gh workflow run nightly.yml --ref "$REF" -f validateGridLite=true -f pushToDist=false -f gridLiteMissingCss=true
+gh workflow run nightly.yml --ref "$REF" -f gridLiteMissingCss=true -f pushToDist=false
 node tools/nightly-package-validation-prototype/replay.mjs "$RUN_ID" "$ATTEMPT" --package grid-lite
 ```
 

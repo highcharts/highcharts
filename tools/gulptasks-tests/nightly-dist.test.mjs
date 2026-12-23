@@ -234,7 +234,14 @@ describe('nightly advisory package validation', () => {
     it('skips Visual Review publication for Grid Lite validation dispatches', () => {
         strictEqual(conditionAllows(visualPublication, 'schedule'), true);
         strictEqual(conditionAllows(visualPublication, 'workflow_dispatch'), true);
-        strictEqual(conditionAllows(visualPublication, 'workflow_dispatch', { validateGridLite: true }), false);
+        for (const inputs of [
+            { validateGridLite: true },
+            { gridLiteMissingCss: true },
+            { validateGridLite: true, gridLiteMissingCss: true }
+        ]) {
+            strictEqual(conditionAllows(gridLiteValidation, 'workflow_dispatch', inputs), true);
+            strictEqual(conditionAllows(visualPublication, 'workflow_dispatch', inputs), false);
+        }
     });
 
     it('starts Grid Pro validation and skips both publishers when either Pro input is true', () => {

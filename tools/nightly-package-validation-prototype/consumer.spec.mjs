@@ -27,8 +27,10 @@ const test = base.extend({
 for (const { id, page: entry, prepare, check } of browserCases) {
     test(id, async ({ consumerPage: { page, origin } }, testInfo) => {
         await prepare?.(page);
+        // A connection failure blocks the check; a stalled app after commit fails it.
+        await page.goto(new URL(entry, origin).href, { waitUntil: 'commit' });
         await testInfo.attach(consumerStartedAttachment, { body: 'true' });
-        await page.goto(new URL(entry, origin).href);
+        await page.waitForLoadState('load');
         await check(page, expect);
     });
 }

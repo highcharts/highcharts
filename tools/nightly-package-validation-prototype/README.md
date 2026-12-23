@@ -150,7 +150,8 @@ its diagnostic. The evidence link contains the full logs, browser reports, exact
 tarballs, and build manifest. See the
 [nightly workflow notes](../../.github/workflows/nightly.md) for rollout.
 
-If you rerun only the summary, it can receive results from an earlier attempt.
+If you rerun only the summary, it can receive consumer results or setup
+diagnostics from an earlier attempt, even if the consumers never started.
 It identifies that attempt and marks the current one as blocked. Rerun the
 validation job and its dependent summary to get a verdict for the new attempt.
 

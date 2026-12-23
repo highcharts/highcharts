@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 if (process.argv.includes('--help')) {
     console.log('Usage: node summary.mjs');
-    console.log('Reads BUILD, VALIDATION, CHECKS, EVIDENCE, RESULTS, SETUP_STEP and SETUP_ERROR from the workflow.');
+    console.log('Reads BUILD, VALIDATION, VALIDATION_ATTEMPT, CHECKS, EVIDENCE, RESULTS, SETUP_STEP and SETUP_ERROR from the workflow.');
     console.log('Appends the report to GITHUB_STEP_SUMMARY. Exits 1 unless validation passed.');
     process.exit(0);
 }
@@ -12,7 +12,7 @@ const {
     BUILD, CHECKS, EVIDENCE, GRID_MISSING_CSS, GRID_PACKAGE,
     GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_RUN_ATTEMPT,
     GITHUB_RUN_ID, GITHUB_SERVER_URL, GITHUB_STEP_SUMMARY, RESULTS,
-    SETUP_ERROR, SETUP_STEP, VALIDATION
+    SETUP_ERROR, SETUP_STEP, VALIDATION, VALIDATION_ATTEMPT
 } = process.env;
 
 function parseResults() {
@@ -62,7 +62,10 @@ const hasReportIdentity = typeof results?.runId === 'string' && runNumber.test(r
     typeof results.attempt === 'string' && runNumber.test(results.attempt);
 const currentReport = hasReportIdentity &&
     results.runId === GITHUB_RUN_ID && results.attempt === GITHUB_RUN_ATTEMPT;
-const staleReport = hasReportIdentity && !currentReport;
+const evidenceRun = hasReportIdentity ? results.runId : GITHUB_RUN_ID;
+const evidenceAttempt = hasReportIdentity ? results.attempt : VALIDATION_ATTEMPT;
+const staleReport = runNumber.test(evidenceAttempt) &&
+    (evidenceRun !== GITHUB_RUN_ID || evidenceAttempt !== GITHUB_RUN_ATTEMPT);
 const reportPassed = currentReport && results.verdict === 'passed' && results.provenance === 'nightly' &&
     lanePassed(results.control) && lanePassed(results.candidate);
 const hasFailure = !staleReport &&
@@ -80,10 +83,10 @@ const gridLabel = { 'grid-lite': 'Grid Lite', 'grid-pro': 'Grid Pro' }[GRID_PACK
 const title = [
     GITHUB_EVENT_NAME === 'pull_request' ? 'PR' : 'Nightly', gridLabel, 'npm package validation'
 ].filter(Boolean).join(' ');
-const evidenceLabel = staleReport ? `Validation evidence from run ${results.runId}, attempt ${results.attempt}` :
-    'Validation evidence';
-const evidenceRun = staleReport ? results.runId : GITHUB_RUN_ID;
-const reportIssue = staleReport ? `Consumer results are from run ${results.runId}, attempt ${results.attempt}.` :
+const origin = `run ${evidenceRun}, attempt ${evidenceAttempt}`;
+const evidenceLabel = staleReport ? `Validation evidence from ${origin}` : 'Validation evidence';
+const outputs = hasReportIdentity ? 'Consumer results' : 'Validation outputs';
+const reportIssue = staleReport ? `${outputs} are from ${origin}.` :
     CHECKS === 'passed' && !reportPassed ? 'Consumer report is incomplete or inconsistent.' : '';
 const report = [
     `## ${title} — ${verdict}`,

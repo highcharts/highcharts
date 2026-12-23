@@ -20,7 +20,7 @@ const passedReport = {
 };
 
 function summarize({ build, validation, checks, evidence, results, setupStep = '', setupError = '',
-    gridPackage = '', missingCss = false, event = 'workflow_dispatch' }) {
+    gridPackage = '', missingCss = false, event = 'workflow_dispatch', validationAttempt = '' }) {
     const dir = mkdtempSync(join(tmpdir(), 'nightly-package-summary-'));
     const report = join(dir, 'summary.md');
     try {
@@ -42,7 +42,8 @@ function summarize({ build, validation, checks, evidence, results, setupStep = '
                 RESULTS: results,
                 SETUP_STEP: setupStep,
                 SETUP_ERROR: setupError,
-                VALIDATION: validation
+                VALIDATION: validation,
+                VALIDATION_ATTEMPT: validationAttempt
             }
         });
         ok(!error, error?.message);
@@ -255,6 +256,20 @@ test('identifies outputs from an earlier attempt without giving the retry a cons
         ok(summary.includes(`Candidate <code>${checks}</code>`));
         ok(summary.includes('[Validation evidence from run 12, attempt 1]('));
     }
+});
+
+test('attributes setup failures and evidence to the original validation attempt', () => {
+    const [status, summary] = summarize({
+        build: 'success', validation: 'failure', checks: '', evidence: '1234',
+        results: '', setupStep: 'Install Chromium', setupError: 'Download failed',
+        validationAttempt: '1'
+    });
+    deepEqual(status, 1);
+    ok(summary.includes('validation — blocked'));
+    ok(summary.includes('Run 12, attempt 2'));
+    ok(summary.includes('Validation outputs are from run 12, attempt 1.'));
+    ok(summary.includes('[Validation evidence from run 12, attempt 1]('));
+    ok(summary.includes('<pre>Download failed</pre>'));
 });
 
 test('rejects a passing report from a different run', () => {

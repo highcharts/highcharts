@@ -241,7 +241,7 @@ jobs:
           fi
 
       - name: Publish nightly visual results
-        if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.validateGridLite && !inputs.validateGridPro && !inputs.gridProMissingCss) }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.validateGridLite && !inputs.gridLiteMissingCss && !inputs.validateGridPro && !inputs.gridProMissingCss) }}
         env:
           VISUAL_REVIEW_API_KEY: ${{secrets.VISUAL_REVIEW_INGESTION_API_KEY}}
         run: npx gulp update-nightly-testresults --tag "${HIGHCHARTS_VERSION}" --reference-root tmp/nightly-reference-samples
@@ -347,6 +347,7 @@ jobs:
     needs: nightly_dist
     if: ${{ inputs.validateDistribution || (github.event_name == 'schedule' && vars.NIGHTLY_PACKAGE_VALIDATION == 'true') }}
     outputs:
+      attempt: ${{ github.run_attempt }}
       checks: ${{ steps.validate.outputs.verdict }}
       results: ${{ steps.validate.outputs.results }}
       setup_step: ${{ steps.artifacts.outcome == 'failure' && 'Check artifact references' || steps.pack.outcome == 'failure' && 'Verify and pack the distribution' || steps.chromium.outcome == 'failure' && 'Install Chromium' || '' }}
@@ -434,6 +435,7 @@ jobs:
         env:
           BUILD: ${{ needs.nightly_dist.result }}
           VALIDATION: ${{ needs.nightly_package_validation.result }}
+          VALIDATION_ATTEMPT: ${{ needs.nightly_package_validation.outputs.attempt }}
           CHECKS: ${{ needs.nightly_package_validation.outputs.checks }}
           RESULTS: ${{ needs.nightly_package_validation.outputs.results }}
           SETUP_STEP: ${{ needs.nightly_package_validation.outputs.setup_step }}
@@ -443,7 +445,7 @@ jobs:
 
   nightly_grid_lite_validation:
     name: Validate nightly Grid Lite npm package
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validateGridLite }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validateGridLite || inputs.gridLiteMissingCss) }}
     uses: ./.github/workflows/grid-package-validation.yml
     with:
       package: grid-lite
