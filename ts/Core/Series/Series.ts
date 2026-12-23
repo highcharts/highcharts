@@ -1199,35 +1199,26 @@ class Series {
             eventPlotOptionsSeries = diffObjects(
                 e.plotOptions.series || {},
                 plotOptionsSeriesBeforeEvent
-            );
+            ),
+            optionLayers = [
+                eventPlotOptionsType,
+                defaultPlotOptionsSeries,
+                globalUserPlotOptionsType,
+                userPlotOptionsSeries,
+                eventPlotOptionsSeries,
+                userPlotOptionsType,
+                seriesUserOptions
+            ];
 
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 
-        const options = merge(
-            factoryPlotOptionsType,
-            eventPlotOptionsType,
-            defaultPlotOptionsSeries,
-            globalUserPlotOptionsType,
-            userPlotOptionsSeries,
-            eventPlotOptionsSeries,
-            // #3881, chart instance plotOptions[type] should trump
-            // plotOptions.series
-            userPlotOptionsType,
-            seriesUserOptions
-        );
+        const options = merge(factoryPlotOptionsType, ...optionLayers);
 
         // Merge in multiple data label options from the plot options. (#21928)
-        options.dataLabels = [
-            eventPlotOptionsType.dataLabels,
-            defaultPlotOptionsSeries.dataLabels,
-            globalUserPlotOptionsType.dataLabels,
-            userPlotOptionsSeries.dataLabels,
-            eventPlotOptionsSeries.dataLabels,
-            userPlotOptionsType.dataLabels,
-            seriesUserOptions.dataLabels
-        ].reduce(
-            this.mergeArrays,
+        options.dataLabels = optionLayers.reduce(
+            (dataLabels, options): SeriesTypeOptions['dataLabels'] =>
+                this.mergeArrays(dataLabels, options.dataLabels),
             factoryPlotOptionsType.dataLabels
         );
 
