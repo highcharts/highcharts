@@ -27,7 +27,7 @@ Highcharts.chart('container', {
     credits: {
         text: 'Source: ' +
             '<a href="https://www.yr.no/nb/historikk/graf/5-97251/Norge/Finnmark/Karasjok/Karasjok?q=2023"' +
-            'target="_blank">YR</a>'
+            ' target="_blank">YR</a>'
     },
     xAxis: [{
         type: 'category',

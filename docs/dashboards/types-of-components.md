@@ -156,14 +156,14 @@ See the [HighchartsComponent](https://www.highcharts.com/docs/dashboards/highcha
 The Grid Component uses [Highcharts Grid](https://www.highcharts.com/docs/grid/general) to render its content. The `Grid` module _must_ be imported before the **Dashboards** module as shown here:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@highcharts/grid-pro/grid-pro.js"></script>
+<script src="https://code.highcharts.com/grid-pro/grid-pro.js"></script>
 <script src="https://code.highcharts.com/dashboards/dashboards.js"></script>
 ```
 
 The `Grid` module has its own style set, so the CSS file must be imported for correct rendering.
 
 ```css
-@import url("https://cdn.jsdelivr.net/npm/@highcharts/grid-pro/css/grid-pro.css");
+@import url("https://code.highcharts.com/grid-pro/css/grid-pro.css");
 @import url("https://code.highcharts.com/dashboards/css/dashboards.css");
 ```
 
@@ -219,7 +219,7 @@ dataPool: {
 
 The above code snippet is part of a [Grid example](https://www.highcharts.com/samples/embed/dashboards/components/component-grid) that uses data shared via a `DataConnector`.
 
-When using the data connector, the `Grid` is automatically populated. If other components are using the same data connector, they will be automatically updated when the user edits a data grid cell. [Here is the example](https://www.highcharts.com/demo/dashboards/grid-sync).
+When using the data connector, the `Grid` is automatically populated. If other components are using the same data connector, they will be automatically updated when the user edits a data grid cell. [Here is the example](https://www.highcharts.com/demo/dashboards/grid-edit-sync).
 
 NB! If the data was created by the [mathModifier](https://www.highcharts.com/docs/dashboards/data-handling#datamodifier), cell editing is disabled by default.
 

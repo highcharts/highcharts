@@ -145,7 +145,8 @@
           {
             "allowModules": [
               "highcharts",
-              "@highcharts/react"
+              "@highcharts/react",
+              "react"
             ]
           }
         ],

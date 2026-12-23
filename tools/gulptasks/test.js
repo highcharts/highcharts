@@ -21,7 +21,7 @@ const CONFIGURATION_FILE = path.join(
     BASE, 'node_modules', '_gulptasks_test.json'
 );
 
-const JS_DIRECTORY = path.join(BASE, 'js');
+const TS_DIRECTORY = path.join(BASE, 'ts');
 
 const TESTS_DIRECTORY = path.join(BASE, 'samples', 'unit-tests');
 
@@ -50,11 +50,17 @@ function rejectRetiredFlags(argv) {
     }
 
     const retiredFlag = [
-        'browsers', 'browsercount', 'splitbrowsers', 'debug', 'tests',
+        'browsers', 'browsercount', 'splitbrowsers', 'debug',
         'testsAbsolutePath', 'ts', 'dots', 'timeout'
     ].find(flag => flag in argv);
 
-    if (retiredFlag) {
+    if (argv.tests) {
+        throw new Error(`
+            --tests is no longer supported by gulp test.
+            Instead, try running playwright with an environment variable:
+            QUNIT_TEST_PATH=${argv.tests} npx playwright test --project=qunit
+        `);
+    } else if (retiredFlag) {
         throw new Error(
             `--${retiredFlag} is no longer supported by gulp test. ` +
             'Use `npx playwright test` for browser selection, test filtering ' +
@@ -363,7 +369,7 @@ Available arguments for 'gulp test':` +
     const runConfig = {
         configFile,
         codeDirectory: CODE_DIRECTORY,
-        jsDirectory: JS_DIRECTORY,
+        tsDirectory: TS_DIRECTORY,
         testsDirectory: TESTS_DIRECTORY,
         project: projectParam
     };

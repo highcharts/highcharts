@@ -35,10 +35,9 @@ function generateBidAndAskData(
 const [bidsData, asksData] = generateBidAndAskData(10);
 
 function updateData(chart: Highcharts.Chart) {
-    const data = generateBidAndAskData(10);
-    chart.series.forEach((s, i) => {
-        s.setData(data[i], false);
-    });
+    const [bidsData, asksData] = generateBidAndAskData(10);
+    chart.series[0].setData(asksData, false);
+    chart.series[1].setData(bidsData, false);
     chart.redraw();
 }
 
@@ -90,7 +89,7 @@ Highcharts.chart('container', {
 
     accessibility: {
         point: {
-            descriptionFormat: 'Price: {price:.1f}USD, ' +
+            descriptionFormat: 'Price: {price:.1f} USD, ' +
                 '{series.name}: {y}'
         }
     },
@@ -103,7 +102,7 @@ Highcharts.chart('container', {
     },
 
     tooltip: {
-        headerFormat: 'Price: <b>${point.point.price:,.1f}</b></br>',
+        headerFormat: 'Price: <b>${point.point.price:,.1f}</b><br>',
         pointFormat: '{series.name}: <b>{point.y:,.0f}</b>',
         shape: 'rect',
         positioner(labelWidth, _, point) {

@@ -34,7 +34,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://energiogklima.no/klimavakten/land-med-hoyest-utslipp/"' +
-            'target="_blank">Energi og Klima</a>'
+            ' target="_blank">Energi og Klima</a>'
     },
     accessibility: {
         point: {
@@ -54,7 +54,7 @@ Highcharts.chart('container', {
             format: '{value}%'
         },
         title: {
-            enabled: false
+            text: null
         }
     },
     tooltip: {

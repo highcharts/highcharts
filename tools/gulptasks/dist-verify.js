@@ -18,7 +18,7 @@ const HIGHCHARTS_PATHS = [
 ];
 const DASHBOARDS_PATHS = [
     'dashboards/code/css/dashboards.css',
-    'dashboards/code/gfx/dashboards-icons'
+    'dashboards/gfx/dashboards-icons'
 ];
 
 /**

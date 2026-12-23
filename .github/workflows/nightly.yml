@@ -37,55 +37,9 @@ jobs:
       - name: Run tooling unit tests
         run: npm run test-node:tooling
 
-  nightly_cypress:
-    name: Cypress tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          path: highcharts
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-          cache-dependency-path: highcharts/package-lock.json
-
-      - name: Install Highcharts deps
-        run: |
-          cd highcharts
-          npm ci
-
-      - name: Build Highcharts
-        run: |
-          cd highcharts
-          npx gulp scripts
-
-      - name: Checkout utils
-        uses: actions/checkout@v6
-        with:
-          repository: highcharts/highcharts-utils
-          path: utils
-          fetch-depth: 1
-
-      - name: Install Highcharts Utils
-        run: |
-          cd utils
-          npm ci
-
-      - name: Run Cypress test
-        uses: cypress-io/github-action@v7
-        with:
-          start: node ../utils/server --localOnly
-          wait-on: 'http://localhost:3031/highcharts.js'
-          browser: chrome
-          working-directory: highcharts
-          config-file: test/cypress/highcharts/config.mjs
-          install: false
-
   notify_if_error:
     runs-on: ubuntu-latest
-    needs: ['nightly_unit_tests', 'nightly_cypress', 'nightly_playwright_all_browsers']
+    needs: ['nightly_unit_tests', 'nightly_playwright_all_browsers']
     if: ${{ always() && contains(needs.*.result, 'failure') }}
     env:
       JSON_NEEDS: ${{ toJSON(needs) }}
@@ -273,7 +227,7 @@ jobs:
 
   nightly_dist:
     runs-on: ubuntu-latest
-    needs: [nightly_unit_tests, nightly_cypress, nightly_playwright_all_browsers, nightly_visual_diff]
+    needs: [nightly_unit_tests, nightly_playwright_all_browsers, nightly_visual_diff]
     steps:
       - name: Checkout highcharts
         uses: actions/checkout@v6
@@ -318,6 +272,101 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+  nightly_grid_dist:
+    runs-on: ubuntu-latest
+    needs: [nightly_unit_tests, nightly_playwright_all_browsers, nightly_visual_diff]
+    steps:
+      - name: Checkout highcharts
+        uses: actions/checkout@v6
+        with:
+          path: highcharts
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout grid-lite-dist
+        uses: actions/checkout@v6
+        with:
+          repository: highcharts/grid-lite-dist
+          path: grid-lite-dist
+          ref: 'main'
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout grid-pro-dist
+        uses: actions/checkout@v6
+        with:
+          repository: highcharts/grid-pro-dist
+          path: grid-pro-dist
+          ref: 'main'
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: ./highcharts/package-lock.json
+
+      - name: Build and validate Grid dist
+        working-directory: ./highcharts
+        run: |
+          npm ci
+          npx gulp dist --product Grid
+          npx gulp dist-release --force-yes --product Grid
+          git -C ../grid-lite-dist status --short
+          git -C ../grid-pro-dist status --short
+
+  nightly_dashboards_dist:
+    runs-on: ubuntu-latest
+    needs: nightly_dist
+    steps:
+      - name: Checkout highcharts
+        uses: actions/checkout@v6
+        with:
+          path: highcharts
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout dashboards-dist
+        uses: actions/checkout@v6
+        with:
+          repository: highcharts/dashboards-dist
+          path: dashboards-dist
+          ref: 'main'
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: ./highcharts/package-lock.json
+
+      - name: Install Highcharts dependencies
+        working-directory: ./highcharts
+        run: npm ci
+
+      - name: Download Highcharts distribution for declaration tests
+        uses: actions/download-artifact@v7
+        with:
+          name: nightly-dist-${{ github.sha }}
+          path: nightly-dist
+
+      - name: Build and validate Dashboards dist
+        working-directory: ./highcharts
+        env:
+          # Keep the dependency declarations for lint-dts.
+          HIGHCHARTS_SKIP_CODE_CLEAN: 'true'
+        run: |
+          test -s ../nightly-dist/highcharts.src.d.ts
+          rsync -am --include='*/' --include='*.d.ts' --exclude='*' ../nightly-dist/ code/
+          npx gulp dist --product Dashboards
+          npx gulp dist-verify --dashboards
+          npx gulp dist-release --force-yes --product Dashboards
+          git -C ../dashboards-dist status --short
 
   nightly_dist_publish:
     runs-on: ubuntu-latest

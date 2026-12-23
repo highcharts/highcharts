@@ -39,20 +39,20 @@
         "../../../ts/Dashboards/Components/NavigatorComponent/NavigatorComponent.ts",
         "../../../ts/Dashboards/Components/NavigatorComponent/NavigatorComponentOptions.ts",
         "../../../ts/Dashboards/Components/Sync/Sync.ts",
-        "../../../ts/Dashboards/Components/TextOptions.d.ts",
+        "../../../ts/Dashboards/Components/TextOptions.ts",
         "../../../ts/Dashboards/PluginHandler.ts",
         // Connectors
-        "../../../ts/Data/Connectors/CSVConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/JSONConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/DataConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/GoogleSheetsConnectorOptions.d.ts",
-        "../../../ts/Data/Connectors/HTMLTableConnectorOptions.d.ts",
+        "../../../ts/Data/Connectors/CSVConnectorOptions.ts",
+        "../../../ts/Data/Connectors/JSONConnectorOptions.ts",
+        "../../../ts/Data/Connectors/DataConnectorOptions.ts",
+        "../../../ts/Data/Connectors/GoogleSheetsConnectorOptions.ts",
+        "../../../ts/Data/Connectors/HTMLTableConnectorOptions.ts",
 
         // Converters
-        "../../../ts/Data/Converters/JSONConverterOptions.d.ts",
-        "../../../ts/Data/Converters/CSVConverterOptions.d.ts",
-        "../../../ts/Data/Converters/GoogleSheetsConverterOptions.d.ts",
-        "../../../ts/Data/Converters/HTMLTableConverterOptions.d.ts",
+        "../../../ts/Data/Converters/JSONConverterOptions.ts",
+        "../../../ts/Data/Converters/CSVConverterOptions.ts",
+        "../../../ts/Data/Converters/GoogleSheetsConverterOptions.ts",
+        "../../../ts/Data/Converters/HTMLTableConverterOptions.ts",
 
         // Modifiers
         "../../../ts/Data/Modifiers/DataModifier.ts",
@@ -72,7 +72,7 @@
         "../../../ts/Data/Modifiers/FilterModifierOptions.ts",
         // DataLayer
         "../../../ts/Data/DataPool.ts",
-        "../../../ts/Data/DataPoolOptions.d.ts",
+        "../../../ts/Data/DataPoolOptions.ts",
         "../../../ts/Data/DataTable.ts",
         "../../../ts/Data/DataTableOptions.ts"
     ],

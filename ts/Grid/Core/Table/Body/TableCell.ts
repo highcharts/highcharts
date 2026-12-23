@@ -440,9 +440,10 @@ class TableCell extends Cell {
         });
     }
 
-    public override onClick(): void {
+    public override onClick(e?: MouseEvent|KeyboardEvent): void {
         fireEvent(this, 'click', {
-            target: this
+            target: this,
+            originalEvent: e
         });
     }
 
@@ -494,6 +495,14 @@ export interface TableCellEvent {
 
 export interface TableCellGetEditabilityEvent {
     editable: boolean;
+}
+
+/**
+ * Event fired before the text content of a cell is formatted. A listener can
+ * set `format` to replace the column `format` and `formatter`.
+ */
+export interface TableCellGetFormatEvent {
+    format?: string;
 }
 
 export interface TableCellAfterDataMutationEvent {
