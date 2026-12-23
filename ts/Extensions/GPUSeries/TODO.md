@@ -65,7 +65,8 @@ type and the API reference rather than guarded at runtime.
   drawn whole or not at all by its own coordinate.
 - `stacking` and `cumulative`
 - `dataGrouping`
-- `linecap` - caps and joins are butt and miter.
+- `linecap` - the SVG graph carries `stroke-linecap: round`, this one
+  leaves its ends butt.
 - `zoneAxis` - zones are read off the y axis.
 - Every way of supplying data other than `dataTable`: `data`, `keys`,
   `turboThreshold`, `pointStart`, `pointInterval`, `pointIntervalUnit`
@@ -121,6 +122,15 @@ empty.
   precision of a plain float, which is what the module had before. The
   upload records the largest offset it wrote on each axis, so whether a
   given series is served well is a measurement rather than a guess.
+
+- A corner is a miter while it stands less than a device pixel proud
+  of the arc an SVG round join would draw there, and a bevel past that.
+  The bevel is a chord of the same arc, so a sharp corner is cut flat
+  where SVG fills it round - at the default width of two that is a
+  pixel. What it cannot do is spike: the limit used to be the SVG
+  default `stroke-miterlimit` of 4, which the graph never applies
+  because it joins round, and a 30 degree corner then reached three
+  half-widths past the arc.
 
 - A gap left by nulls is about two pixels wider than the SVG one, since
   a NaN vertex discards every triangle that touches it. Measured on a run
