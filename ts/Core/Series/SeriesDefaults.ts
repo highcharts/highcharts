@@ -919,6 +919,13 @@ const seriesDefaults: PlotOptionsOf<Series> = {
      */
 
     /**
+     * Stacking modes for series.
+     *
+     * @typedef {"normal"|"overlap"|"percent"|"stream"|null}
+     *     Highcharts.OptionsStackingValue
+     */
+
+    /**
      * Whether to stack the values of each series on top of each other.
      * Possible values are null to disable, `"normal"` to stack by
      * value or `"percent"`.
@@ -956,10 +963,9 @@ const seriesDefaults: PlotOptionsOf<Series> = {
      * @sample {highstock} stock/plotoptions/stacking/
      *         Area
      *
-     * @type       {string}
+     * @type       {Highcharts.OptionsStackingValue}
      * @default    null
      * @product    highcharts highstock
-     * @validvalue ["normal", "overlap", "percent", "stream", null]
      * @apioption  plotOptions.series.stacking
      */
 
