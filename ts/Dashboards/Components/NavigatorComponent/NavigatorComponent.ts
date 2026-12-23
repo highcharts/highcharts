@@ -75,7 +75,7 @@ class NavigatorComponent extends Component {
      *
      * */
 
-    /** @private */
+    /** @internal */
     public static charter: H;
 
     /**
@@ -154,14 +154,14 @@ class NavigatorComponent extends Component {
 
     /**
      * The content of the navigator is of type string.
-     * @private
+     * @internal
      */
     private stringData?: boolean;
 
 
     /**
      * An array of virtual x-axis categories. Index is value on the x-axis.
-     * @private
+     * @internal
      */
     private categories?: string[];
 
@@ -172,7 +172,7 @@ class NavigatorComponent extends Component {
      *
      * */
 
-    /** @private */
+    /** @internal */
     private adjustNavigator(): void {
         const chart = this.chart,
             height = (chart.chartHeight ?? this.contentElement.clientHeight),
@@ -220,7 +220,7 @@ class NavigatorComponent extends Component {
 
     /**
      * Returns the first column of columnAssignment to use for navigator data.
-     * @private
+     * @internal
      *
      * @return
      * Navigator column assignment.
@@ -294,7 +294,7 @@ class NavigatorComponent extends Component {
         return [min, max];
     }
 
-    /** @private */
+    /** @internal */
     public async load(): Promise<this> {
         await super.load();
 
@@ -314,7 +314,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     private redrawNavigator(): void {
         const timeouts = this.resizeTimeouts;
 
@@ -335,7 +335,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     public render(): this {
         const component = this;
 
@@ -349,7 +349,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     private renderNavigator(): void {
         const chart = this.chart;
         const table = this.getDataTable();
@@ -497,7 +497,7 @@ class NavigatorComponent extends Component {
     }
 
 
-    /** @private */
+    /** @internal */
     public resize(
         width?: (number|string|null),
         height?: (number|string|null)

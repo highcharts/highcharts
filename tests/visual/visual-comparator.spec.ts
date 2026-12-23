@@ -55,6 +55,49 @@ test('visual cleanup restores prototypes and cancels sample timers', async ({ pa
     });
 });
 
+test('visual samples recreate the global palette on a reused page', async ({
+    page
+}) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setContent(
+        '<div data-test-container><div id="container"></div></div>'
+    );
+    for (const path of [
+        'code/highcharts.src.js',
+        'code/highcharts-more.src.js',
+        'tests/visual/visual-setup.js'
+    ]) {
+        await page.addScriptTag({ path });
+    }
+
+    const backgrounds = await page.evaluate(() => {
+        return [undefined, '#123456', undefined].map(backgroundColor => {
+            window.HCVisualSetup.beforeSample();
+            window.HCVisualSetup.markOptionsClean();
+            if (backgroundColor) {
+                window.Highcharts.setOptions({
+                    palette: { light: { backgroundColor } }
+                });
+            }
+            const chart = window.Highcharts.chart('container', {
+                chart: { animation: false },
+                series: [{ type: 'line', data: [1, 2] }]
+            });
+            const fill = getComputedStyle(
+                chart.container.querySelector('.highcharts-background')
+            ).fill;
+            window.HCVisualSetup.afterSample();
+            return fill;
+        });
+    });
+
+    expect(backgrounds).toEqual([
+        'rgb(255, 255, 255)',
+        'rgb(18, 52, 86)',
+        'rgb(255, 255, 255)'
+    ]);
+});
+
 test('styled sample cleanup preserves the next chart layout and SVG styles', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent('<div data-test-container><div id="container"></div></div>');

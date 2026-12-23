@@ -1184,12 +1184,6 @@ class Series {
             ),
             userPlotOptionsType = userPlotOptions[this.type] || {};
 
-        // Merge in multiple data label options from the plot option. (#21928)
-        typeOptions.dataLabels = this.mergeArrays(
-            defaultPlotOptionsType.dataLabels,
-            typeOptions.dataLabels
-        );
-
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 
@@ -1212,6 +1206,15 @@ class Series {
             zonesCopy = (zones || []).map(
                 (z): SeriesZonesOptions => ({ ...z })
             );
+
+        // Data labels may be arrays, which `merge` replaces instead of merging
+        // (#21928)
+        options.dataLabels = [
+            typeOptions.dataLabels,
+            plotOptions.series?.dataLabels,
+            userPlotOptionsType.dataLabels,
+            seriesUserOptions.dataLabels as DataLabelOptions
+        ].reduce(this.mergeArrays, defaultPlotOptionsType.dataLabels);
 
         // The tooltip options are merged between global and series specific
         // options. Importance in ascending order:

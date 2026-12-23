@@ -1,10 +1,10 @@
 const colors = Highcharts.getOptions().colors;
 
 const leaves: Highcharts.SeriesSankeyNodesOptionsObject[] = [
-    'Bastarnisch', 'Brabantian', 'Burgundian', 'Crimean Gothic', 'Danish',
-    'Dutch', 'English', 'Faroese', 'Flemish', 'Frisian', 'Gepidisch', 'Gothic',
-    'Herulisch', '(High) German', 'Hollandic', 'Icelandic', 'Limburgish',
-    'Low German', 'Norwegian', 'Rhinelandic', 'Rugisch', 'Skirisch', 'Swedish',
+    'Bastarnian', 'Brabantian', 'Burgundian', 'Crimean Gothic', 'Danish',
+    'Dutch', 'English', 'Faroese', 'Flemish', 'Frisian', 'Gepidic', 'Gothic',
+    'Herulian', '(High) German', 'Hollandic', 'Icelandic', 'Limburgish',
+    'Low German', 'Norwegian', 'Rhinelandic', 'Rugian', 'Scirian', 'Swedish',
     'Vandalic', 'Yiddish'
 ].map(id => ({ id, color: colors[0] }));
 
@@ -107,11 +107,11 @@ Highcharts.chart('container', {
                 { from: 'East Germanic', to: 'Gothic' },
                 { from: 'East Germanic', to: 'Vandalic' },
                 { from: 'East Germanic', to: 'Burgundian' },
-                { from: 'East Germanic', to: 'Bastarnisch' },
-                { from: 'East Germanic', to: 'Gepidisch' },
-                { from: 'East Germanic', to: 'Herulisch' },
-                { from: 'East Germanic', to: 'Rugisch' },
-                { from: 'East Germanic', to: 'Skirisch' },
+                { from: 'East Germanic', to: 'Bastarnian' },
+                { from: 'East Germanic', to: 'Gepidic' },
+                { from: 'East Germanic', to: 'Herulian' },
+                { from: 'East Germanic', to: 'Rugian' },
+                { from: 'East Germanic', to: 'Scirian' },
                 { from: 'East Germanic', to: 'Crimean Gothic' },
 
             // North Germanic branch

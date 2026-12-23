@@ -5,7 +5,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://www.worlddata.info/average-bodyheight.php"' +
-            'target="_blank">WorldData</a>'
+            ' target="_blank">WorldData</a>'
     },
     xAxis: {
         gridLineWidth: 1,
@@ -40,7 +40,7 @@ Highcharts.chart('container', {
         accessibility: {
             exposeAsGroupOnly: true,
             description: 'Target ranges in an upwards trending diagonal from ' +
-                '161 to 182 on the x axis, and 42 to 100 on the y axis.'
+                '162 to 182 on the x axis, and 42 to 100 on the y axis.'
         }
     }, {
         name: 'Observations',

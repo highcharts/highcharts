@@ -813,6 +813,192 @@ test.describe('Grid datetime filtering', () => {
     });
 });
 
+test.describe('Grid filtering debounce', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/grid-lite/e2e/inline-filtering', {
+            waitUntil: 'networkidle'
+        });
+        await page.waitForFunction(() => (window as any).Grid?.grids?.length);
+    });
+
+    async function createGrid(
+        page: Page,
+        debounce?: number,
+        minLength?: number
+    ): Promise<void> {
+        await page.evaluate(async ({ debounce, minLength }) => {
+            const win = window as any;
+            const data = win.grid.userOptions.data;
+            win.grid.destroy();
+            win.grid = await win.Grid.grid('container', {
+                data,
+                columnDefaults: {
+                    filtering: {
+                        enabled: true,
+                        inline: true,
+                        debounce,
+                        minLength
+                    }
+                },
+                columns: [{ id: 'product', dataType: 'string' }]
+            }, true);
+
+            // Count how many times the filter is applied.
+            const filtering = win.grid.viewport.getColumn('product').filtering;
+            const applyFilter = filtering.applyFilter;
+            win.applyFilterCalls = 0;
+            filtering.applyFilter = function (...args: unknown[]): unknown {
+                win.applyFilterCalls++;
+                return applyFilter.apply(this, args);
+            };
+        }, { debounce, minLength });
+    }
+
+    const getCalls = (page: Page): Promise<number> =>
+        page.evaluate(() => (window as any).applyFilterCalls);
+
+    test('Filters on every keystroke by default for local data', async ({
+        page
+    }) => {
+        await createGrid(page);
+        await typeFilterValue(page, inputProductFilter, 'ap');
+        expect(await getCalls(page)).toBe(2);
+        await verifyRowCount(page, 4);
+    });
+
+    test('Debounced filter is applied once typing stops', async ({
+        page
+    }) => {
+        await createGrid(page, 300);
+        const clearButton = page.locator(
+            '.hcg-header-cell[data-column-id="product"] .hcg-clear-filter-button'
+        );
+
+        // Nothing is applied while typing, but Clear is already enabled.
+        await typeFilterValue(page, inputProductFilter, 'ap');
+        expect(await getCalls(page)).toBe(0);
+        await expect(clearButton).toBeEnabled();
+
+        // Applied once after the delay.
+        await verifyRowCount(page, 4);
+        expect(await getCalls(page)).toBe(1);
+
+        // Changing the operator applies pending input immediately.
+        await page.locator(inputProductFilter).press('p');
+        await setFilterCondition(page, selectProductFilter, 'beginsWith');
+        expect(await getCalls(page)).toBe(2);
+        await verifyRowCount(page, 1);
+    });
+
+    test('Pending filter is applied on re-render and dropped on destroy', async ({
+        page
+    }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (e: Error) => errors.push(e.message));
+
+        await page.clock.install();
+        await createGrid(page, 10000);
+        await typeFilterValue(page, inputProductFilter, 'ap');
+
+        // Re-rendering the inputs (e.g. reopening the popup) applies it.
+        await page.evaluate(() => {
+            (window as any).grid.viewport.getColumn('product').filtering
+                .renderFilteringContent(document.createElement('div'));
+        });
+        expect(await getCalls(page)).toBe(1);
+
+        // Destroying the grid cancels a pending filter.
+        await page.locator(inputProductFilter).press('p');
+        const pendingAfterDestroy = await page.evaluate(() => {
+            const grid = (window as any).grid;
+            const filtering = grid.viewport.getColumn('product').filtering;
+            grid.destroy();
+            return filtering.debounceTimer;
+        });
+        expect(pendingAfterDestroy).toBeUndefined();
+
+        // Run past the delay, so a pending filter would have fired.
+        await page.clock.runFor(10000);
+        expect(await getCalls(page)).toBe(1);
+        expect(errors).toEqual([]);
+    });
+});
+
+test.describe('Grid filtering minLength', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/grid-lite/e2e/inline-filtering', {
+            waitUntil: 'networkidle'
+        });
+        await page.waitForFunction(() => (window as any).Grid?.grids?.length);
+    });
+
+    async function createGrid(
+        page: Page,
+        minLength: number,
+        debounce?: number
+    ): Promise<number> {
+        return await page.evaluate(async ({ minLength, debounce }) => {
+            const win = window as any;
+            const data = win.grid.userOptions.data;
+            win.grid.destroy();
+            win.grid = await win.Grid.grid('container', {
+                data,
+                columnDefaults: {
+                    filtering: { enabled: true, inline: true }
+                },
+                columns: [{
+                    id: 'product',
+                    dataType: 'string',
+                    filtering: { minLength, debounce }
+                }]
+            }, true);
+            return win.grid.dataProvider.getRowCount();
+        }, { minLength, debounce });
+    }
+
+    const getRule = (page: Page): Promise<unknown> => page.evaluate(() =>
+        (window as any).grid.viewport.getColumn('product').options
+            .filtering.rule?.value
+    );
+
+    test('Filters only once the input reaches minLength', async ({
+        page
+    }) => {
+        const totalRows = await createGrid(page, 3, 300);
+        const input = page.locator(inputProductFilter);
+        const getPendingTimer = (): Promise<unknown> => page.evaluate(() =>
+            (window as any).grid.viewport.getColumn('product').filtering
+                .debounceTimer
+        );
+
+        // Too short: nothing is applied or scheduled.
+        await typeFilterValue(page, inputProductFilter, 'ap');
+        expect(await getPendingTimer()).toBeUndefined();
+        expect(await getRule(page)).toBeUndefined();
+
+        // Long enough: applied after the debounce delay.
+        await input.press('p');
+        await verifyRowCount(page, 2);
+        expect(await getRule(page)).toBe('app');
+
+        // Dropping below minLength clears the filter right away.
+        await input.press('Backspace');
+        await expect.poll(() => getRule(page)).toBe('');
+        await expect.poll(() => page.evaluate(() =>
+            (window as any).grid.dataProvider.getRowCount()
+        )).toBe(totalRows);
+        await expect.poll(() => page.evaluate(() =>
+            (window as any).grid.accessibility.announcerElement.textContent
+        )).toContain('Filter cleared');
+
+        // Short input cancels a pending debounced filter.
+        await input.press('p');
+        expect(await getPendingTimer()).toBeDefined();
+        await input.press('Backspace');
+        expect(await getPendingTimer()).toBeUndefined();
+    });
+});
+
 test.describe('Multi-column filtering', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/grid-lite/e2e/inline-filtering', {

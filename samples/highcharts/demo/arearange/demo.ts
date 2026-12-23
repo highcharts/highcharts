@@ -25,7 +25,7 @@ Highcharts.chart('container', {
     subtitle: {
         text: 'Source: ' +
             '<a href="https://veret.gfi.uib.no/"' +
-            'target="_blank">Universitetet i Bergen</a>',
+            ' target="_blank">Universitetet i Bergen</a>',
         align: 'left'
     },
     xAxis: {

@@ -13,22 +13,27 @@ import type Highcharts from '~code/esm/highcharts.src';
 
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { relative, sep } from 'node:path';
 import { join, extname } from 'node:path/posix';
 import { isDeepStrictEqual } from 'node:util';
 
 import { test as base } from '@playwright/test';
 import { getKarmaScripts, setTestingOptions } from './utils';
+import { qunitAssetUrl, qunitScript, qunitStyles } from './qunit/assets';
 
-const contentTypes: Record<string, string> = {
+// Exported for tests/lighthouse/server.ts. Not in a separate file, as
+// visual-compare-playwright.yml copies a fixed list of test files.
+export const contentTypes: Record<string, string> = {
     '.js': 'application/javascript',
     '.json': 'application/json',
     '.css': 'text/css',
     '.csv': 'text/csv',
-    '.svg': 'image/svg+xml'
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png'
 };
 
-async function replaceHCCode(route: Route) {
-    const url = route.request().url();
+/** Local file for a `code.highcharts.com` URL, relative to the repo root. */
+export function resolveCodeFile(url: string): string {
     let relativePath = url.split('/code.highcharts.com/')[1]
         .replace(/^(stock|maps|gantt)\//u, '')
         // Locally both Grid products are built into the same folder
@@ -184,20 +189,41 @@ async function replaceHCCode(route: Route) {
         }
     }
 
-    const localPath = join(
-        __dirname,
-        '..',
-        resolvedRootPath,
-        resolvedRelativePath
-    );
+    return join(resolvedRootPath, resolvedRelativePath);
+}
+
+/** Page of a sample like `/dashboards/demo/minimal`, if it has `demo.html`. */
+export async function buildSamplePage(
+    pathname: string
+): Promise<string | undefined> {
+    const sampleDir = join(__dirname, '..', 'samples', pathname);
+    const read = (file: string) => readFile(join(sampleDir, file), 'utf8')
+        .catch(() => '');
+
+    const html = await read('demo.html');
+
+    if (!html) {
+        return;
+    }
+
+    return `<!DOCTYPE html>
+<meta charset="utf-8">
+<style>${await read('demo.css')}</style>
+<div id="demo-content">${html}</div>
+<script>${await read('demo.js')}</script>`;
+}
+
+async function replaceHCCode(route: Route) {
+    const url = route.request().url();
+    const localPath = resolveCodeFile(url);
 
     test.info().annotations.push({
         type: 'redirect',
-        description: `${url} --> ${join(resolvedRootPath, resolvedRelativePath)}`
+        description: `${url} --> ${localPath}`
     });
 
     try {
-        const body = await readFile(localPath);
+        const body = await readFile(join(__dirname, '..', localPath));
         await route.fulfill({
             status: 200,
             body,
@@ -205,7 +231,7 @@ async function replaceHCCode(route: Route) {
         });
     } catch {
         await route.abort();
-        throw new Error(`Missing local file for ${relativePath}`);
+        throw new Error(`Missing local file for ${localPath}`);
     }
 }
 
@@ -421,19 +447,20 @@ export async function replaceSampleData(route: Route) {
     throw new Error('Failed to find a matching dataset');
 }
 
+const qunitAssets = new Map([
+    [`${qunitAssetUrl}.js`, qunitScript],
+    [`${qunitAssetUrl}.css`, qunitStyles]
+]);
+
 /**
- * Builds the page of a sample in `samples/dashboards/` or
- * `samples/highcharts/`, like the sample view of highcharts-utils.
+ * Serves the page of a sample in `samples/dashboards/` or
+ * `samples/highcharts/`.
  */
 async function replaceSamplePage(route: Route) {
     const { pathname } = new URL(route.request().url());
-    const sampleDir = join(__dirname, '..', 'samples', pathname);
-    const read = (file: string) => readFile(join(sampleDir, file), 'utf8')
-        .catch(() => '');
+    const body = await buildSamplePage(pathname);
 
-    const html = await read('demo.html');
-
-    if (!html) {
+    if (!body) {
         await route.abort();
         throw new Error(`Missing sample for ${pathname}`);
     }
@@ -445,11 +472,7 @@ async function replaceSamplePage(route: Route) {
 
     await route.fulfill({
         contentType: 'text/html',
-        body: `<!DOCTYPE html>
-<meta charset="utf-8">
-<style>${await read('demo.css')}</style>
-<div id="demo-content">${html}</div>
-<script>${await read('demo.js')}</script>`
+        body
     });
 }
 
@@ -467,36 +490,24 @@ export async function setupRoutes(page: Page){
             },
             {
                 pattern: 'https://code.jquery.com/qunit/**',
-                handler: async (route) => {
+                handler: async (route: Route) => {
                     const url = new URL(route.request().url());
-                    const filename = url.pathname.split('/').pop();
-
-                    if (!filename) {
+                    const asset = url.origin + url.pathname;
+                    const path = qunitAssets.get(asset);
+                    if (!path) {
                         await route.abort();
-                        throw new Error('Invalid QUnit asset request');
+                        throw new Error(`Missing local QUnit asset for ${asset}`);
                     }
-
-                    const localPath = join(
-                        'tests', 'qunit', 'vendor', filename
-                    );
-
-                    try {
-                        await route.fulfill({
-                            path: localPath,
-                            contentType: contentTypes[extname(filename)] ??
-                                'application/octet-stream'
-                        });
-
-                        test.info().annotations.push({
-                            type: 'redirect',
-                            description: `${url} --> ${localPath}`
-                        });
-                    } catch {
-                        await route.abort();
-                        throw new Error(
-                            `Missing local QUnit asset for ${filename}`
-                        );
-                    }
+                    await route.fulfill({
+                        path,
+                        contentType: contentTypes[extname(url.pathname)]
+                    });
+                    const localPath = relative(process.cwd(), path)
+                        .split(sep).join('/');
+                    test.info().annotations.push({
+                        type: 'redirect',
+                        description: `${url.href} --> ${localPath}`
+                    });
                 }
             },
             {
