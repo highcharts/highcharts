@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 
 import Highcharts from 'highcharts';
 import 'highcharts/es-modules/masters/modules/accessibility.src.js';
-import 'highcharts/es-modules/masters/themes/adaptive.src.js';
 
 import Dashboards from '@highcharts/dashboards/es-modules/masters/dashboards.src.js';
 import '@highcharts/dashboards/es-modules/masters/modules/layout.src.js';

@@ -45,14 +45,14 @@ QUnit.test(
         );
 
         assert.strictEqual(
-            chart.options.plotOptions.line.dataLabels[0].y,
+            chart.series[0].options.dataLabels[0].y,
             -10,
             'Multiple data labels in plot options (#21928).' +
             'Distance should not be merged with defaults'
         );
 
         assert.strictEqual(
-            chart.options.plotOptions.line.dataLabels[0].x,
+            chart.series[0].options.dataLabels[0].x,
             0,
             'Multiple data labels in plot options (#21928).' +
             'x should be merged with defaults'

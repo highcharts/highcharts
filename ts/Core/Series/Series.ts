@@ -1206,7 +1206,6 @@ class Series {
             defaultPlotOptionsType.dataLabels,
             typeOptions.dataLabels
         );
-
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 

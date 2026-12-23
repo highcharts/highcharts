@@ -62,7 +62,7 @@ abstract class DataModifier implements DataEventEmitter<DataModifierEvent> {
      * the `DataModifier.options` property and the `DataModifier.modifyTable`
      * method to modify the table.
      *
-     * @private
+     * @internal
      *
      * @param {string} key
      * Registry key of the modifier class.
