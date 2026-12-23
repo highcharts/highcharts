@@ -17,6 +17,7 @@
         var originalSend = window.XMLHttpRequest.prototype.send;
         var originalFetch = window.fetch;
         var pendingRequests = new Set();
+        var pendingRenders;
 
         function trackTimers() {
             window.setTimeout = function (...args) {
@@ -228,6 +229,42 @@
             }
             return unbinder;
         };
+
+        function trackBoostRenders() {
+            const seriesPrototype = Highcharts.Series.prototype;
+            // WebGL's renderedCanvas marks point processing, not drawing.
+            if (!seriesPrototype.canvasToSVG) {
+                return;
+            }
+
+            function finishRender() {
+                const count = pendingRenders && pendingRenders.get(this);
+                if (count > 1) {
+                    pendingRenders.set(this, count - 1);
+                } else if (count) {
+                    pendingRenders.delete(this);
+                }
+            }
+            Highcharts.addEvent(
+                Highcharts.Series, 'renderedCanvas', finishRender
+            );
+            // Reference builds have no canvas start event. Count before
+            // drawing because small draws also emit renderedCanvas inline.
+            Highcharts.wrap(seriesPrototype, 'renderCanvas', function (
+                proceed, ...args
+            ) {
+                // Hidden series return before drawing, without a completion.
+                if (this.visible) {
+                    if (!pendingRenders) {
+                        pendingRenders = new WeakMap();
+                    }
+                    pendingRenders.set(
+                        this, (pendingRenders.get(this) || 0) + 1
+                    );
+                }
+                return proceed.apply(this, args);
+            });
+        }
 
         var origSetOptions = Highcharts.setOptions;
         var optionsDirty = false;
@@ -506,6 +543,7 @@
                 if (cleanupMode === 'strict') {
                     ensurePrototypeSnapshots();
                 }
+                trackBoostRenders();
             },
             afterSample() {
                 // Styled sample IDs are also used to embed CSS in SVGs.
@@ -519,6 +557,7 @@
                     'style.highcharts-palette'
                 ).forEach(element => element.remove());
                 cleanupDataRequests();
+                pendingRenders = null;
                 restoreWrappedFunctions();
                 restoreAddedEvents();
                 if (cleanupMode === 'strict') {
@@ -533,6 +572,11 @@
             markOptionsClean,
             hasPendingRequests() {
                 return pendingRequests.size > 0;
+            },
+            hasPendingRenders(chart) {
+                // Updates reuse the series; removals drop it from chart.series.
+                return !!pendingRenders &&
+                    chart.series.some(series => pendingRenders.has(series));
             },
             configure,
             deepClone,

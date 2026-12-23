@@ -9,6 +9,7 @@ This directory contains the Playwright test suite for Highcharts products.
 - [Running Tests](#running-tests)
 - [Viewing Results](#viewing-results)
 - [Writing Tests](#writing-tests)
+  - [Choosing a Test Project](#choosing-a-test-project)
   - [Using createChart](#using-createchart)
   - [Testing with Modules](#testing-with-modules)
   - [Testing Stock Charts](#testing-stock-charts)
@@ -121,6 +122,9 @@ Available projects include browser variants:
 - `qunit`, `qunit-firefox`
 - `visual`, `dashboards-visual`, `lighthouse`, `internal`
 
+See [Choosing a Test Project](#choosing-a-test-project) for test placement and
+commands for the internal harness tests.
+
 ### By File
 
 ```sh
@@ -148,6 +152,41 @@ npx playwright show-report
 ```
 
 ## Writing Tests
+
+### Choosing a Test Project
+
+Choose the project by the behavior being tested:
+
+| Behavior | Location / project |
+|---|---|
+| Highcharts, Dashboards or Grid product behavior | The corresponding product directory and project |
+| Fixtures, test utilities or the visual capture harness | `tests/internal/`, project `internal` |
+| Sample SVG generation and comparison with references | `tests/visual/`, project `visual` |
+
+For example, [visual-boost.spec.ts](internal/visual-boost.spec.ts) verifies that
+capture waits for boost drawing, handles overlapping draws and times out when
+drawing stalls. It belongs to `internal` because it checks the test harness's
+behavior. The sample comparison runner remains in
+[visual.spec.ts](visual/visual.spec.ts).
+
+Run these commands from the repository root:
+
+```sh
+# All internal tests, including their product build dependencies
+npm run test:pw:internal
+
+# Only the boost capture harness regressions (build dependencies run by default)
+npx playwright test tests/internal/visual-boost.spec.ts --project=internal
+```
+
+Use `--no-deps` on the focused command only when the required product output is
+already built and current.
+
+**CI coverage:** The [Test tooling workflow](../.github/workflows/test-tooling.yml)
+runs `npm run test:pw:internal` for changes under `tests/internal/`,
+`tests/visual/`, `ts/Extensions/Boost/` and `ts/Extensions/BoostCanvas.ts`.
+The visual comparison workflow runs `visual` and does not
+execute the internal harness tests.
 
 ### Using createChart
 
@@ -849,9 +888,9 @@ the recorded URL, method and POST body, including portfolios sharing an endpoint
 See the [fixture provenance](visual/data/README.md) before refreshing those
 responses.
 
-Dashboard capture waits for pending XHR requests and for every chart and Grid
-component to finish its initial render. It embeds a screenshot of the complete
-dashboard in the SVG artifact, covering HTML grids as well as charts. Sample
+Dashboard capture waits for pending XHR requests, initial chart and Grid
+renders, and Boost draws in its chart components. It embeds a screenshot of
+the complete dashboard in the SVG artifact, covering HTML grids and charts. Sample
 cleanup removes sample scripts and styles, including styled-mode CSS, destroys
 the dashboard and its components before restoring chart state, and cancels
 sample timeouts and animation frames. This prevents earlier styles from
@@ -859,12 +898,15 @@ affecting later renders on a reused page. Before each sample, the global palette
 stylesheet is removed so the sample's first chart recreates it with its own
 palette options. The sample date stays fixed while native timers continue to run.
 
-SVG capture waits for the selected chart's load handler and the sample's initial
-XHR and fetch requests to finish downloading. Image markers can delay the load
-handler, and charts can emit their load event before CSV data arrives, so both
-checks are needed.
-Pending requests share the chart's 10-second readiness timeout and are aborted
-during sample cleanup. Once ready, capture
+SVG capture waits for the selected chart's load handler and Boost draws, plus
+the sample's initial XHR and fetch downloads. Other charts' Boost draws do not
+delay capture. Image markers can delay the load handler, and charts can emit
+their load event before CSV data arrives or Boost drawing finishes.
+Pending requests share the chart's 10-second readiness timeout. Boost canvas
+drawing has a separate 30-second retry budget because large series draw in
+chunks across animation frames. Capture waits for overlapping draws but not
+for WebGL's asynchronous point processing.
+Sample cleanup aborts requests and clears render tracking. Once ready, capture
 yields to queued zero-delay sample updates and checks readiness again. Empty
 datasets remain valid.
 
