@@ -1162,7 +1162,8 @@ export function merge<
     T6 = unknown,
     T7 = unknown,
     T8 = unknown,
-    T9 = unknown
+    T9 = unknown,
+    T10 = unknown
 >(
     a?: T1,
     b?: T2,
@@ -1173,7 +1174,8 @@ export function merge<
     g?: T7,
     h?: T8,
     i?: T9,
-): (T1&T2&T3&T4&T5&T6&T7&T8&T9);
+    j?: T10
+): (T1&T2&T3&T4&T5&T6&T7&T8&T9&T10);
 /**
  * Utility function to deep merge two or more objects and return a third object.
  * If the first argument is true, the contents of the second object is copied

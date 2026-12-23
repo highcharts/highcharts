@@ -88,7 +88,9 @@ namespace SeriesRegistry {
         }
 
         if (seriesOptions) {
-            defaultPlotOptions[seriesType] = seriesOptions;
+            // Keep the class defaults pristine so they can be used to separate
+            // built in options from later global overrides.
+            defaultPlotOptions[seriesType] = merge(seriesOptions);
         }
 
         seriesTypes[seriesType] = SeriesClass;
@@ -130,15 +132,7 @@ namespace SeriesRegistry {
         seriesProto?: DeepPartial<T['prototype']>,
         pointProto?: DeepPartial<T['prototype']['pointClass']['prototype']>
     ): T {
-        const defaultPlotOptions = defaultOptions.plotOptions || {};
-
         parent = parent || '';
-
-        // Merge the options
-        defaultPlotOptions[type] = merge(
-            defaultPlotOptions[parent],
-            options
-        );
 
         // Create the class
         delete seriesTypes[type];
@@ -147,6 +141,10 @@ namespace SeriesRegistry {
                 (H as unknown as { Series: typeof Series }).Series
             ),
             childClass = extendClass(parentClass, seriesProto) as typeof Series;
+
+        extend(childClass, {
+            defaultOptions: merge(parentClass.defaultOptions, options)
+        });
 
         registerSeriesType(type, childClass);
         seriesTypes[type].prototype.type = type;
