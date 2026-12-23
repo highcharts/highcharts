@@ -1201,19 +1201,11 @@ class Series {
                 plotOptionsSeriesBeforeEvent
             );
 
-        // Merge arrays in chart options with the type defaults (#21928).
-        typeOptions.dataLabels = this.mergeArrays(
-            defaultPlotOptionsType.dataLabels,
-            typeOptions.dataLabels
-        );
         // Use copy to prevent undetected changes (#9762)
         this.userOptions = e.userOptions;
 
-        const options = merge(factoryPlotOptionsType);
-
-        merge(
-            true,
-            options,
+        const options = merge(
+            factoryPlotOptionsType,
             eventPlotOptionsType,
             defaultPlotOptionsSeries,
             globalUserPlotOptionsType,
@@ -1224,18 +1216,6 @@ class Series {
             userPlotOptionsType,
             seriesUserOptions
         );
-
-        const // Handle color zones
-            {
-                negativeColor,
-                negativeFillColor,
-                zoneAxis = 'y',
-                zones
-            } = options,
-            // #20440, create deep copy of zones options
-            zonesCopy = (zones || []).map(
-                (z): SeriesZonesOptions => ({ ...z })
-            );
 
         // Merge in multiple data label options from the plot options. (#21928)
         options.dataLabels = [
@@ -1268,6 +1248,18 @@ class Series {
             userPlotOptionsType.tooltip, // 9
             seriesUserOptions.tooltip // 10
         );
+
+        // Handle color zones
+        const {
+                negativeColor,
+                negativeFillColor,
+                zoneAxis = 'y',
+                zones
+            } = options,
+            // #20440, create deep copy of zones options
+            zonesCopy = (zones || []).map(
+                (z): SeriesZonesOptions => ({ ...z })
+            );
 
         // When shared tooltip, stickyTracking is true by default,
         // unless user says otherwise.
