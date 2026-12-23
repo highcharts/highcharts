@@ -548,10 +548,10 @@ class GridComponent extends Component {
  *
  * */
 
-/** @private */
+/** @internal */
 export type ComponentType = GridComponent;
 
-/** @private */
+/** @internal */
 export type ChartComponentEvents = ComponentEventTypes;
 
 /* *

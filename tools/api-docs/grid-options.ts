@@ -132,22 +132,22 @@ const EDIT_RENDERER_OPTIONS: Array<RendererOptionSpec> = [
 const DATA_CONNECTOR_OPTIONS: Array<DataConnectorOptionSpec> = [
     {
         interfaceName: 'CSVConnectorOptions',
-        sourcePath: 'ts/Data/Connectors/CSVConnectorOptions.d.ts',
+        sourcePath: 'ts/Data/Connectors/CSVConnectorOptions.ts',
         typeName: 'CSV'
     },
     {
         interfaceName: 'JSONConnectorOptions',
-        sourcePath: 'ts/Data/Connectors/JSONConnectorOptions.d.ts',
+        sourcePath: 'ts/Data/Connectors/JSONConnectorOptions.ts',
         typeName: 'JSON'
     },
     {
         interfaceName: 'GoogleSheetsConnectorOptions',
-        sourcePath: 'ts/Data/Connectors/GoogleSheetsConnectorOptions.d.ts',
+        sourcePath: 'ts/Data/Connectors/GoogleSheetsConnectorOptions.ts',
         typeName: 'GoogleSheets'
     },
     {
         interfaceName: 'HTMLTableConnectorOptions',
-        sourcePath: 'ts/Data/Connectors/HTMLTableConnectorOptions.d.ts',
+        sourcePath: 'ts/Data/Connectors/HTMLTableConnectorOptions.ts',
         typeName: 'HTMLTable'
     }
 ];

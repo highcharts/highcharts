@@ -2036,6 +2036,10 @@ export function setOptions(
         });
     }
 
+    if (options.palette) {
+        H.isDirtyPalette = true;
+    }
+
     if (options.lang?.chartTitle) {
         defaultOptions.title = {
             ...defaultOptions.title,

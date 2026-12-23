@@ -84,7 +84,7 @@ class HighchartsComponent extends Component {
      *
      * */
 
-    /** @private */
+    /** @internal */
     public static charter: H;
 
     /**
@@ -271,7 +271,7 @@ class HighchartsComponent extends Component {
 
     /**
      * Adds call update value in store, when chart's point is updated.
-     * @private
+     * @internal
      */
     private setupConnectorUpdate(): void {
         const { connectorHandlers, chart } = this;
@@ -386,7 +386,7 @@ class HighchartsComponent extends Component {
 
     /**
      * Updates chart's series when the data table is changed.
-     * @private
+     * @internal
      */
     public updateSeries(): void {
         const { chart } = this;
@@ -448,7 +448,7 @@ class HighchartsComponent extends Component {
     /**
      * Updates the series based on the connector from each connector handler.
      * @param connectorHandler The connector handler.
-     * @private
+     * @internal
      */
     private updateSeriesFromConnector(
         connectorHandler: HCConnectorHandler
@@ -553,7 +553,7 @@ class HighchartsComponent extends Component {
      * @returns
      * The chart.
      *
-     * @private
+     * @internal
      *
      */
     private getChart(): Chart|undefined {
@@ -587,7 +587,7 @@ class HighchartsComponent extends Component {
      * @returns
      * The record of mapping
      *
-     * @private
+     * @internal
      *
      */
     private getDefaultColumnAssignment(
@@ -623,7 +623,7 @@ class HighchartsComponent extends Component {
      * @returns
      * The chart.
      *
-     * @private
+     * @internal
      *
      */
     private createChart(): Chart|undefined {
@@ -763,13 +763,13 @@ class HighchartsComponent extends Component {
  *
  * */
 
-/** @private */
+/** @internal */
 export type ComponentType = HighchartsComponent;
 
-/** @private */
+/** @internal */
 export type ChartComponentEvents = ComponentEventTypes;
 
-/** @private */
+/** @internal */
 export interface HCConnectorHandler extends ConnectorHandler {
     columnAssignment?: ColumnAssignmentOptions[];
 }

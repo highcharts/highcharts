@@ -72,11 +72,10 @@ interface Serializable<T extends AnyRecord, TJSON extends JSON<string>> {
  * Contains the toolset to serialize class instance to JSON and deserialize JSON
  * to class instances.
  * @internal
- * @private
  */
 
 /**
- * @private
+ * @internal
  */
 export interface Helper<T extends AnyRecord, TJSON extends JSON<string>> {
 
