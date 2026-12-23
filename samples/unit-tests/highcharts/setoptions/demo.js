@@ -147,7 +147,7 @@ QUnit.test(
             Highcharts.Series,
             'setOptions',
             function (e) {
-                e.plotOptions.series.custom = { origin: 'event-series' };
+                e.seriesDefaults.eventOrigin = 'event-series';
             }
         );
         assert.strictEqual(
@@ -156,9 +156,9 @@ QUnit.test(
                     type: 'pie',
                     data: [1, 2, 3]
                 }]
-            }).series[0].options.custom.origin,
+            }).series[0].options.eventOrigin,
             'event-series',
-            'Set options event series defaults should be preserved'
+            'Set options event defaults should be preserved'
         );
         removeSetOptions();
 

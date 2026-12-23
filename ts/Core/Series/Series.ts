@@ -1160,16 +1160,15 @@ class Series {
         const chart = this.chart,
             chartOptions = chart.options,
             plotOptions = chartOptions.plotOptions,
-            plotOptionsSeriesBeforeEvent = merge(plotOptions.series),
             chartUserOptions = chart.userOptions || {},
             seriesUserOptions = merge(itemOptions),
             e = {
-                plotOptions: plotOptions,
+                seriesDefaults: {} as SeriesTypeOptions,
                 userOptions: seriesUserOptions
             };
 
         // When casting after adding new series type (#24254
-        e.plotOptions[this.type] ||= merge(
+        plotOptions[this.type] ||= merge(
             defaultOptions.plotOptions[this.type]
         );
 
@@ -1179,7 +1178,7 @@ class Series {
         this.userOptions = e.userOptions;
 
         // These may be modified by the event
-        const typeOptions: SeriesTypeOptions = e.plotOptions[this.type] || {},
+        const typeOptions: SeriesTypeOptions = plotOptions[this.type] || {},
             userPlotOptions = (
                 chartUserOptions.plotOptions || {} as SeriesTypePlotOptions
             ),
@@ -1196,23 +1195,14 @@ class Series {
                 defaultPlotOptionsType,
                 factoryPlotOptionsType
             ),
-            eventPlotOptionsType = diffObjects(
-                typeOptions,
-                merge(defaultPlotOptionsType, userPlotOptionsType)
-            ),
-            eventPlotOptionsSeries = diffObjects(
-                e.plotOptions.series || {},
-                plotOptionsSeriesBeforeEvent
-            ),
             optionLayers = [
-                eventPlotOptionsType,
+                e.seriesDefaults,
                 defaultPlotOptionsSeries,
                 globalUserPlotOptionsType,
                 chartUserOptions.tooltip ?
                     { tooltip: chartUserOptions.tooltip } :
                     {},
                 userPlotOptionsSeries,
-                eventPlotOptionsSeries,
                 userPlotOptionsType,
                 seriesUserOptions
             ],

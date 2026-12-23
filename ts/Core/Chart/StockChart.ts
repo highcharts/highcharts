@@ -32,8 +32,7 @@ import type Options from '../Options';
 import type PointerEvent from '../PointerEvent';
 import type Series from '../Series/Series';
 import type {
-    SeriesTypeOptions,
-    SeriesTypePlotOptions
+    SeriesTypeOptions
 } from '../Series/SeriesType';
 import type SVGElement from '../Renderer/SVG/SVGElement';
 import type SVGPath from '../Renderer/SVG/SVGPath';
@@ -866,33 +865,24 @@ namespace StockChart {
      */
     function onSeriesSetOptions(
         this: Series,
-        e: { plotOptions: SeriesTypePlotOptions }
+        e: { seriesDefaults: SeriesTypeOptions }
     ): void {
         const series = this;
 
         if (series.chart.options.isStock) {
-            let overrides: (SeriesTypeOptions|undefined);
-
             if (series.is('column') || series.is('columnrange')) {
-                overrides = {
+                e.seriesDefaults = {
                     borderWidth: 0,
                     shadow: false
                 };
 
             } else if (!series.is('scatter') && !series.is('sma')) {
-                overrides = {
+                e.seriesDefaults = {
                     marker: {
                         enabled: false,
                         radius: 2
                     }
                 };
-            }
-
-            if (overrides) {
-                e.plotOptions[series.type] = merge(
-                    e.plotOptions[series.type],
-                    overrides
-                );
             }
         }
     }
