@@ -324,8 +324,6 @@ class MapPoint extends ScatterPoint {
 interface MapPoint extends ColorMapComposition.PointComposition {
     /** @internal */
     value: ColorMapComposition.PointComposition['value'];
-    /** @internal */
-    isValid: ColorMapComposition.PointComposition['isValid'];
 }
 extend(MapPoint.prototype, {
     dataLabelOnNull: ColorMapComposition.pointMembers.dataLabelOnNull,
