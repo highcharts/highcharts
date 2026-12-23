@@ -1,0 +1,54 @@
+.comparison {
+    max-width: 1100px;
+    margin: 1em auto;
+    padding: 0 10px;
+    font-family: Helvetica, Arial, sans-serif;
+}
+
+.charts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.charts figure {
+    flex: 1 1 320px;
+    margin: 0;
+}
+
+.charts figcaption {
+    font-weight: bold;
+    padding-bottom: 0.3em;
+}
+
+#results {
+    width: 100%;
+    margin-top: 1.5em;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+#results th,
+#results td {
+    padding: 0.4em 0.6em;
+    border-bottom: 1px solid #ccc;
+    text-align: right;
+}
+
+#results thead th,
+#results tbody th {
+    text-align: left;
+}
+
+#results td:last-child {
+    font-weight: bold;
+}
+
+#run {
+    padding: 0.4em 1em;
+}
+
+small {
+    margin-left: 1em;
+    color: #666;
+}

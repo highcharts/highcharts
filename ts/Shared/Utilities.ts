@@ -512,7 +512,10 @@ export function diffObjects(
                 }
             } else if (
                 isObject(newerVal, true) &&
-                !newerVal.nodeType // #10044
+                !newerVal.nodeType && // #10044
+                // A typed array is a value here, not a structure to walk
+                // into: recursing would replace it with indexed keys.
+                !ArrayBuffer.isView(newerVal)
             ) {
                 ret[key] = isArray(newerVal) ? [] : {};
                 diff(newerVal, older[key] || {}, ret[key], depth + 1);
@@ -1213,11 +1216,14 @@ export function merge<T>(
                 return;
             }
 
-            // Copy the contents of objects, but not arrays or DOM nodes
+            // Copy the contents of objects, but not arrays or DOM nodes.
+            // A typed array is an array: walking it would turn it into a
+            // plain object of indices and lose the buffer behind it.
             if (
                 isObject(value, true) &&
                 !isClass(value) &&
-                !isDOMElement(value)
+                !isDOMElement(value) &&
+                !ArrayBuffer.isView(value)
             ) {
                 copy[key] = doCopy(copy[key] || {}, value);
 

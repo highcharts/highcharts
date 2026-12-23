@@ -1,0 +1,61 @@
+<script src="https://code.highcharts.com/highcharts.js"></script>
+<script src="https://code.highcharts.com/modules/boost.js"></script>
+<script src="https://code.highcharts.com/modules/gpu-series.js"></script>
+
+<div class="comparison">
+    <h2>A million points, three renderers, the same columns</h2>
+
+    <div class="charts">
+        <figure>
+            <figcaption>SVG</figcaption>
+            <div id="svg"></div>
+        </figure>
+        <figure>
+            <figcaption>Boost</figcaption>
+            <div id="boost"></div>
+        </figure>
+        <figure>
+            <figcaption>GPU series</figcaption>
+            <div id="gpu"></div>
+        </figure>
+    </div>
+
+    <table id="results">
+        <thead>
+            <tr>
+                <th scope="col"></th>
+                <th scope="col">SVG</th>
+                <th scope="col">Boost</th>
+                <th scope="col">GPU series</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <th scope="row">First render</th>
+                <td id="svg-load">…</td>
+                <td id="boost-load">…</td>
+                <td id="gpu-load">…</td>
+            </tr>
+            <tr>
+                <th scope="row">Zoom</th>
+                <td id="svg-zoom">drag the plot</td>
+                <td id="boost-zoom">drag the plot</td>
+                <td id="gpu-zoom">drag the plot</td>
+            </tr>
+            <tr>
+                <th scope="row">Add one point</th>
+                <td id="svg-point">…</td>
+                <td id="boost-point">…</td>
+                <td id="gpu-point">…</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <button id="run" type="button">Measure again</button>
+        <small>Drag across a plot to zoom it; that row fills with what the
+            zoom cost. The other two rows are measured on load, one renderer
+            at a time, so the pause you see belongs to the one being
+            drawn.</small>
+    </p>
+</div>

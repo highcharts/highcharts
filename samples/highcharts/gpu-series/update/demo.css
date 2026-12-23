@@ -1,0 +1,25 @@
+.highcharts-figure {
+    max-width: 800px;
+    margin: 1em auto;
+}
+
+.highcharts-controls-wrapper {
+    max-width: 800px;
+    margin: 1em auto;
+    padding: 0 10px;
+}
+
+#readout {
+    margin-top: 0.8em;
+    font-family: monospace;
+}
+
+label[for="window"] {
+    margin-left: 0.8em;
+}
+
+.hint {
+    max-width: 48em;
+    color: #666;
+    font-size: 0.9em;
+}
