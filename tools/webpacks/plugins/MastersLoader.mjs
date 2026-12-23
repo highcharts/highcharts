@@ -233,9 +233,9 @@ function mastersLoader(content, map, meta) {
 
         // The master doclet is expected after the license line.
         if (!content.startsWith(SPDX_LINE)) {
-            return callback(new Error(
+            throw new Error(
                 `${context.resourcePath}: First line must be "${SPDX_LINE}".`
-            ));
+            );
         }
 
         const masterImports =
@@ -244,11 +244,11 @@ function mastersLoader(content, map, meta) {
         if (masterImports?.length) {
             content = decorateImports(content, masterImports, context);
         }
-
-        return callback(null, content, map, meta);
     } catch (error) {
         return callback(error);
     }
+
+    return callback(null, content, map, meta);
 }
 
 
