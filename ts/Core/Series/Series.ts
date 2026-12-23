@@ -1161,23 +1161,27 @@ class Series {
             chartOptions = chart.options,
             plotOptions = chartOptions.plotOptions,
             plotOptionsSeriesBeforeEvent = merge(plotOptions.series),
-            userOptions = chart.userOptions || {},
+            chartUserOptions = chart.userOptions || {},
             seriesUserOptions = merge(itemOptions),
-            styledMode = chart.styledMode,
             e = {
                 plotOptions: plotOptions,
                 userOptions: seriesUserOptions
             };
-        let zone;
+
+        // When casting after adding new series type (#24254
+        e.plotOptions[this.type] ||= merge(
+            defaultOptions.plotOptions[this.type]
+        );
 
         fireEvent(this, 'setOptions', e);
 
+        // Use copy to prevent undetected changes (#9762)
+        this.userOptions = e.userOptions;
+
         // These may be modified by the event
-        const typeOptions: SeriesTypeOptions =
-                e.plotOptions[this.type] ||
-                merge(defaultOptions.plotOptions[this.type]), // #24254
+        const typeOptions: SeriesTypeOptions = e.plotOptions[this.type] || {},
             userPlotOptions = (
-                userOptions.plotOptions || {} as SeriesTypePlotOptions
+                chartUserOptions.plotOptions || {} as SeriesTypePlotOptions
             ),
             userPlotOptionsSeries = userPlotOptions.series || {},
             defaultPlotOptionsType = (
@@ -1204,19 +1208,15 @@ class Series {
                 eventPlotOptionsType,
                 defaultPlotOptionsSeries,
                 globalUserPlotOptionsType,
-                chart.userOptions.tooltip ?
-                    { tooltip: chart.userOptions.tooltip } :
+                chartUserOptions.tooltip ?
+                    { tooltip: chartUserOptions.tooltip } :
                     {},
                 userPlotOptionsSeries,
                 eventPlotOptionsSeries,
                 userPlotOptionsType,
                 seriesUserOptions
-            ];
-
-        // Use copy to prevent undetected changes (#9762)
-        this.userOptions = e.userOptions;
-
-        const options = merge(factoryPlotOptionsType, ...optionLayers);
+            ],
+            options = merge(factoryPlotOptionsType, ...optionLayers);
 
         // Merge in multiple data label options from the plot options. (#21928)
         options.dataLabels = optionLayers.reduce(
@@ -1225,22 +1225,11 @@ class Series {
             factoryPlotOptionsType.dataLabels
         );
 
+        // Merge tooltip options separately on top of chart-level options
         this.tooltipOptions = merge(
             defaultOptions.tooltip,
             options.tooltip
         );
-
-        // Handle color zones
-        const {
-                negativeColor,
-                negativeFillColor,
-                zoneAxis = 'y',
-                zones
-            } = options,
-            // #20440, create deep copy of zones options
-            zonesCopy = (zones || []).map(
-                (z): SeriesZonesOptions => ({ ...z })
-            );
 
         // When shared tooltip, stickyTracking is true by default,
         // unless user says otherwise.
@@ -1249,9 +1238,8 @@ class Series {
             userPlotOptionsType.stickyTracking ??
             userPlotOptionsSeries.stickyTracking ??
             (
-                this.tooltipOptions.shared && !this.noSharedTooltip ?
-                    true :
-                    options.stickyTracking
+                this.tooltipOptions.shared && !this.noSharedTooltip ||
+                options.stickyTracking
             );
 
         // Delete marker object if not allowed (#1125)
@@ -1259,39 +1247,7 @@ class Series {
             delete options.marker;
         }
 
-        this.zones ||= zonesCopy;
-
-        this.zoneAxis = zoneAxis;
-        if (
-            (negativeColor || negativeFillColor) &&
-            !zones
-        ) {
-            zone = {
-                value:
-                    (options as any)[zoneAxis + 'Threshold'] ||
-                    options.threshold ||
-                    0,
-                className: 'highcharts-negative'
-            } as SeriesZonesOptions;
-            if (!styledMode) {
-                // Styled mode allows boolean
-                if (typeof negativeColor !== 'boolean') {
-                    zone.color = negativeColor;
-                }
-                zone.fillColor = negativeFillColor;
-            }
-            zonesCopy.push(zone);
-        }
-        // Push one extra zone for the rest
-        if (
-            zonesCopy.length &&
-            defined(zonesCopy[zonesCopy.length - 1].value)
-        ) {
-            zonesCopy.push(styledMode ? {} : {
-                color: this.color,
-                fillColor: this.fillColor
-            });
-        }
+        this.buildZones(options);
 
         fireEvent(this, 'afterSetOptions', { options });
 
@@ -3540,6 +3496,60 @@ class Series {
                 delete (series as any)[prop];
             }
         });
+    }
+
+    /**
+     * Build the zone elements from the series options.
+     *
+     * @internal
+     * @function Highcharts.Series#buildZones
+     */
+    public buildZones(options: SeriesOptions): void {
+        // Handle color zones
+        const styledMode = this.chart.styledMode,
+            {
+                negativeColor,
+                negativeFillColor,
+                zoneAxis = 'y',
+                zones
+            } = options,
+            // #20440, create deep copy of zones options
+            zonesCopy = (zones || []).map(
+                (z): SeriesZonesOptions => ({ ...z })
+            );
+        this.zones ||= zonesCopy;
+
+        this.zoneAxis = zoneAxis;
+        if (
+            (negativeColor || negativeFillColor) &&
+            !zones
+        ) {
+            const zone = {
+                value:
+                    (options as any)[zoneAxis + 'Threshold'] ||
+                    options.threshold ||
+                    0,
+                className: 'highcharts-negative'
+            } as SeriesZonesOptions;
+            if (!styledMode) {
+                // Styled mode allows boolean
+                if (typeof negativeColor !== 'boolean') {
+                    zone.color = negativeColor;
+                }
+                zone.fillColor = negativeFillColor;
+            }
+            zonesCopy.push(zone);
+        }
+        // Push one extra zone for the rest
+        if (
+            zonesCopy.length &&
+            defined(zonesCopy[zonesCopy.length - 1].value)
+        ) {
+            zonesCopy.push(styledMode ? {} : {
+                color: this.color,
+                fillColor: this.fillColor
+            });
+        }
     }
 
     /**
