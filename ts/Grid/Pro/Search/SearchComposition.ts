@@ -28,6 +28,8 @@ import type {
     FilterCondition
 } from '../../../Data/Modifiers/FilterModifierOptions';
 import type {
+    AdvancedFilteringGroup,
+    AdvancedFilteringOptions,
     AdvancedFilteringRule
 } from '../AdvancedFiltering/AdvancedFilteringComposition';
 
@@ -66,7 +68,7 @@ export interface SearchOptions {
      * is applied once the user stops typing. Set to `0` to search on every
      * keystroke.
      *
-     * @default 0
+     * @default 300 for remote data, otherwise 0
      */
     debounce?: number;
 
@@ -77,6 +79,35 @@ export interface SearchOptions {
      * @default false
      */
     enabled?: boolean;
+
+    /**
+     * Callback function building the filtering rules from the search text,
+     * replacing the default search logic. The rules have the same structure as
+     * the global `filtering` options. Not called for an empty or too short
+     * text, or with remote data.
+     *
+     * @example
+     * ```js
+     * search: {
+     *     enabled: true,
+     *     getRules: text => ({
+     *         logic: 'or',
+     *         rules: [{
+     *             columnId: 'name',
+     *             operator: 'beginsWith',
+     *             value: text
+     *         }, {
+     *             columnId: 'id',
+     *             operator: 'equals',
+     *             value: Number(text)
+     *         }]
+     *     })
+     * }
+     * ```
+     *
+     * @sample grid-pro/options/search-custom-logic Search with custom logic
+     */
+    getRules?: SearchRulesCallback;
 
     /**
      * The minimum number of characters in the search value, without the
@@ -91,11 +122,15 @@ export interface SearchOptions {
     /**
      * The text to search for in the raw cell values, case-insensitive. A row
      * matches when each whitespace-separated term is found in at least one of
-     * the searched columns. Formatted values, e.g. dates, are not matched. The
-     * result is combined with the column and global filters using the `and`
-     * operator. The search input updates the value.
+     * the searched columns, unless `getRules` defines other rules. Formatted
+     * values, e.g. dates, are not matched. The result is combined with the
+     * column and global filters using the `and` operator. The search input
+     * updates the value.
      *
-     * Not supported with the remote data provider yet.
+     * With remote data, the value is sent to the server instead, as the
+     * `{search}` template variable of `dataSource` or as `query.search` in
+     * `fetchCallback`, and the server applies its own search logic. The
+     * `columns` option doesn't apply then.
      *
      * @example
      * ```js
@@ -107,6 +142,24 @@ export interface SearchOptions {
      */
     value?: string;
 }
+
+/**
+ * Callback function building the filtering rules from the search text.
+ *
+ * @param text
+ * The search text, trimmed, at least `search.minLength` characters long.
+ *
+ * @param columnIds
+ * The ids of the columns searched by default, see `search.columns`.
+ *
+ * @return
+ * The filtering rules, or `undefined` to not filter the rows by the search.
+ */
+export type SearchRulesCallback = (
+    this: Grid,
+    text: string,
+    columnIds: string[]
+) => AdvancedFilteringOptions | undefined;
 
 
 /* *
@@ -148,8 +201,9 @@ export function compose(GridClass: typeof Grid): void {
 }
 
 /**
- * Adds the search condition to the filter conditions. Skipped for providers
- * without a local data table, e.g. the remote one.
+ * Adds the search condition to the filter conditions. Providers without a
+ * local data table, e.g. the remote one, only get the search text through
+ * `querying.search`.
  *
  * @param e
  * Event with the filter conditions.
@@ -161,15 +215,16 @@ function onGetFilterConditions(
     this: Grid,
     e: { conditions: FilterCondition[] }
 ): void {
-    const { columnPolicy, dataProvider, options = {} } = this;
+    const { columnPolicy, dataProvider, options = {}, querying } = this;
     const { columnDefaults, data, header, search = {} } = options;
-    const terms = getSearchText(search).match(/\S+/g);
+
+    const text = querying.search = getSearchText(search);
     const table = (
         hasDataTableProvider(dataProvider) &&
         dataProvider.getDataTable()
     );
 
-    if (!terms || !table) {
+    if (!text || !table) {
         return;
     }
 
@@ -183,19 +238,27 @@ function onGetFilterConditions(
             columnDefaults?.dataType
     ) !== 'datetime');
 
-    for (const value of terms) {
-        const condition = mapGroup(this, table, {
-            logic: 'or',
-            rules: columnIds.map((columnId): AdvancedFilteringRule => ({
-                columnId,
-                operator: 'contains',
-                value
-            }))
-        });
+    const condition = mapGroup(this, table, (
+        search.getRules ?
+            search.getRules.call(this, text, columnIds) :
+            {
+                rules: text.split(/\s+/).map(
+                    (value): AdvancedFilteringGroup => ({
+                        logic: 'or',
+                        rules: columnIds.map(
+                            (columnId): AdvancedFilteringRule => ({
+                                columnId,
+                                operator: 'contains',
+                                value
+                            })
+                        )
+                    })
+                )
+            }
+    ) || {});
 
-        if (condition) {
-            e.conditions.push(condition);
-        }
+    if (condition) {
+        e.conditions.push(condition);
     }
 }
 
@@ -234,14 +297,16 @@ async function applyInputValue(grid: Grid, value: string): Promise<void> {
         dataProvider &&
         options?.accessibility?.announcements?.filtering
     ) {
+        const text = getSearchText(options.search);
+
         accessibility.announce(formatText(
             (
-                getSearchText(options.search) ?
+                text ?
                     announcementsLang?.searchApplied :
                     announcementsLang?.searchCleared
             ) || '',
             {
-                value,
+                value: text,
                 rowsCount: await dataProvider.getPrePaginationRowCount()
             }
         ));
@@ -277,11 +342,7 @@ function renderInput(this: Grid): void {
 
     delete this.searchInput;
 
-    if (
-        !options?.search?.enabled ||
-        !contentWrapper ||
-        !hasDataTableProvider(dataProvider)
-    ) {
+    if (!options?.search?.enabled || !contentWrapper) {
         return;
     }
 
@@ -302,7 +363,7 @@ function renderInput(this: Grid): void {
     input.setAttribute('aria-label', label);
     input.addEventListener('input', (): void => {
         const {
-            debounce = dataProvider.filterDebounce,
+            debounce = dataProvider?.filterDebounce,
             minLength = 0
         } = this.options?.search || {};
 
@@ -356,6 +417,16 @@ declare module '../../Core/Accessibility/A11yOptions' {
                 searchCleared?: string;
             };
         };
+    }
+}
+
+declare module '../../Core/Querying/QueryingController' {
+    export default interface QueryingController {
+        /**
+         * The search text sent to the remote server, trimmed, or empty when
+         * shorter than `search.minLength`.
+         */
+        search?: string;
     }
 }
 
