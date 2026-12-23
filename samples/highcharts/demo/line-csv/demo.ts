@@ -77,7 +77,8 @@ Highcharts.chart('container', {
             align: 'left',
             x: 3,
             y: -3
-        }
+        },
+        crosshair: true
     },
 
     yAxis: [{ // left y axis
@@ -115,8 +116,7 @@ Highcharts.chart('container', {
 
     tooltip: {
         fixed: true,
-        shared: true,
-        crosshairs: true
+        shared: true
     },
 
     plotOptions: {
