@@ -107,7 +107,8 @@ QUnit.test(
         Highcharts.setOptions({
             plotOptions: {
                 series: {
-                    custom: { origin: 'global-series' }
+                    custom: { origin: 'global-series' },
+                    tooltip: { followPointer: false }
                 },
                 pie: {
                     custom: { origin: 'global-pie' }
@@ -125,6 +126,72 @@ QUnit.test(
             'global-pie',
             'Global plotOptions.pie should trump global plotOptions.series ' +
             '(#20716)'
+        );
+
+        assert.strictEqual(
+            Highcharts.stockChart('container', {
+                plotOptions: {
+                    series: {
+                        marker: { enabled: true }
+                    }
+                },
+                series: [{
+                    data: [1, 2, 3]
+                }]
+            }).series[0].options.marker.enabled,
+            true,
+            'Stock type defaults should not override chart plotOptions.series'
+        );
+
+        const removeSetOptions = Highcharts.addEvent(
+            Highcharts.Series,
+            'setOptions',
+            function (e) {
+                e.plotOptions.series.custom = { origin: 'event-series' };
+            }
+        );
+        assert.strictEqual(
+            Highcharts.chart('container', {
+                series: [{
+                    type: 'pie',
+                    data: [1, 2, 3]
+                }]
+            }).series[0].options.custom.origin,
+            'event-series',
+            'Set options event series defaults should be preserved'
+        );
+        removeSetOptions();
+
+        assert.strictEqual(
+            Highcharts.chart('container', {
+                series: [{
+                    type: 'pie',
+                    data: [1, 2, 3]
+                }]
+            }).series[0].tooltipOptions.followPointer,
+            false,
+            'Global plotOptions.series should trump built in type tooltip ' +
+            'options (#20716)'
+        );
+
+        assert.strictEqual(
+            Highcharts.seriesTypes.pie.defaultOptions.custom,
+            undefined,
+            'Global options should not mutate the series factory defaults'
+        );
+
+        Highcharts.defaultOptions.plotOptions.pie.custom.origin =
+            'mutated-global-pie';
+
+        assert.strictEqual(
+            Highcharts.chart('container', {
+                series: [{
+                    type: 'pie',
+                    data: [1, 2, 3]
+                }]
+            }).series[0].options.custom.origin,
+            'mutated-global-pie',
+            'Direct global option mutations should not use stale derived state'
         );
 
         assert.strictEqual(
@@ -146,6 +213,7 @@ QUnit.test(
 
         // Reset the merged defaults
         delete Highcharts.defaultOptions.plotOptions.series.custom;
+        delete Highcharts.defaultOptions.plotOptions.series.tooltip;
         delete Highcharts.defaultOptions.plotOptions.pie.custom;
     }
 );
