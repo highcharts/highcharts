@@ -409,3 +409,55 @@ QUnit.test(
         }, 300);
     }
 );
+
+QUnit.test('ResizeObserver is disconnected on destroy, #25363.', assert => {
+    const NativeResizeObserver = window.ResizeObserver;
+
+    if (typeof NativeResizeObserver !== 'function') {
+        assert.ok(true, 'ResizeObserver is not supported.');
+        return;
+    }
+
+    const observers = [];
+
+    window.ResizeObserver = class extends NativeResizeObserver {
+        observe(target, options) {
+            observers.push({ observer: this, target, disconnected: false });
+            super.observe(target, options);
+        }
+
+        disconnect() {
+            observers
+                .filter(o => o.observer === this)
+                .forEach(o => {
+                    o.disconnected = true;
+                });
+            super.disconnect();
+        }
+    };
+
+    try {
+        const chart = Highcharts.chart('container', {
+                series: [{
+                    data: [3, 5, 1, 3]
+                }]
+            }),
+            renderTo = chart.renderTo,
+            watching = () => observers.filter(o => o.target === renderTo);
+
+        assert.strictEqual(
+            watching().length,
+            1,
+            'The chart should observe its container.'
+        );
+
+        chart.destroy();
+
+        assert.ok(
+            watching().every(o => o.disconnected),
+            'Destroying the chart should disconnect the observer.'
+        );
+    } finally {
+        window.ResizeObserver = NativeResizeObserver;
+    }
+});
