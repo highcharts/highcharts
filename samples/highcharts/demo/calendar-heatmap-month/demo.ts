@@ -80,7 +80,6 @@ function createChart(
         },
 
         series: [{
-            keys: ['x', 'y', 'value', 'date', 'id'],
             data: data,
             nullColor: 'rgba(196, 196, 196, 0.2)',
             borderWidth: 2,
@@ -283,7 +282,7 @@ function generateChartData(
     for (let day = 1; day <= monthLength; day++) {
         // Get date from the given data array
         const date = data[day - 1].date;
-        // Offset by thenumber of empty tiles
+        // Offset by the number of empty tiles
         const xCoordinate = (emptyTilesFirst + day - 1) % 7;
         const yCoordinate = Math.floor((firstWeekday + day - 1) / 7);
         const id = day;
