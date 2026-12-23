@@ -468,7 +468,7 @@ test('submits nightly visual results with GitHub Actions metadata', async () => 
         assert.equal(requests.length, 3, 'Sample errors must prevent publication');
     } finally {
         await rm(root, { recursive: true, force: true });
-        if (previousFetch === void 0) {
+        if (previousFetch === undefined) {
             delete globalThis.fetch;
         } else {
             globalThis.fetch = previousFetch;
@@ -478,7 +478,7 @@ test('submits nightly visual results with GitHub Actions metadata', async () => 
         }
         Object.assign(commandArgv, previousArgv);
         for (const [key, value] of Object.entries(previousEnvironment)) {
-            if (value === void 0) {
+            if (value === undefined) {
                 delete process.env[key];
             } else {
                 process.env[key] = value;
@@ -559,12 +559,12 @@ test('nightly selects every eligible product sample and gates publication', () =
     const steps = visualSteps.filter(step => orderedNames.includes(step.name));
     assert.deepEqual(steps.map(step => step.name), orderedNames);
     for (const step of steps) {
-        assert.equal(step['continue-on-error'], void 0);
-        assert.equal(step.if, void 0, 'Each step requires prior success');
+        assert.equal(step['continue-on-error'], undefined);
+        assert.equal(step.if, undefined, 'Each step requires prior success');
     }
     assert.equal(steps[0].env.VISUAL_TEST_REFERENCE, '1');
-    assert.equal(job.env?.VISUAL_TEST_REFERENCE, void 0);
-    assert.equal(steps[3].env?.VISUAL_TEST_REFERENCE, void 0);
+    assert.equal(job.env?.VISUAL_TEST_REFERENCE, undefined);
+    assert.equal(steps[3].env?.VISUAL_TEST_REFERENCE, undefined);
 });
 
 test('nightly completion gate handles actual Playwright reporter outcomes', async () => {

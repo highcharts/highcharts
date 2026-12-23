@@ -7,6 +7,8 @@ on:
       'tools/*'
     ]
     paths:
+      - '.eslintrc'
+      - '.eslintignore'
       - '.npmrc'
       - 'package.json'
       - 'package-lock.json'
@@ -38,6 +40,25 @@ permissions:
    contents: read
 
 jobs:
+  lint:
+    name: Lint tooling modules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Use Node.js LTS
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint tooling modules
+        run: npm run lint:tooling-modules
+
   notify:
     strategy:
       fail-fast: false
@@ -59,9 +80,6 @@ jobs:
 
       - name: Install Dependencies
         run: npm ci
-
-      - name: Lint tooling modules
-        run: npm run lint:tooling-modules
 
       - name: Run test
         run: node --test "./tools/gulptasks-tests/*.mjs"

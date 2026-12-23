@@ -26,7 +26,13 @@
             "node/no-unsupported-features/es-syntax": ["error", {
                 "ignores": ["modules", "dynamicImport"]
             }],
+            "no-unused-vars": "error",
             "no-use-before-define": ["error", { "functions": false }]
+        }
+    }, {
+        "files": ["gulptasks-tests/**/*.mjs"],
+        "rules": {
+            "no-undefined": "off"
         }
     }]
 }

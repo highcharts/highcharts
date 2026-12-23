@@ -78,26 +78,26 @@ async function runComment({
         try {
             previousComment = await readFile(commentPath);
         } catch {
-            previousComment = void 0;
+            previousComment = undefined;
         }
         try {
             previousVisualTestErrors = await readFile(visualTestErrorsPath);
         } catch {
-            previousVisualTestErrors = void 0;
+            previousVisualTestErrors = undefined;
         }
         try {
             previousReferenceFailures = await readFile(referenceFailuresPath);
         } catch {
-            previousReferenceFailures = void 0;
+            previousReferenceFailures = undefined;
         }
 
         await rm(commentPath, { force: true });
         await rm(visualTestErrorsPath, { force: true });
         await rm(referenceFailuresPath, { force: true });
-        if (referenceFailures !== void 0) {
+        if (referenceFailures !== undefined) {
             await writeFile(referenceFailuresPath, JSON.stringify(referenceFailures));
         }
-        if (existingComment !== void 0) {
+        if (existingComment !== undefined) {
             await writeFile(commentPath, existingComment);
         }
         await writeFile(resultsPath, JSON.stringify(testResults));
@@ -107,16 +107,16 @@ async function runComment({
 
         const values = {
             GITHUB_RUN_ATTEMPT: '1',
-            GITHUB_RUN_ID: void 0,
-            GITHUB_RUN_NUMBER: void 0,
-            GITHUB_SHA: void 0,
+            GITHUB_RUN_ID: undefined,
+            GITHUB_RUN_NUMBER: undefined,
+            GITHUB_SHA: undefined,
             VISUAL_REVIEW_API_KEY: 'test-api-key',
             VISUAL_REVIEW_API_URL: 'https://vrevs.test',
             VISUAL_REVIEW_PR_SHA: 'a'.repeat(40),
             ...environment
         };
         for (const key of environmentKeys) {
-            if (values[key] === void 0) {
+            if (values[key] === undefined) {
                 delete process.env[key];
             } else {
                 process.env[key] = values[key];
@@ -153,37 +153,37 @@ async function runComment({
             try {
                 error.commentAfterAttempt = await readFile(commentPath, 'utf8');
             } catch {
-                error.commentAfterAttempt = void 0;
+                error.commentAfterAttempt = undefined;
             }
             throw error;
         } finally {
             try {
                 comment = await readFile(commentPath, 'utf8');
             } catch {
-                comment = void 0;
+                comment = undefined;
             }
         }
         return { comment, requests, result };
     } finally {
         await rm(resultsDirectory, { recursive: true, force: true });
         await rm(commentPath, { force: true });
-        if (previousComment !== void 0) {
+        if (previousComment !== undefined) {
             await writeFile(commentPath, previousComment);
         }
         await rm(visualTestErrorsPath, { force: true });
-        if (previousVisualTestErrors !== void 0) {
+        if (previousVisualTestErrors !== undefined) {
             await writeFile(visualTestErrorsPath, previousVisualTestErrors);
         }
         await rm(referenceFailuresPath, { force: true });
-        if (previousReferenceFailures !== void 0) {
+        if (previousReferenceFailures !== undefined) {
             await writeFile(referenceFailuresPath, previousReferenceFailures);
         }
-        if (previousFetch === void 0) {
+        if (previousFetch === undefined) {
             delete globalThis.fetch;
         } else {
             globalThis.fetch = previousFetch;
         }
-        if (previousSetTimeout === void 0) {
+        if (previousSetTimeout === undefined) {
             delete globalThis.setTimeout;
         } else {
             globalThis.setTimeout = previousSetTimeout;
@@ -194,7 +194,7 @@ async function runComment({
         }
         Object.assign(commandArgv, previousArgv);
         for (const key of environmentKeys) {
-            if (previousEnvironment[key] === void 0) {
+            if (previousEnvironment[key] === undefined) {
                 delete process.env[key];
             } else {
                 process.env[key] = previousEnvironment[key];
@@ -360,7 +360,7 @@ test('dryrun writes comments without credentials or API requests', async () => {
     for (const pixels of [0, 526]) {
         const { comment, requests } = await runComment({
             dryrun: true,
-            environment: { VISUAL_REVIEW_API_KEY: void 0 },
+            environment: { VISUAL_REVIEW_API_KEY: undefined },
             testResults: { 'highcharts/series-networkgraph/textpath-datalabels': pixels }
         });
         const payload = JSON.parse(comment);
@@ -410,7 +410,7 @@ test('does not write a success comment after execution errors', async () => {
         visualTestErrors: true
     });
     assert.equal(result, false);
-    assert.equal(comment, void 0);
+    assert.equal(comment, undefined);
     assert.equal(requests.length, 0);
 });
 
@@ -423,7 +423,7 @@ const submissionFailures = [
     }],
     ['authentication', {
         environment: {
-            VISUAL_REVIEW_API_KEY: void 0
+            VISUAL_REVIEW_API_KEY: undefined
         },
         expectedRequests: 0,
         message: /Missing VISUAL_REVIEW_API_KEY/u
