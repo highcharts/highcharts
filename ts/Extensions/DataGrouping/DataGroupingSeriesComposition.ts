@@ -31,7 +31,6 @@ import type {
     PointOptions,
     PointShortOptions
 } from '../../Core/Series/PointOptions';
-import type Series from '../../Core/Series/Series';
 import type TimeTicksInfoObject from '../../Core/Axis/TimeTicksInfoObject';
 import type { SeriesTypeOptions } from '../../Core/Series/SeriesType';
 import type { TypedArray } from '../../Shared/Types';
@@ -41,19 +40,15 @@ import DataGroupingDefaults from './DataGroupingDefaults.js';
 import DataTableCore from '../../Data/DataTableCore.js';
 import DateTimeAxis from '../../Core/Axis/DateTimeAxis.js';
 import D from '../../Core/Defaults.js';
-import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-const {
-    series: {
-        prototype: seriesProto
-    }
-} = SeriesRegistry;
+import Series from '../../Core/Series/Series.js';
 import {
     addEvent,
     defined,
     extend,
     isNumber,
     merge,
-    splat
+    splat,
+    wrap
 } from '../../Shared/Utilities.js';
 import { error } from '../../Core/Utilities.js';
 
@@ -226,7 +221,7 @@ export interface DataGroupingResultObject {
  *
  * */
 
-const baseGeneratePoints = seriesProto.generatePoints;
+const baseGeneratePoints = Series.prototype.generatePoints;
 
 /* *
  *
@@ -502,7 +497,7 @@ function applyGrouping(
             groupPositions.push(lastStart);
         }
 
-        const groupedData = seriesProto.groupData.call(
+        const groupedData = Series.prototype.groupData.call(
             series,
             table,
             groupPositions,
@@ -588,6 +583,58 @@ function applyGrouping(
 
 }
 
+/**
+ * Extend the original method, make the tooltip's header reflect the grouped
+ * range.
+ * @internal
+ */
+function wrapApplyKey(
+    this: Point,
+    proceed: Function
+): string|number {
+    const { series } = this,
+        time = series.chart.time,
+        dateTime = series.xAxis?.dateTime,
+        currentDataGrouping = series.currentDataGrouping,
+        tooltipOptions = series.tooltipOptions,
+        dataGroupingOptions = series.options.dataGrouping;
+
+    let xDateFormat = tooltipOptions.xDateFormat || '',
+        xDateFormatEnd,
+        key: string|number = this.name ?? this.category;
+
+    if (
+        dateTime &&
+        currentDataGrouping &&
+        dataGroupingOptions &&
+        isNumber(key)
+    ) {
+        const dateTimeLabelFormats = dataGroupingOptions.dateTimeLabelFormats ||
+                // Fallback to commonOptions (#9693)
+                DataGroupingDefaults.common.dateTimeLabelFormats,
+            // Use the grouping information to get the right format
+            labelFormats = dateTimeLabelFormats[currentDataGrouping.unitName],
+            groupStart = series.groupMap?.[this.index].groupStart ?? this.x,
+            groupEnd = groupStart + (currentDataGrouping?.totalRange || 0) - 1;
+
+        if (currentDataGrouping.count === 1) {
+            xDateFormat = labelFormats[0];
+        } else {
+            xDateFormat = labelFormats[1];
+            xDateFormatEnd = labelFormats[2];
+        }
+
+        key = time.dateFormat(xDateFormat, groupStart);
+        if (xDateFormatEnd) {
+            key += time.dateFormat(xDateFormatEnd, groupEnd);
+        }
+
+        return (this.key = key);
+    }
+
+    return proceed.call(this);
+}
+
 /** @internal */
 function compose(
     SeriesClass: typeof Series
@@ -606,6 +653,12 @@ function compose(
                 return false;
             }
         });
+
+        wrap(
+            PointClass.prototype,
+            'applyKey',
+            wrapApplyKey
+        );
 
         addEvent(SeriesClass, 'afterSetOptions', onAfterSetOptions);
         addEvent(SeriesClass, 'destroy', destroyGroupedData);

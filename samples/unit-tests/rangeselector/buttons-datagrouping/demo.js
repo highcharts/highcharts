@@ -179,14 +179,13 @@ QUnit.test('getUnionExtremes', function (assert) {
     );
 });
 
-(async () => {
+QUnit.test(
+    'Range selector with Stock charts',
+    async function (assert) {
+        const data = await fetch(
+            'https://cdn.jsdelivr.net/gh/highcharts/highcharts@v7.0.0/samples/data/aapl-ohlcv.json'
+        ).then(response => response.json());
 
-    // Load the dataset
-    const data = await fetch(
-        'https://cdn.jsdelivr.net/gh/highcharts/highcharts@v7.0.0/samples/data/aapl-ohlcv.json'
-    ).then(response => response.json());
-
-    QUnit.test('Range selector with Stock charts', function (assert) {
         const ohlc = [],
             volume = [],
             dataLength = data.length;
@@ -254,5 +253,5 @@ QUnit.test('getUnionExtremes', function (assert) {
             true, 'Hollow candlestick chart should not throw errors ' +
             'after selecting 1m.'
         );
-    });
-})();
+    }
+);

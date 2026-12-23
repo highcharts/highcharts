@@ -70,12 +70,12 @@ class DataConverter implements DataEventEmitter<Event> {
     /**
      * Registry as a record object with converter names and their class.
      */
-    public static types = {} as DataConverterTypes;
+    public static types = Object.create(null) as DataConverterTypes;
 
     /**
      * Adds a converter class to the registry.
      *
-     * @private
+     * @internal
      *
      * @param {string} key
      * Registry key of the converter class.
@@ -258,7 +258,7 @@ class DataConverter implements DataEventEmitter<Event> {
      *  - Check if a shortened year format is used (e.g. 1/1/99)
      *  - If no guess can be made, the user must be prompted
      * data is the data to deduce a format based on
-     * @private
+     * @internal
      *
      * @param {string[]} data
      * Data to check the format.

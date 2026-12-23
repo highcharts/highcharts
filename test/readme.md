@@ -22,6 +22,21 @@ npx gulp test --modified
 npm test
 ```
 
+For browser selection or individual test paths, use Playwright directly.
+`gulp test` rejects the former Karma browser, filtering and reporter options.
+
+Each sample runs as a classic script with a new QUnit instance. Most samples
+share a page and Highcharts instance with earlier samples on the same worker.
+Changes to nested Highcharts or browser objects can affect later samples.
+Adding a top-level declaration can move a sample to a fresh page because a
+classic script’s global bindings can survive teardown. The `QUnit page`
+annotation in the Playwright report shows which mode each sample used.
+
+For an order-dependent failure, first rerun the original selection with the
+same browser and worker count. Running only the failing sample or changing
+the worker count can remove the sequence that triggered it. Compare with
+`QUNIT_FRESH_PAGE=1` to see whether the failure depends on shared state.
+
 ### Running Timezone Tests
 
 Timezone tests verify that Highcharts handles time conversions correctly across
@@ -31,36 +46,33 @@ different browser timezones:
 npx playwright test --project=setup-highcharts --project=highcharts tests/highcharts/time/
 ```
 
-## Visual Tests (Karma)
+## Visual Tests (Playwright)
 
-Visual comparison tests still use Karma for generating and comparing SVG
-reference images:
+Visual comparison tests run in Chromium through Playwright. Install the
+Playwright browser before running them:
 
 ```bash
-# Generate reference images
-npx karma start test/karma-conf.js --tests highcharts/*/* --reference
-
-# Compare against reference
-npx karma start test/karma-conf.js --tests highcharts/*/* --visualcompare
+npx playwright install chromium
 ```
 
-Playwright discovers eligible samples using the same exclusion list as Karma in
+Playwright discovers eligible samples using the shared visual exclusions in
 `test/visual-test-samples.js`. Same-repository PR runs publish the Playwright
 results to production Visual Review; the latest published run replaces the
-current review for that PR. Karma only uploads GitHub Actions artifacts and
-posts an artifact-linked comment; it does not publish to production Visual
-Review. Generate references and compare candidates with:
+current review for that PR. Generate references and compare candidates with:
 
 ```bash
 VISUAL_TEST_REFERENCE=1 \
-npx playwright test tests/visual/visual.spec.ts --project=visual
+npm run test:pw:visual
 
-npx playwright test tests/visual/visual.spec.ts --project=visual
+npm run test:pw:visual
 ```
 
-`VISUAL_TEST_MANIFEST` selects exact sample IDs. Explicit IDs excluded by Karma
-are rejected, and a manifest cannot be combined with `VISUAL_TEST_PATH`.
-Without a manifest, new eligible samples are discovered automatically. See
+`VISUAL_TEST_MANIFEST` selects exact sample IDs. Explicit IDs excluded by the
+shared visual exclusions are rejected. A manifest cannot be combined with
+`VISUAL_TEST_PATH`, which filters sample paths by substring for focused local
+runs. Without a manifest, new eligible samples are discovered automatically.
+The former `gulp test --reference` and `gulp test --visualcompare` entrypoints
+are retired; use the Playwright commands above. See
 [Playwright production publishing](../tests/README.md#production-publishing)
 for upload and completion requirements.
 
@@ -98,11 +110,10 @@ limit the number of charts in the test suite.
   `Color` object, data parsing directly against the `Data` object.
 
 ### Troubleshooting
-- All the Highcharts files, including modules and indicators, are loaded in the
-  test runner. A badly written module can cause errors downstream. If you
-  can't pinpoint an error, try removing files from `test/karma-files.json`.
-- Similar to the above, all tests run in the same thread, so a badly written 
-  test may cause errors downstream.
+- The shared setup loads the modules and indicators in `test/karma-files.json`.
+  A module can
+  affect unrelated charts through global hooks. Check this list when tracking
+  down an unexpected interaction.
 - Also keep in mind, that `TestTemplate` creates additional charts that are kept
   between tests. It is therefore advisable to limit DOM operations to your own
   `Chart.container` element.
@@ -114,9 +125,8 @@ limit the number of charts in the test suite.
 - Don't use global variables. ESLint should raise an error on this on
   pre-commit. If several of the tests in the same `demo.js` share a function or
   variables, wrap it all in an IIFE.
-- All the tests run on one Highcharts instance. When running
-  `Highcharts.setOptions()`, make sure to unset the changed options, otherwise
-  it may break tests downstream.
+- QUnit cases in the same sample share the chart defaults. Restore changes made with
+  `Highcharts.setOptions()` before the next case runs.
 - In visual tests, `plotOptions` and `callbacks` are reset after each test. If
   other properties of Highcharts are mutated, a file `aftereach.js` can be added
   to reset them. Since the visual tests double as educational demos for the

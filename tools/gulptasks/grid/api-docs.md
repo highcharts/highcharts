@@ -24,6 +24,9 @@ Options for the description placed below the grid.
 <strong><a href="/grid/#interfaces/Grid_Pro_GridEvents.GridEvents" target="_blank">events</a></strong> \
 Events triggered by the grid elements. **Grid Pro** only.
 
+<strong><a href="/grid/#interfaces/Grid_Pro_AdvancedFiltering_AdvancedFilteringComposition.AdvancedFilteringOptions" target="_blank">filtering</a></strong> \
+Global filtering combining rules for multiple columns with logical operators. **Grid Pro** only.
+
 <strong><a href="/grid/#interfaces/Grid_Core_Options.GroupedHeaderOptions" target="_blank">header</a></strong> \
 Options to control the structure of table header.
 
@@ -35,6 +38,9 @@ Language options for the grid.
 
 <strong><a href="/grid/#interfaces/Grid_Core_Options.RenderingSettings" target="_blank">rendering</a></strong> \
 Options to control the way the grid is rendered.
+
+<strong><a href="/grid/#interfaces/Grid_Pro_Search_SearchComposition.SearchOptions" target="_blank">search</a></strong> \
+Search filtering the rows by text across columns. **Grid Pro** only.
 
 <strong><a href="/grid/#interfaces/Grid_Core_Options.TimeOptions" target="_blank">time</a></strong> \
 Options for the time settings.
