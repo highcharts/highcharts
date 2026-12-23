@@ -244,7 +244,14 @@ fn vsLine(@builtin(vertex_index) vi : u32) -> LineOut {
             if (sinHalf >= MITER_LIMIT) {
                 // Both halves meet at the miter point, which leaves the
                 // two join triangles with no area.
-                out.pos = toClip(curr + n * side * reach / sinHalf);
+                //
+                // Only the stroke is stretched by the angle. Stretching
+                // the pad as well would carry four pixels of fade into
+                // the corner and reach a third beyond where SVG puts
+                // the same miter.
+                out.pos = toClip(
+                    curr + n * side * (u.halfWidth / sinHalf + AA_PAD)
+                );
                 return out;
             }
         }
