@@ -1167,11 +1167,6 @@ class Series {
                 userOptions: seriesUserOptions
             };
 
-        // When casting after adding new series type (#24254
-        plotOptions[this.type] ||= merge(
-            defaultOptions.plotOptions[this.type]
-        );
-
         fireEvent(this, 'setOptions', e);
 
         // Use copy to prevent undetected changes (#9762)
