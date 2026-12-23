@@ -68,7 +68,7 @@ import {
     setAnimation
 } from '../Animation/AnimationUtilities.js';
 import DataTableCore from '../../Data/DataTableCore.js';
-import { defaultOptions, globalUserPlotOptions } from '../Defaults.js';
+import { defaultOptions } from '../Defaults.js';
 import F from '../Foundation.js';
 const { registerEventOptions } = F;
 import H from '../Globals.js';
@@ -1160,23 +1160,27 @@ class Series {
         const chart = this.chart,
             chartOptions = chart.options,
             plotOptions = chartOptions.plotOptions,
-            userOptions = chart.userOptions || {},
+            chartUserOptions = chart.userOptions || {},
             seriesUserOptions = merge(itemOptions),
-            styledMode = chart.styledMode,
             e = {
-                plotOptions: plotOptions,
+                seriesDefaults: {} as SeriesTypeOptions,
                 userOptions: seriesUserOptions
             };
-        let zone;
+
+        // When casting after adding new series type (#24254
+        plotOptions[this.type] ||= merge(
+            defaultOptions.plotOptions[this.type]
+        );
 
         fireEvent(this, 'setOptions', e);
 
+        // Use copy to prevent undetected changes (#9762)
+        this.userOptions = e.userOptions;
+
         // These may be modified by the event
-        const typeOptions: SeriesTypeOptions =
-                e.plotOptions[this.type] ||
-                merge(defaultOptions.plotOptions[this.type]), // #24254
+        const typeOptions: SeriesTypeOptions = plotOptions[this.type] || {},
             userPlotOptions = (
-                userOptions.plotOptions || {} as SeriesTypePlotOptions
+                chartUserOptions.plotOptions || {} as SeriesTypePlotOptions
             ),
             userPlotOptionsSeries = userPlotOptions.series || {},
             defaultPlotOptionsType = (
@@ -1184,62 +1188,37 @@ class Series {
             ),
             userPlotOptionsType = userPlotOptions[this.type] || {},
             defaultPlotOptionsSeries = defaultOptions.plotOptions.series || {},
-            globalUserPlotOptionsSeries = globalUserPlotOptions.series || {},
-            globalUserPlotOptionsType =
-                globalUserPlotOptions[this.type] || {};
-
-        // Use copy to prevent undetected changes (#9762)
-        this.userOptions = e.userOptions;
-
-        // Merge plotOptions in ascending order: built in defaults, then global
-        // user options from `setOptions`, then chart instance options (#20716).
-        // Type options rank above series options.
-        const options: SeriesTypeOptions = merge(
+            factoryPlotOptionsType: SeriesTypeOptions =
+                seriesTypes[this.type]?.defaultOptions ||
+                defaultPlotOptionsType,
+            globalUserPlotOptionsType = diffObjects(
+                defaultPlotOptionsType,
+                factoryPlotOptionsType
+            ),
+            optionLayers = [
+                e.seriesDefaults,
                 defaultPlotOptionsSeries,
-                typeOptions,
-                globalUserPlotOptionsSeries,
                 globalUserPlotOptionsType,
+                chartUserOptions.tooltip ?
+                    { tooltip: chartUserOptions.tooltip } :
+                    {},
                 userPlotOptionsSeries,
-                // #3881, chart instance plotOptions[type] should trump
-                // plotOptions.series
                 userPlotOptionsType,
                 seriesUserOptions
-            ),
-            // Handle color zones
-            {
-                negativeColor,
-                negativeFillColor,
-                zoneAxis = 'y',
-                zones
-            } = options,
-            // #20440, create deep copy of zones options
-            zonesCopy = (zones || []).map(
-                (z): SeriesZonesOptions => ({ ...z })
-            );
+            ],
+            options = merge(factoryPlotOptionsType, ...optionLayers);
 
-        // Data labels may be arrays, which `merge` replaces instead of merging
-        // (#21928)
-        options.dataLabels = [
-            typeOptions.dataLabels,
-            plotOptions.series?.dataLabels,
-            userPlotOptionsType.dataLabels,
-            seriesUserOptions.dataLabels as DataLabelOptions
-        ].reduce(this.mergeArrays, defaultPlotOptionsType.dataLabels);
+        // Merge in multiple data label options from the plot options. (#21928)
+        options.dataLabels = optionLayers.reduce(
+            (dataLabels, options): SeriesTypeOptions['dataLabels'] =>
+                this.mergeArrays(dataLabels, options.dataLabels),
+            factoryPlotOptionsType.dataLabels
+        );
 
-        // The tooltip options are merged between global and series specific
-        // options. Importance in ascending order:
-        // globals: (1)tooltip, (2)plotOptions.series,
-        // (3)plotOptions[this.type]
-        // init userOptions with possible later updates: 4-6 like 1-3 and
-        // (7)this series options
+        // Merge tooltip options separately on top of chart-level options
         this.tooltipOptions = merge(
-            defaultOptions.tooltip, // 1
-            defaultOptions.plotOptions.series?.tooltip, // 2
-            defaultPlotOptionsType?.tooltip, // 3
-            chart.userOptions.tooltip, // 4
-            userPlotOptions.series?.tooltip, // 5
-            userPlotOptionsType.tooltip, // 6
-            seriesUserOptions.tooltip // 7
+            defaultOptions.tooltip,
+            options.tooltip
         );
 
         // When shared tooltip, stickyTracking is true by default,
@@ -1249,9 +1228,8 @@ class Series {
             userPlotOptionsType.stickyTracking ??
             userPlotOptionsSeries.stickyTracking ??
             (
-                this.tooltipOptions.shared && !this.noSharedTooltip ?
-                    true :
-                    options.stickyTracking
+                this.tooltipOptions.shared && !this.noSharedTooltip ||
+                options.stickyTracking
             );
 
         // Delete marker object if not allowed (#1125)
@@ -1259,39 +1237,7 @@ class Series {
             delete options.marker;
         }
 
-        this.zones ||= zonesCopy;
-
-        this.zoneAxis = zoneAxis;
-        if (
-            (negativeColor || negativeFillColor) &&
-            !zones
-        ) {
-            zone = {
-                value:
-                    (options as any)[zoneAxis + 'Threshold'] ||
-                    options.threshold ||
-                    0,
-                className: 'highcharts-negative'
-            } as SeriesZonesOptions;
-            if (!styledMode) {
-                // Styled mode allows boolean
-                if (typeof negativeColor !== 'boolean') {
-                    zone.color = negativeColor;
-                }
-                zone.fillColor = negativeFillColor;
-            }
-            zonesCopy.push(zone);
-        }
-        // Push one extra zone for the rest
-        if (
-            zonesCopy.length &&
-            defined(zonesCopy[zonesCopy.length - 1].value)
-        ) {
-            zonesCopy.push(styledMode ? {} : {
-                color: this.color,
-                fillColor: this.fillColor
-            });
-        }
+        this.buildZones(options);
 
         fireEvent(this, 'afterSetOptions', { options });
 
@@ -3540,6 +3486,60 @@ class Series {
                 delete (series as any)[prop];
             }
         });
+    }
+
+    /**
+     * Build the zone elements from the series options.
+     *
+     * @internal
+     * @function Highcharts.Series#buildZones
+     */
+    public buildZones(options: SeriesOptions): void {
+        // Handle color zones
+        const styledMode = this.chart.styledMode,
+            {
+                negativeColor,
+                negativeFillColor,
+                zoneAxis = 'y',
+                zones
+            } = options,
+            // #20440, create deep copy of zones options
+            zonesCopy = (zones || []).map(
+                (z): SeriesZonesOptions => ({ ...z })
+            );
+        this.zones ||= zonesCopy;
+
+        this.zoneAxis = zoneAxis;
+        if (
+            (negativeColor || negativeFillColor) &&
+            !zones
+        ) {
+            const zone = {
+                value:
+                    (options as any)[zoneAxis + 'Threshold'] ||
+                    options.threshold ||
+                    0,
+                className: 'highcharts-negative'
+            } as SeriesZonesOptions;
+            if (!styledMode) {
+                // Styled mode allows boolean
+                if (typeof negativeColor !== 'boolean') {
+                    zone.color = negativeColor;
+                }
+                zone.fillColor = negativeFillColor;
+            }
+            zonesCopy.push(zone);
+        }
+        // Push one extra zone for the rest
+        if (
+            zonesCopy.length &&
+            defined(zonesCopy[zonesCopy.length - 1].value)
+        ) {
+            zonesCopy.push(styledMode ? {} : {
+                color: this.color,
+                fillColor: this.fillColor
+            });
+        }
     }
 
     /**
