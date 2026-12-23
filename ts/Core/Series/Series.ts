@@ -1204,6 +1204,9 @@ class Series {
                 eventPlotOptionsType,
                 defaultPlotOptionsSeries,
                 globalUserPlotOptionsType,
+                chart.userOptions.tooltip ?
+                    { tooltip: chart.userOptions.tooltip } :
+                    {},
                 userPlotOptionsSeries,
                 eventPlotOptionsSeries,
                 userPlotOptionsType,
@@ -1222,22 +1225,9 @@ class Series {
             factoryPlotOptionsType.dataLabels
         );
 
-        // The tooltip options are merged between global and series specific
-        // options. Importance in ascending order:
-        // globals: (1)tooltip, (2-3)type defaults, (4)plotOptions.series,
-        // (5)plotOptions[this.type]
-        // init userOptions with possible later updates: 6-10
         this.tooltipOptions = merge(
-            defaultOptions.tooltip, // 1
-            factoryPlotOptionsType.tooltip, // 2
-            eventPlotOptionsType.tooltip, // 3
-            defaultOptions.plotOptions.series?.tooltip, // 4
-            globalUserPlotOptionsType.tooltip, // 5
-            chart.userOptions.tooltip, // 6
-            userPlotOptions.series?.tooltip, // 7
-            eventPlotOptionsSeries.tooltip, // 8
-            userPlotOptionsType.tooltip, // 9
-            seriesUserOptions.tooltip // 10
+            defaultOptions.tooltip,
+            options.tooltip
         );
 
         // Handle color zones
