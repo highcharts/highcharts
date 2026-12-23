@@ -64,6 +64,30 @@ describe('buildUrl', () => {
         }
     });
 
+    it('passes the search text as its own parameter', () => {
+        const template =
+            'https://api.example.com/d?page={page}&search={search}';
+        const state = (search?: string): AnyRecord => ({
+            offset: 0,
+            limit: 25,
+            query: { filtering: {}, search, sorting: {} }
+        });
+
+        strictEqual(
+            new URL(buildUrl(
+                { urlTemplate: template } as AnyRecord,
+                state('AT&T #1')
+            )).searchParams.get('search'),
+            'AT&T #1',
+            'The search text should survive the round trip.'
+        );
+        strictEqual(
+            buildUrl({ urlTemplate: template } as AnyRecord, state()),
+            'https://api.example.com/d?page=1',
+            'An empty search should be omitted.'
+        );
+    });
+
     it('omits an empty parameter, and keeps it when asked to', () => {
         const noFilter = {
             offset: 0,
