@@ -66,11 +66,10 @@ jobs:
         id: validate
         env:
           CONSUMER: ${{ steps.pack.outputs.consumer }}
+          DIGEST: ${{ steps.pack.outputs.digest }}
         run: |
-          evidence="$RUNNER_TEMP/package-validation"
-          digest=$(jq -er '.tarballSha256' "$evidence/staging-manifest.json")
           node tools/nightly-package-validation-prototype/run.mjs \
-            --prepared "$CONSUMER" "$digest" --package "$GRID_PACKAGE"
+            --prepared "$CONSUMER" "$DIGEST" --package "$GRID_PACKAGE"
 
       - name: Upload ${{ env.GRID_LABEL }} validation evidence
         id: evidence

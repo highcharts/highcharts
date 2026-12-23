@@ -5,11 +5,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { stageGridPackage } from '../gulptasks/lib/release-package.js';
-import { getReleaseVersion } from '../gulptasks/lib/release-version.js';
+import { readReleaseVersion } from '../gulptasks/lib/release-version.js';
 import { readPackResult } from './npm-pack.mjs';
 import { fileInventory, gridPackages, sha256 } from './package-evidence.mjs';
 import { copyReleaseMetadata } from './release-metadata.mjs';
-const usage = 'Usage: node stage-grid-lite.mjs <source-sha> <source-checkout> <dist-checkout> <metadata-revision> <new-output-dir> [--package grid-lite|grid-pro] [--missing-css]';
+const usage = 'Usage: node stage-grid.mjs <source-sha> <source-checkout> <dist-checkout> <metadata-revision> <new-output-dir> [--package grid-lite|grid-pro] [--missing-css]';
 if (process.argv.includes('--help')) {
     console.log(usage);
     process.exit(0);
@@ -29,7 +29,6 @@ assert(positionals.length === 5 && /^[a-f0-9]{40}$/u.test(sourceSha) && sourceRe
 
 const sourceRepo = resolve(sourceRepoArg);
 const codeDirectory = join(sourceRepo, 'build', 'dist', packageKey, 'code');
-const productsPath = join(sourceRepo, 'build', 'dist', 'products.js');
 const metadataRepo = resolve(metadataRepoArg);
 const outputDirectory = resolve(outputArg);
 const packageDirectory = join(outputDirectory, 'package');
@@ -46,9 +45,7 @@ try {
     assert.equal(sourceHead.stdout.trim(), sourceSha,
         'Built Grid source SHA differs from the requested source revision');
 
-    const productsSource = readFileSync(productsPath, 'utf8').replace(/^\s*var products = /u, '');
-    const products = JSON.parse(productsSource);
-    const gridVersion = getReleaseVersion(products, 'Grid');
+    const gridVersion = readReleaseVersion(sourceRepo, 'Grid');
 
     mkdirSync(outputDirectory, { recursive: false });
     createdOutput = true;

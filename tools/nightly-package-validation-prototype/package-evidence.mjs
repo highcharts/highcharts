@@ -195,5 +195,6 @@ if (isMain) {
         const identity = nightlyIdentity();
         const digest = recordCandidateEvidence(root, packageName, identity);
         verifyCandidateEvidence(root, packageName, identity, digest);
+        console.log(digest);
     }
 }

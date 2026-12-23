@@ -167,6 +167,16 @@ describe('nightly distribution credential boundary', () => {
         strictEqual(conditionAllows(publisher, 'pull_request'), false);
     });
 
+    it('uses the original distribution for Dashboards declarations on partial retries', () => {
+        const dashboards = workflow.jobs.nightly_dashboards_dist;
+        strictEqual(dashboards.needs, 'nightly_dist');
+        const download = dashboards.steps.find(item =>
+            item.uses?.startsWith('actions/download-artifact@'));
+        strictEqual(download.with['artifact-ids'], '${{ needs.nightly_dist.outputs.distribution }}');
+        strictEqual(download.with.name, undefined);
+        strictEqual(download.with.path, 'nightly-dist');
+    });
+
     it('consumes the same-run artifact in an isolated environment job', () => {
         strictEqual(build.needs, undefined);
         deepEqual(publisher.needs, [
@@ -747,8 +757,8 @@ describe('shared Grid package validation', () => {
         ok(step('pack').run.endsWith('setup.sh grid-pack'));
         ok(step('chromium').run.endsWith('setup.sh chromium'));
         strictEqual(step('validate').env.CONSUMER, '${{ steps.pack.outputs.consumer }}');
-        ok(step('validate').run.includes('.tarballSha256'));
-        ok(step('validate').run.includes('--prepared "$CONSUMER" "$digest" --package "$GRID_PACKAGE"'));
+        strictEqual(step('validate').env.DIGEST, '${{ steps.pack.outputs.digest }}');
+        ok(step('validate').run.includes('--prepared "$CONSUMER" "$DIGEST" --package "$GRID_PACKAGE"'));
         strictEqual(step('validate')['continue-on-error'], undefined);
         const artifact = step('evidence').with.name;
         const prefix = artifact.slice(3, artifact.indexOf('}}'));

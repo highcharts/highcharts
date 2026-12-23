@@ -403,9 +403,8 @@ jobs:
         working-directory: ${{ runner.temp }}/package-validation
         env:
           CONSUMER: ${{ steps.pack.outputs.consumer }}
-        run: |
-          digest=$(awk '$2 ~ /\/candidate\/candidate\.tgz$/ { print $1 }' SHA256SUMS)
-          node "$GITHUB_WORKSPACE/tools/nightly-package-validation-prototype/run.mjs" --prepared "$CONSUMER" "$digest"
+          DIGEST: ${{ steps.pack.outputs.digest }}
+        run: node "$GITHUB_WORKSPACE/tools/nightly-package-validation-prototype/run.mjs" --prepared "$CONSUMER" "$DIGEST"
 
       - name: Upload validation evidence
         id: evidence
@@ -534,10 +533,15 @@ jobs:
         working-directory: ./highcharts
         run: npm ci
 
+      - name: Check artifact reference
+        env:
+          DISTRIBUTION: ${{ needs.nightly_dist.outputs.distribution }}
+        run: test -n "$DISTRIBUTION"
+
       - name: Download Highcharts distribution for declaration tests
         uses: actions/download-artifact@v7
         with:
-          name: nightly-dist-${{ github.sha }}
+          artifact-ids: ${{ needs.nightly_dist.outputs.distribution }}
           path: nightly-dist
 
       - name: Build and validate Dashboards dist

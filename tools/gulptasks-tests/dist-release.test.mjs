@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { readPackResult } from '../nightly-package-validation-prototype/npm-pack.mjs';
 
 const require = createRequire(import.meta.url);
+const { getReleaseVersion } = require('../gulptasks/lib/release-version.js');
 const {
     releaseRepositoryMetadata,
     removeFilesInFolder,
@@ -228,7 +229,7 @@ describe('Grid release and pilot staging', () => {
         const version = '3.2.1';
         const css = '.grid { display: grid; }';
         const stageCLI = fileURLToPath(new URL(
-            '../nightly-package-validation-prototype/stage-grid-lite.mjs', import.meta.url));
+            '../nightly-package-validation-prototype/stage-grid.mjs', import.meta.url));
         const env = { ...process.env, npm_config_cache: join(root, 'npm-cache') };
         function git(cwd, ...args) {
             return execFileSync('git', [
@@ -351,13 +352,13 @@ describe('Grid release and pilot staging', () => {
     });
 });
 
-function loadRelease({ argv = {}, products = {} } = {}) {
+function loadRelease(root, argv) {
     const module = { exports: {} };
     const calls = [];
     const source = readFileSync(new URL('../gulptasks/dist-release.js', import.meta.url), 'utf8');
-    runInNewContext(source + '\nmodule.exports = { getReleaseVersion, release };', {
+    runInNewContext(source + '\nmodule.exports = { release };', {
         module,
-        process,
+        process: { cwd: () => root },
         require: name => {
             if (name === 'gulp') {
                 return { task() {} };
@@ -381,14 +382,6 @@ function loadRelease({ argv = {}, products = {} } = {}) {
                     }
                 };
             }
-            if (name === 'fs-extra') {
-                return {
-                    readFile(file, encoding, callback) {
-                        strictEqual(file, 'build/dist/products.js');
-                        callback(null, 'var products = ' + JSON.stringify(products));
-                    }
-                };
-            }
             return require(name);
         }
     });
@@ -397,7 +390,6 @@ function loadRelease({ argv = {}, products = {} } = {}) {
 
 describe('dist-release manifest validation', () => {
     it('selects exact product keys and preserves prerelease and build versions', () => {
-        const { getReleaseVersion } = loadRelease();
         const version = '13.2.0-rc.1+build.42';
         const products = {
             'Other Highcharts': { nr: '13.2.0$(echo unexpected)' },
@@ -411,8 +403,9 @@ describe('dist-release manifest validation', () => {
         }
     });
 
-    it('rejects injected, missing-product and differing versions before repository changes', async () => {
-        const { getReleaseVersion } = loadRelease();
+    it('rejects injected, missing-product and differing versions before repository changes', async t => {
+        const root = await mkdtemp(join(tmpdir(), 'hc-release-version-'));
+        t.after(() => rm(root, { recursive: true, force: true }));
         for (const nr of ['1.2.3; echo unexpected', '1.2.3$(echo unexpected)', '1.2.3\n']) {
             throws(() => getReleaseVersion({ Highcharts: { nr } }, 'Highcharts'),
                 /invalid release version/u);
@@ -423,7 +416,8 @@ describe('dist-release manifest validation', () => {
             'Highcharts Grid Lite': { nr: '1.2.3+build.1' },
             'Highcharts Grid Pro': { nr: '1.2.3+build.2' }
         }]) {
-            const fixture = loadRelease({ argv: { product: 'Grid' }, products });
+            await writeFixtureFile(root, 'build/dist/products.js', 'var products = ' + JSON.stringify(products));
+            const fixture = loadRelease(root, { product: 'Grid' });
             await rejects(fixture.release(), /invalid release version|versions must match/u);
             deepEqual(fixture.calls, []);
         }

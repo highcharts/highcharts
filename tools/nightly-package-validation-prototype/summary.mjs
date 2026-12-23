@@ -9,7 +9,7 @@ if (process.argv.includes('--help')) {
 }
 
 const {
-    BUILD, CHECKS, EVIDENCE, GRID_LITE, GRID_LITE_MISSING_CSS, GRID_MISSING_CSS, GRID_PACKAGE,
+    BUILD, CHECKS, EVIDENCE, GRID_MISSING_CSS, GRID_PACKAGE,
     GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_RUN_ATTEMPT,
     GITHUB_RUN_ID, GITHUB_SERVER_URL, GITHUB_STEP_SUMMARY, RESULTS,
     SETUP_ERROR, SETUP_STEP, VALIDATION
@@ -76,8 +76,7 @@ if (hasFailure) {
     verdict = 'passed';
 }
 
-const gridPackage = GRID_PACKAGE || (GRID_LITE === 'true' ? 'grid-lite' : '');
-const gridLabel = { 'grid-lite': 'Grid Lite', 'grid-pro': 'Grid Pro' }[gridPackage];
+const gridLabel = { 'grid-lite': 'Grid Lite', 'grid-pro': 'Grid Pro' }[GRID_PACKAGE];
 const title = [
     GITHUB_EVENT_NAME === 'pull_request' ? 'PR' : 'Nightly', gridLabel, 'npm package validation'
 ].filter(Boolean).join(' ');
@@ -91,8 +90,8 @@ const report = [
     '',
     `Run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT}`,
     '',
-    ...(gridLabel && (GRID_MISSING_CSS ?? GRID_LITE_MISSING_CSS) === 'true' ?
-        [`Synthetic candidate with \`css/${gridPackage}.css\` removed.`, ''] : []),
+    ...(gridLabel && GRID_MISSING_CSS === 'true' ?
+        [`Synthetic candidate with \`css/${GRID_PACKAGE}.css\` removed.`, ''] : []),
     `- Distribution build and ${gridLabel ? 'pack' : 'upload'}: ${BUILD || 'unavailable'}`,
     ...(reportIssue ? [`- ${reportIssue}`] : []),
     `- Validation job: ${VALIDATION || 'unavailable'}`,

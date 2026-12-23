@@ -19,7 +19,7 @@ const {
     stageGridPackage,
     updateReleaseJSON
 } = require('./lib/release-package');
-const { getReleaseVersion } = require('./lib/release-version');
+const { readReleaseVersion } = require('./lib/release-version');
 const { getFilesInFolder } = require('@highcharts/highcharts-assembler/src/build.js');
 const { removeFile } = require('@highcharts/highcharts-assembler/src/utilities.js');
 
@@ -255,27 +255,6 @@ function copyDashboardsFiles() {
 }
 
 /**
- * Reads the products from file build/dist/products.js folder.
- * @return {Promise<*>}
- * Result
- */
-async function getProductsJs() {
-    return new Promise((resolve, reject) => {
-        // Load the current products and versions
-        fs.readFile('build/dist/products.js', 'utf8', function (err, products) {
-            if (err) {
-                reject(err);
-            }
-            if (products) {
-                products = products.replace('var products = ', '');
-                products = JSON.parse(products);
-            }
-            resolve(products);
-        });
-    });
-}
-
-/**
  * Gets the main branch name of the repository.
  * @return {string} Branch name
  */
@@ -380,8 +359,7 @@ async function release() {
     const branchName = getBranchName();
 
     // Release
-    const products = await getProductsJs();
-    const version = getReleaseVersion(products, productName);
+    const version = readReleaseVersion(process.cwd(), productName);
 
     await checkIfCodeExists(productName);
 

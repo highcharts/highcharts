@@ -7,6 +7,7 @@ if [[ "${1:-}" == --help ]]; then
 fi
 
 evidence="$RUNNER_TEMP/package-validation"
+prototype=$(cd "$(dirname "$0")" && pwd)
 
 check_npm() {
     actual_npm=$(npm --version)
@@ -22,8 +23,13 @@ stage_candidate() {
     mv -- "$1" "$consumer/candidate/candidate.tgz"
 }
 
+verify_candidate() {
+    local digest
+    digest=$(node "$prototype/package-evidence.mjs" "$consumer" "$1")
+    printf 'consumer=%s\ndigest=%s\n' "$consumer" "$digest" >> "$GITHUB_OUTPUT"
+}
+
 prepare() {
-    prototype="$GITHUB_WORKSPACE/tools/nightly-package-validation-prototype"
     distribution="$RUNNER_TEMP/assembled-distribution"
     cd "$evidence"
     check_npm
@@ -36,29 +42,25 @@ prepare() {
     fi
     stage_candidate "$tarball" highcharts
     cp -- build-manifest.json pack.json "$consumer/candidate/"
-    node "$prototype/package-evidence.mjs" "$consumer" highcharts
-    sha256sum build-manifest.json "${consumer#"$evidence"/}/candidate/candidate.tgz" > SHA256SUMS
-    printf 'consumer=%s\n' "$consumer" >> "$GITHUB_OUTPUT"
+    verify_candidate highcharts
 }
 
 prepare_grid() {
-    local grid_package=${GRID_PACKAGE:-grid-lite}
-    local staging="$RUNNER_TEMP/$grid_package-staging"
-    local -a args=("$GITHUB_SHA" "$PWD" "$GITHUB_WORKSPACE/$grid_package-dist"
-        "${GRID_METADATA_SHA:-${GRID_LITE_METADATA_SHA:-}}" "$staging" --package "$grid_package")
-    if [[ "${GRID_MISSING_CSS:-${GRID_LITE_MISSING_CSS:-false}}" == true ]]; then
+    local staging="$RUNNER_TEMP/$GRID_PACKAGE-staging"
+    local -a args=("$GITHUB_SHA" "$PWD" "$GITHUB_WORKSPACE/$GRID_PACKAGE-dist"
+        "$GRID_METADATA_SHA" "$staging" --package "$GRID_PACKAGE")
+    if [[ "$GRID_MISSING_CSS" == true ]]; then
         args+=(--missing-css)
     fi
     check_npm
-    node tools/nightly-package-validation-prototype/stage-grid-lite.mjs "${args[@]}" \
+    node "$prototype/stage-grid.mjs" "${args[@]}" \
         > "$evidence/staging.json"
     local tarball
     tarball=$(jq -er '.tarball' "$evidence/staging.json")
     cp -- "$staging/staging-manifest.json" "$evidence/"
-    stage_candidate "$tarball" "$grid_package"
+    stage_candidate "$tarball" "$GRID_PACKAGE"
     cp -- "$evidence/staging-manifest.json" "$consumer/candidate/"
-    node tools/nightly-package-validation-prototype/package-evidence.mjs "$consumer" "@highcharts/$grid_package"
-    printf 'consumer=%s\n' "$consumer" >> "$GITHUB_OUTPUT"
+    verify_candidate "@highcharts/$GRID_PACKAGE"
 }
 
 if [[ "${1:-}" == run ]]; then

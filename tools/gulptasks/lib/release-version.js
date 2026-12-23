@@ -2,6 +2,8 @@
  * Copyright (C) Highsoft AS
  */
 
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const semver = require('semver');
 
 /**
@@ -36,4 +38,16 @@ function getReleaseVersion(products, productName) {
     return versions[0];
 }
 
-module.exports = { getReleaseVersion };
+/**
+ * Read the release version from the generated products.js without executing it.
+ * @param {string} sourceRoot Source checkout containing the distribution.
+ * @param {string} productName Product being released.
+ * @return {string} Validated release version.
+ */
+function readReleaseVersion(sourceRoot, productName) {
+    const path = join(sourceRoot, 'build', 'dist', 'products.js');
+    const source = readFileSync(path, 'utf8').replace(/^\s*var products = /u, '');
+    return getReleaseVersion(JSON.parse(source), productName);
+}
+
+module.exports = { getReleaseVersion, readReleaseVersion };

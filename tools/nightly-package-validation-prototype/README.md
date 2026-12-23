@@ -77,7 +77,7 @@ to a new directory in an existing scratch directory.
 
 ```sh
 prototype=tools/nightly-package-validation-prototype
-node "$prototype/stage-grid-lite.mjs" \
+node "$prototype/stage-grid.mjs" \
   "$SOURCE_SHA" "$SOURCE_CHECKOUT" "$GRID_LITE_DIST" "$METADATA_SHA" "$OUTPUT"
 ```
 
@@ -118,7 +118,7 @@ from the Grid Pro workflow job. Stage the Pro edition in a fresh output
 directory, then use the reported tarball path and SHA-256:
 
 ```sh
-node "$prototype/stage-grid-lite.mjs" \
+node "$prototype/stage-grid.mjs" \
   "$SOURCE_SHA" "$SOURCE_CHECKOUT" "$GRID_PRO_DIST" "$METADATA_SHA" "$OUTPUT" --package grid-pro
 node "$prototype/run.mjs" "$TARBALL" "$SHA256" --package grid-pro
 ```
