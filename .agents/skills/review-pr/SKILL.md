@@ -45,10 +45,9 @@ Use this skill when reviewing a PR, branch diff, staged diff, or selected files.
 - Require unit/regression tests.
 - Prefer adding to existing test files.
 - If not automatable, require a manual test plan.
-- For PRs and branch reviews, check whether passing CI covers the current target branch (`master` by default). Record the PR head, current target SHA, and the head/base or merge SHA actually tested; resolve the tested base from that run, rather than assuming the PR's current base was tested.
-- Inspect target-branch changes since the tested base for interactions with the PR: test assertions, discovery globs and file renames, runners/configuration, workflow triggers, build steps, dependencies and lockfiles. Include merged side-branch changes; matching filenames alone is not enough to establish coverage or overlap.
-- For a concrete interaction, explain what the older run missed and identify the affected checks. For example, renaming `.d.ts` to `.ts` can expose stale doclets to a newly expanded checker on master. Use existing CI evidence or permitted local validation; keep external PR execution within the Inputs restrictions. Treat a confirmed combined-tree failure as blocking until fixed and validated. Being behind the target alone is not a finding.
-- Report the checked SHAs and any interaction found, or state that no relevant interaction was found. Put unavailable evidence under skipped checks. Older green checks alone do not verify the current combination. Keep the review read-only: ask the author to update and validate the branch; do not merge, rebase or rerun CI yourself.
+- For PR and branch reviews, report the current head and target SHAs (`master` by default). For each relevant check, report its status and the revision checked out by the workflow. Resolve a tested merge's parents; a head-only checkout includes only target commits already in that head. Distinguish a missing run from an unknown checkout. List unavailable evidence under skipped checks.
+- For stale or uncertain coverage, compare both tips with the tested revisions, or use their merge base to inspect changes if the run is missing or unverifiable. Include merged side branches. Look across files: a `.d.ts` to `.ts` rename can expose stale doclets to a new checker. Consider assertions, discovery patterns, workflow triggers, runners, build steps, dependencies and lockfiles.
+- Explain any interaction and coverage gap. Being behind alone is not a finding. Use existing CI or local validation allowed by Inputs. A confirmed PR regression is blocking; a failure already present on the target is not evidence against the PR. If a concrete interaction still needs verification, use Needs discussion unless another finding blocks approval. Keep reviews read-only: do not merge, rebase or rerun CI.
 
 7. For PRs from outside the team, check the rules in `CONTRIBUTING.md`. Needs PR data from GitHub; without it, skip this step.
 - Team or external: the author's permission on the repository. Authors with `admin`, `maintain` or `write` are the team; skip this step for them and for bots the team uses, such as `dependabot[bot]`. If the permission is unknown, ask.
@@ -82,11 +81,11 @@ Keep source within approved access and data-handling boundaries; do not upload i
 
 ## Output format
 
-When step 6 finds an interaction with target-branch changes that requires fresh validation, start the review summary with this author action:
+When a target-branch interaction requires the author to run checks, lead the final summary with the action, even on re-reviews with no new inline findings. In Copilot, put it directly below the readiness heading in the approval assessment.
 
-> Please merge the latest <target branch> into this PR branch, fix <specific issue>, and rerun <named checks> before merging this PR.
+> Please merge the latest <target branch> into this PR branch, fix <specific issue>, and run <named checks> on the updated branch before merging this PR.
 
-Use the actual branch and check names. Include the fix clause only for a confirmed defect, naming that defect. For Copilot's fixed review template, put this action in the approval assessment explanation directly below the readiness heading. Preserve the merge request and named checks when shortening or aggregating the review, including re-reviews with no new inline findings. Then explain the interaction and the tested revisions. The final summary must contain the merge request and named checks; a generic request for validation does not satisfy it.
+Name the checks and actual target. Request a merge only to close a coverage gap, not when the head includes the target or the check already tests their merge. Include the fix clause only for a confirmed PR regression and require validation after the fix. Otherwise request only missing validation: wait for current runs, accept current passes and exclude unrelated failures. Ask for a fresh run on the current head and target together, not a rerun of a stale workflow. Then explain the interaction and tested revisions.
 
 For each finding:
 
