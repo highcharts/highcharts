@@ -440,9 +440,15 @@ namespace PlotLineOrBandAxis {
         this: Composition,
         id: string
     ): void {
-        [...this.plotBands || [], ...this.plotLines || []].find(
-            (plotItem): boolean => plotItem.id === id
-        )?.remove();
+        // Iterate over a copy, as `remove` erases the item from the axis
+        for (const plotItem of [
+            ...this.plotBands || [],
+            ...this.plotLines || []
+        ]) {
+            if (plotItem.id === id) {
+                plotItem.remove();
+            }
+        }
     }
 
 }
