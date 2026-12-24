@@ -365,6 +365,23 @@ QUnit.test('Partial fill reversed', assert => {
         true,
         'The reused point rect color class was refreshed, #24547.'
     );
+
+    const point = chart.series[0].points[0];
+
+    point.update({ partialFill: 0 });
+    assert.strictEqual(
+        point.graphic.partialClipRect.attr('width'),
+        0,
+        'Partial fill updated to 0 should be hidden'
+    );
+
+    point.update({ partialFill: 0.25 });
+    point.update({ partialFill: null });
+    assert.strictEqual(
+        point.graphic.partialClipRect.attr('width'),
+        0,
+        'Partial fill updated to null should be hidden'
+    );
 });
 
 QUnit.test('X-range data labels', function (assert) {

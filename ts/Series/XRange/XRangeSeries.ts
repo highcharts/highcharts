@@ -446,9 +446,10 @@ class XRangeSeries extends ColumnSeries {
             yAxis.top + yAxis.len - plotTop - 1
         );
 
-        // Add a partShapeArgs to the point, based on the shapeArgs property
+        // Add a partShapeArgs to the point, based on the shapeArgs property.
+        // Update an existing one also when the partial fill is removed.
         partialFill = point.partialFill ?? 0;
-        if (partialFill) {
+        if (partialFill || point.partShapeArgs) {
         // Get the partial fill amount
             if (isObject(partialFill)) {
                 partialFill = partialFill.amount || 0;
