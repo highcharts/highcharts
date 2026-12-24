@@ -95,9 +95,10 @@ Grid.grid('container', {
         cells: {
             formatter() {
                 const value = this.value;
-                if (value !== null) {
-                    return `<span class="status ${value.toLowerCase()}">${value}</span>`;
+                if (value === null) {
+                    return '';
                 }
+                return `<span class="status ${value.toLowerCase()}">${value}</span>`;
             }
         }
     }],
