@@ -6,6 +6,21 @@
 
 body {
     font-family: sans-serif;
+
+    /* The WordPress iframe block writes `color-scheme: light` on the <html>
+       element, which beats the rule above. Setting it again here on <body>
+       wins for everything inside the page, so the card and the charts follow
+       the visitor's setting together. */
+    color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html {
+        /* The same inline `color-scheme: light` makes the browser paint an
+           opaque white backing around the card. Painting the page background
+           ourselves covers it. Matches the dark page behind the iframe. */
+        background-color: #0a090d;
+    }
 }
 
 #chart-container {

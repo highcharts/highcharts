@@ -45,6 +45,15 @@ body {
     overflow-y: scroll;
 }
 
+@media (prefers-color-scheme: dark) {
+    #container {
+        /* The WordPress iframe block forces `color-scheme: light` on this
+           page, and the scroll area inherits it, which draws a white
+           scrollbar track. Setting it here keeps the scrollbar dark. */
+        color-scheme: dark;
+    }
+}
+
 .dotted-line {
     stroke-dasharray: 2, 12;
 }
