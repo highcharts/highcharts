@@ -926,6 +926,10 @@ class MapSeries extends ScatterSeries {
         }
 
         if (mapView) {
+            // Point bounds usually come from the first fitToBounds, which is
+            // skipped when minZoom is preset and zoom is given (#25783)
+            series.getProjectedBounds();
+
             const mainSvgTransform = mapView.getSVGTransform();
 
             series.points.forEach((point: MapPoint): void => {
