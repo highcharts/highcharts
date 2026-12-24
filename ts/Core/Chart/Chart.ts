@@ -483,7 +483,7 @@ class Chart {
      * [credits options set](https://api.highcharts.com/highcharts/credits).
      *
      * @name Highcharts.Chart#credits
-     * @type {Highcharts.SVGElement}
+     * @type {Highcharts.CreditsObject}
      */
     public credits?: SVGElement;
 
@@ -3196,7 +3196,7 @@ class Chart {
              * [credits options set](https://api.highcharts.com/highcharts/credits).
              *
              * @name Highcharts.Chart#credits
-             * @type {Highcharts.SVGElement}
+             * @type {Highcharts.CreditsObject}
              */
             this.credits = this.renderer.text(
                 creds.text + (this.mapCredits || ''),
@@ -5441,6 +5441,21 @@ export default Chart;
  *        Whether to redraw the chart after the caption is altered. If doing
  *        more operations on the chart, it is a good idea to set redraw to false
  *        and call {@link Chart#redraw} after.
+ */
+
+/**
+ * The chart credits label. The label has an `update` method that allows
+ * modifying the options.
+ *
+ * @interface Highcharts.CreditsObject
+ * @extends Highcharts.SVGElement
+ *//**
+ * Modify options for the credits label.
+ *
+ * @function Highcharts.CreditsObject#update
+ *
+ * @param {Highcharts.CreditsOptions} creditsOptions
+ *        Options to modify.
  */
 
 /**
