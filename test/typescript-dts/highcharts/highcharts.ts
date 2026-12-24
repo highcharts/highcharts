@@ -11,6 +11,7 @@ import "highcharts/modules/series-label";
 
 test_borderRadius();
 test_chartPromise();
+test_credits();
 test_legend();
 test_selectEvent();
 test_seriesArea();
@@ -45,6 +46,16 @@ function test_borderRadius() {
             data: [1, 2, 3]
         }]
     });
+}
+
+/**
+ * Tests the update method of the credits label. #25799
+ */
+function test_credits() {
+    const chart = Highcharts.chart('container', {});
+
+    chart.credits.update({ text: 'New credits' });
+    chart.credits.attr({ zIndex: 9 });
 }
 
 /**
