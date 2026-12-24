@@ -256,6 +256,10 @@ QUnit.test('Auto rotated labels with useHTML', function (assert) {
 
     var labelLength = chart.xAxis[0].ticks[0].label.element.offsetWidth;
     assert.ok(labelLength > 20, 'Label has length');
+    assert.ok(
+        chart.plotHeight > 0,
+        'Plot height should be valid on first render (#25767)'
+    );
 
     chart.setSize(300, 400, false);
 
@@ -301,6 +305,58 @@ QUnit.test('Bounding box for rotated label', function (assert) {
         label.style.width,
         '',
         'The width should not be set when white-space is nowrap (#8467)'
+    );
+});
+
+QUnit.test('Rotated box polygon of HTML labels (#25767)', function (assert) {
+    const chart = Highcharts.chart('container', {
+            xAxis: {
+                categories: ['Category A', 'Category B'],
+                labels: {
+                    useHTML: true,
+                    rotation: -45
+                }
+            },
+            series: [{
+                data: [1, 2]
+            }]
+        }),
+        containerRect = chart.container.getBoundingClientRect(),
+        assertCentered = (label, name) => {
+            const polygon = label.getBBox().polygon,
+                rect = label.element.getBoundingClientRect(),
+                center = i => polygon.reduce(
+                    (sum, point) => sum + point[i],
+                    0
+                ) / 4;
+
+            assert.close(
+                center(0),
+                rect.left + rect.width / 2 - containerRect.left,
+                1,
+                `The polygon of ${name} should be centered horizontally`
+            );
+            assert.close(
+                center(1),
+                rect.top + rect.height / 2 - containerRect.top,
+                1,
+                `The polygon of ${name} should be centered vertically`
+            );
+        };
+
+    assertCentered(chart.xAxis[0].ticks[0].label, 'the axis label');
+
+    assertCentered(
+        chart.renderer
+            .text('Rotated text', 200, 150, true)
+            .attr({
+                align: 'center',
+                rotation: 30,
+                rotationOriginX: 180,
+                rotationOriginY: 120
+            })
+            .add(),
+        'the text with a rotation origin'
     );
 });
 

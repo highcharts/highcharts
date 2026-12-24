@@ -1090,6 +1090,32 @@ QUnit.test(
 );
 
 QUnit.test(
+    '#25767: Hiding overlapping plotLine labels with useHTML',
+    function (assert) {
+        const chart = Highcharts.chart('container', {
+            xAxis: {
+                plotLines: [0.5, 1.5, 1.5].map(value => ({
+                    value,
+                    label: {
+                        text: 'Label',
+                        useHTML: true
+                    }
+                }))
+            },
+            series: [{
+                data: [1, 2, 3]
+            }]
+        });
+
+        assert.deepEqual(
+            chart.xAxis[0].plotLines.map(plotLine => plotLine.label.opacity),
+            [1, 1, 0],
+            'Only the HTML label that overlaps another one should be hidden'
+        );
+    }
+);
+
+QUnit.test(
     'Soft update',
     assert => {
         const chart = Highcharts.chart('container', {

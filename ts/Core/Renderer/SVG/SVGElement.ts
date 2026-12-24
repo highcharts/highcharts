@@ -1725,16 +1725,39 @@ class SVGElement implements SVGElementBase {
         box: BBoxObject,
         rotation: number
     ): BBoxObject {
-        const { x: boxX, y: boxY, width, height } = box,
+        const { width, height } = box,
             {
                 alignValue,
+                foreignObject,
                 translateY,
-                rotationOriginX = 0,
-                rotationOriginY = 0
+                rotationOriginX,
+                rotationOriginY,
+                xCorr = 0,
+                yCorr = 0
             } = this,
+            // The box of a useHTML element is relative to its foreignObject.
+            // Move it to the element position and take the baseline from `y`,
+            // like for SVG text, so that overlap detection compares the real
+            // positions (#25767). The position is NaN until the element is
+            // placed (#25277).
+            posX = this.x || 0,
+            posY = this.y || 0,
+            boxX = box.x + (foreignObject ? posX + xCorr : 0),
+            boxY = box.y + (foreignObject ? posY + yCorr : 0),
             alignFactor = getAlignFactor(alignValue),
-            baseline = Number(this.element.getAttribute('y') || 0) -
-                (translateY ? 0 : boxY),
+            baseline = (
+                foreignObject ?
+                    posY :
+                    Number(this.element.getAttribute('y') || 0)
+            ) - (translateY ? 0 : boxY),
+            // The rotation origin is relative to the aligned baseline start.
+            // The foreignObject rotates around the absolute origin or the
+            // element position, which is off that point when the width
+            // changed after `xCorr` was computed.
+            [originX, originY] = foreignObject ? [
+                (rotationOriginX ?? posX) - boxX - alignFactor * width,
+                (rotationOriginY ?? posY) - boxY - baseline
+            ] : [rotationOriginX || 0, rotationOriginY || 0],
             rad = rotation * deg2rad,
             rad90 = (rotation - 90) * deg2rad,
             cosRad = Math.cos(rad),
@@ -1753,8 +1776,8 @@ class SVGElement implements SVGElementBase {
                     yOriginSinRad
                 ]
             ] = [
-                rotationOriginX,
-                rotationOriginY
+                originX,
+                originY
             ].map((rotOrigin): number[] => [
                 rotOrigin - (rotOrigin * cosRad),
                 rotOrigin * sinRad
