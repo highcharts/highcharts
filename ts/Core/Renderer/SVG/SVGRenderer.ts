@@ -785,10 +785,12 @@ class SVGRenderer implements SVGRendererBase {
                 '#000000';
         }
 
-        // Not parsable, use CSS functions instead
+        // Not parsable, use CSS functions instead. The alpha is set explicitly,
+        // otherwise it is inherited from the origin color (#25782).
         return 'color(' +
             'from ' + color + ' srgb' +
             channelFunc + channelFunc + channelFunc +
+            ' / 1' +
         ')';
     }
 

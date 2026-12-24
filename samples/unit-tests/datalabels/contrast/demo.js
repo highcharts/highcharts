@@ -254,3 +254,30 @@ QUnit.test('Pie dataLabels and contrast', function (assert) {
         '(#11140).'
     );
 });
+
+QUnit.test('Contrast to semi-transparent CSS colors (#25782)', assert => {
+    const { dataLabel } = Highcharts.chart('container', {
+        series: [{
+            type: 'column',
+            data: [1],
+            color: 'color-mix(in srgb, #ff0000 30%, transparent)',
+            dataLabels: {
+                enabled: true,
+                inside: true,
+                backgroundColor: 'contrast'
+            }
+        }]
+    }).series[0].points[0];
+
+    assert.strictEqual(
+        window.getComputedStyle(dataLabel.text.element).fill,
+        'color(srgb 1 1 1)',
+        'The label text should be opaque'
+    );
+
+    assert.strictEqual(
+        window.getComputedStyle(dataLabel.box.element).fill,
+        'color(srgb 0 0 0)',
+        'The label box should be opaque'
+    );
+});
