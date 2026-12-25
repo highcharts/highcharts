@@ -304,8 +304,12 @@ describe('benchmark version record', () => {
     it('is published with the results that it describes', async () => {
         await measure('actual', '--detach', merge);
         const { stdout } = spawnSync(process.execPath,
-            ['--import', 'tsx', 'test/ts-node-unit-tests/benchmark-publish.ts'],
-            { cwd: root, encoding: 'utf8', env });
+            ['--import', 'tsx', 'test/ts-node-unit-tests/benchmark-publish.ts'], {
+                cwd: root,
+                encoding: 'utf8',
+                // Never sends these results to a service of the developer
+                env: { ...env, PERF_MONITOR_API_URL: '' }
+            });
         const payloadFile = join(root, 'tmp/benchmarks/payload.json');
         ok(existsSync(payloadFile), stdout);
         const { versions, results } = JSON.parse(readFileSync(payloadFile, 'utf8'));

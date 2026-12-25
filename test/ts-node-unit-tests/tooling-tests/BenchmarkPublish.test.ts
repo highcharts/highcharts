@@ -1,13 +1,19 @@
 import { deepStrictEqual, match, ok, strictEqual } from 'node:assert';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { json } from 'node:stream/consumers';
 import { after, before, describe, it } from 'node:test';
 import { dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
-// These tests also run in GitHub Actions, which sets the same variables.
+// These tests also run in GitHub Actions, which sets the same variables, and
+// on machines that are set up to send real results to a service.
 const baseEnv = Object.fromEntries(Object.entries(process.env)
-    .filter(([key]) => !/^(GITHUB_|Image)/.test(key)));
+    .filter(([key]) => !/^(GITHUB_|Image|PERF_MONITOR_)/.test(key)));
 
 const pullRequest = {
     GITHUB_ACTIONS: 'true',
@@ -102,14 +108,13 @@ async function publish(
         await writeFile(path, JSON.stringify(content));
     }
 
-    const { status, stdout, stderr } = spawnSync(process.execPath,
+    // Rejects on a nonzero exit code, which would fail the job
+    const { stdout } = await promisify(execFile)(process.execPath,
         ['--import', 'tsx', script], {
             cwd: root,
-            encoding: 'utf8',
             env: { ...baseEnv, ...env },
             timeout: 10000
         });
-    strictEqual(status, 0, `The publisher must never fail the job: ${stderr}`);
 
     return {
         payload: existsSync(payloadFile) ?
@@ -117,6 +122,63 @@ async function publish(
             undefined,
         warnings: stdout.match(/^::warning::.*/gm) ?? []
     };
+}
+
+// Status and body as the real service sent them
+const stored = [201,
+    '{"runId":49569346466,"runAttempt":2,"replaced":false,"results":6,"newSeries":3}'];
+const rejected = [400, '{"statusCode":400,"error":"Bad Request","message":"results/0: ' +
+    'benchmarks measured with node-jsdom-bench definition 2 is not an active definition"}'];
+
+/**
+ * Publishes to a stand-in for perf-monitor that gives these answers in turn and
+ * repeats the last one. For null it closes the connection. Without any answers
+ * it is switched off.
+ */
+async function publishTo(
+    name: string,
+    answers: readonly (readonly any[])[],
+    env = {}
+) {
+    const requests = [];
+    const service = createServer(async (request, response) => {
+        const answer = answers[Math.min(requests.length, answers.length - 1)];
+
+        requests.push({
+            method: request.method,
+            url: request.url,
+            authorization: request.headers.authorization,
+            contentType: request.headers['content-type'],
+            payload: await json(request)
+        });
+        if (!answer) {
+            request.socket.destroy();
+            return;
+        }
+        const [status, body, headers] = answer;
+        response.writeHead(status, headers).end(body);
+    });
+
+    service.listen(0, '127.0.0.1');
+    await once(service, 'listening');
+    const { port } = service.address() as AddressInfo;
+    if (!answers.length) {
+        service.close();
+    }
+
+    try {
+        const published = await publish(name, run, {
+            ...pullRequest,
+            // On Windows this name has two addresses, and when both of them
+            // refuse the connection, the error has no message
+            PERF_MONITOR_API_URL: `http://localhost:${port}`,
+            PERF_MONITOR_API_KEY: 'tests-only-key',
+            ...env
+        });
+        return { ...published, requests };
+    } finally {
+        service.close();
+    }
 }
 
 function result(role: string, benchmark: string, size: number, samples: number[]) {
@@ -225,5 +287,51 @@ describe('benchmark publisher', () => {
         strictEqual(payload, undefined);
         strictEqual(warnings.length, 1);
         match(warnings[0], /Grid-update\.json/);
+    });
+
+    it('sends the payload to the address of its run attempt', async () => {
+        const { payload, requests, warnings } = await publishTo('sent', [stored]);
+
+        deepStrictEqual(requests, [{
+            method: 'PUT',
+            url: '/api/perf/runs/49569346466/attempts/2',
+            authorization: 'Bearer tests-only-key',
+            contentType: 'application/json',
+            payload
+        }]);
+        deepStrictEqual(warnings, []);
+    });
+
+    it('tries again after a lost connection and a busy service', async () => {
+        const { requests, warnings } = await publishTo('retries',
+            [null, [429, 'Too Many Requests'], stored]);
+
+        strictEqual(requests.length, 3);
+        deepStrictEqual(warnings, []);
+    });
+
+    for (const [problem, answers, attempts, reason] of [
+        ['rejects the payload', [rejected], 1, /400: results\/0: .* is not an active definition$/],
+        ['redirects to a login page',
+            [[302, '', { location: '/login' }], [200, '<html>Sign in</html>']], 1, /302/],
+        ['stays unavailable', [[502, '<html>Bad Gateway</html>']], 3, /502: no reason given$/],
+        ['is switched off', [], 0, /ECONNREFUSED/]
+    ] as const) {
+        it(`warns with the reason when the service ${problem}`, async () => {
+            const { requests, warnings } = await publishTo(problem, answers);
+
+            strictEqual(requests.length, attempts);
+            strictEqual(warnings.length, 1);
+            match(warnings[0], reason);
+        });
+    }
+
+    it('sends nothing without a key, as in the runs of forks', async () => {
+        const { payload, requests, warnings } = await publishTo('no-key', [stored],
+            { PERF_MONITOR_API_KEY: '' });
+
+        ok(payload);
+        deepStrictEqual(requests, []);
+        deepStrictEqual(warnings, []);
     });
 });

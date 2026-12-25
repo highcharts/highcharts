@@ -3,6 +3,7 @@ import type { BenchResults } from './benchmark.d.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const OUTPUT_PATH = resolve(__dirname, '../../tmp/benchmarks');
 
@@ -78,10 +79,70 @@ function describeRunner() {
 }
 
 /**
- * Collects the last run of both contexts in payload.json. The format belongs to
- * perf-monitor, which defines it in schemas/payload-1.0.json.
+ * Sends the payload to perf-monitor if its address is set. The service replaces
+ * what it already has for the run attempt, so it is safe to try again.
  */
-function publish() {
+async function send(payload: string, { runId, runAttempt }) {
+    const {
+        PERF_MONITOR_API_URL: apiUrl,
+        PERF_MONITOR_API_KEY: apiKey
+    } = process.env;
+
+    if (!apiUrl) {
+        return;
+    }
+    if (!apiKey) {
+        // GitHub gives no secrets to the runs of forks and Dependabot
+        console.log('Not sent, because PERF_MONITOR_API_KEY is not set');
+        return;
+    }
+
+    const url = new URL(`api/perf/runs/${runId}/attempts/${runAttempt}`, apiUrl);
+    let reason: string;
+
+    for (const delay of [0, 1000, 2000]) {
+        await sleep(delay);
+
+        try {
+            const response = await fetch(url, {
+                method: 'PUT',
+                headers: {
+                    authorization: `Bearer ${apiKey}`,
+                    'content-type': 'application/json'
+                },
+                body: payload,
+                // The answer of a login page would look like success
+                redirect: 'manual',
+                signal: AbortSignal.timeout(10000)
+            });
+
+            if (response.ok) {
+                console.log(`Sent to ${url}`);
+                return;
+            }
+
+            // A proxy in front of the service does not answer with JSON
+            const { message = 'no reason given' } =
+                await response.json().catch(() => ({}));
+
+            reason = `The service answered ${response.status}: ${message}`;
+            if (response.status < 500 && response.status !== 429) {
+                break;
+            }
+        } catch ({ name, cause }) {
+            // The message is only "fetch failed", or it quotes an invalid key
+            reason = cause?.message || cause?.code || name;
+        }
+    }
+
+    warn(`Could not send the results. ${reason}`);
+}
+
+/**
+ * Collects the last run of both contexts in payload.json, and sends it. The
+ * format belongs to perf-monitor, which defines it in schemas/payload-1.0.json.
+ */
+async function publish() {
     const versions = [];
     const results = [];
 
@@ -106,22 +167,23 @@ function publish() {
         return;
     }
 
-    const payloadFile = join(OUTPUT_PATH, 'payload.json');
-
-    writeFileSync(payloadFile, JSON.stringify({
+    const source = describeSource(versions[versions.length - 1].measuredAt);
+    const payload = JSON.stringify({
         schemaVersion: '1.0',
-        source: describeSource(versions[versions.length - 1].measuredAt),
+        source,
         versions,
         runner: describeRunner(),
         results
-    }, undefined, 2));
+    }, undefined, 2);
+    const payloadFile = join(OUTPUT_PATH, 'payload.json');
+
+    writeFileSync(payloadFile, payload);
     console.log(`Payload with ${results.length} results saved at ${payloadFile}`);
+    await send(payload, source);
 }
 
 // Monitoring must never fail the job that it reports on
-try {
-    publish();
-} catch (error) {
+publish().catch(error => {
     console.error(error);
     warn(error.message);
-}
+});
