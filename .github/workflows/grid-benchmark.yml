@@ -64,7 +64,17 @@ jobs:
       - name: Benchmark comparison
         run: cd test/ts-node-unit-tests && node --import tsx benchmark-compare.ts
 
+      # Adds payload.json to the artifact, and sends it if the URL is set
+      - name: Publish to perf-monitor
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          PERF_MONITOR_API_URL: ${{ vars.PERF_MONITOR_API_URL }}
+          PERF_MONITOR_API_KEY: ${{ secrets.PERF_MONITOR_API_KEY }}
+        run: cd test/ts-node-unit-tests && node --import tsx benchmark-publish.ts
+
       - name: Store artifacts
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
           name: grid-benchmark-files
