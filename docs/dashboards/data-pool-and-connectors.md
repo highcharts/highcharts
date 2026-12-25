@@ -157,7 +157,7 @@ page. Details are listed in the
 ``` JavaScript
 async function run() {
     const connector = new DataConnector.types.HTMLTable({
-        dataTable: document.querySelector('#table');
+        dataTable: document.querySelector('#table')
     });
     await connector.load();
 }
