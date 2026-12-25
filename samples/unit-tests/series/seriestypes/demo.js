@@ -2,8 +2,10 @@ Object.keys(Highcharts.Series.types).forEach(function (type) {
     if (
         // Don't test indicator series (yet), they have more complex setup
         !('linkedTo' in Highcharts.defaultOptions.plotOptions[type]) &&
-        // Complains about a missing axis
-        type !== 'scatter3d'
+        // Complains about a missing axis (the z axis of a 3D chart)
+        type !== 'scatter3d' &&
+        type !== 'line3d' &&
+        type !== 'spline3d'
     ) {
         QUnit.test(
             `No errors in the console during initialization with no data for

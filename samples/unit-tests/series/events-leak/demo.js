@@ -3,6 +3,8 @@ QUnit.test('#13277: Event listener memory leak', assert => {
         if (
             !('linkedTo' in Highcharts.defaultOptions.plotOptions[type]) &&
             type !== 'scatter3d' &&
+            type !== 'line3d' && // Like scatter3d, needs a z axis
+            type !== 'spline3d' &&
             type !== 'map' &&
             type !== 'mapline' && // Transform error on redraw
             type !== 'contour' // WebGPU not available in Playwright?

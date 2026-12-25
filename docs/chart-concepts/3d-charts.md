@@ -1,14 +1,14 @@
 ---
 description: >-
   Load the 3D module and configure chart rotation, depth, perspective, and
-  frames. Learn how column, pie, scatter, and area series use these settings
-  to display data in three dimensions.
+  frames. Learn how column, pie, scatter, line, spline, and area series use
+  these settings to display data in three dimensions.
 ---
 
 Getting started with Highcharts 3D support
 ===
 
-Highcharts 3D is a Highcharts module providing limited 3D support to charts. It currently allows to create 3D Column charts, 3D Pie charts and 3D Scatter charts.
+Highcharts 3D is a Highcharts module providing limited 3D support to charts. It currently allows to create 3D Column charts, 3D Pie charts, 3D Scatter charts, 3D Line and Spline charts and 3D Area charts.
 
 ### Load the required files.
 
@@ -137,6 +137,22 @@ In addition to x & y coordinates like in a regular [scatter chart](https://highc
 ```
 
 <iframe style="width: 100%; height: 475px;" src="https://www.highcharts.com/samples/embed/highcharts/3d/scatter" allow="fullscreen"></iframe>
+
+3D Line and Spline
+----------
+
+The [line3d](https://api.highcharts.com/highcharts/plotOptions.line3d) series draws a line through points with x, y and z coordinates, and the [spline3d](https://api.highcharts.com/highcharts/plotOptions.spline3d) series draws the same line as a smooth curve, like a regular [spline chart](https://highcharts.com/docs/chart-and-series-types/spline-chart). Points are given as in a 3D scatter chart, and the line joins them in the order they are given, so it can turn back on itself, for example to follow a route or a path in space. The line rotates with the chart.
+
+```js
+series: [{
+    type: 'spline3d',
+    data: [[1, 2, 1], [2, 4, 3], [3, 3, 5]]
+}]
+```
+
+Markers are hidden by default and the line is 2 pixels wide; set `marker.enabled` and `lineWidth` to change this. A point with a `null` y value breaks the line, so one series can draw several separate lines.
+
+<iframe style="width: 100%; height: 550px;" src="https://www.highcharts.com/samples/embed/highcharts/demo/3d-spline" allow="fullscreen"></iframe>
 
 3D Area
 ----------
