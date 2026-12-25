@@ -37,6 +37,10 @@ Optional arguments:
 
 Reports for each test will be output to `tmp/benchmarks/actual/` (or `tmp/benchmarks/base/` depending on the context).
 
+`tmp/benchmarks/versions/` describes what each context measured: the commit, the
+times and the measurement definition. If you change how the benchmarks are
+measured, raise the version in `DEFINITION` in `bench.ts`.
+
 ### Benchmark files
 Goes in `/ts-node-unit-tests/test/benchmarks/`. Tests files should generally
 end with `.bench.ts`.

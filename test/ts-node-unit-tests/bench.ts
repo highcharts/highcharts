@@ -12,6 +12,7 @@ import yargs from 'yargs';
 import * as swc from '@swc/core';
 
 import { starting, finished, success, warn } from '../../tools/libs/log.js';
+import { describeVersion } from './bench-version';
 
 function getStandardDeviation (array: number[]) {
   const n = array.length;
@@ -113,6 +114,15 @@ async function runTestInWorker(testFile: string, size: number): Promise<Benchmar
 
 const ITERATIONS = 15;
 
+/**
+ * How the benchmarks are measured. perf-monitor compares only results with the
+ * same definition. Raise the version in the pull request that changes the
+ * method, for example the number of iterations. A new benchmark is not a new
+ * method. perf-monitor rejects results with a version that it does not know, so
+ * add the new version there first.
+ */
+const DEFINITION = { harness: 'node-jsdom-bench', definitionVersion: 1 };
+
 function quartile (arr: number[], q:number) {
     // Avoid mutating the original array
     const sorted = Array.from(arr).sort((a, b) => a - b);
@@ -192,7 +202,9 @@ async function benchmark(){
         process.exit();
     }
 
-    const reportDir = join(OUTPUT_PATH, typeof context === 'string' ? context : 'actual');
+    const contextName = typeof context === 'string' ? context : 'actual';
+    const reportDir = join(OUTPUT_PATH, contextName);
+    const versionDir = join(OUTPUT_PATH, 'versions');
 
     if (existsSync(BENCH_PATH)) {
         const result = await getDirRecursive(BENCH_PATH);
@@ -204,6 +216,9 @@ async function benchmark(){
 
             return file.includes('.bench.ts');
         });
+
+        const version = describeVersion(DEFINITION);
+        const start = new Date().toISOString();
 
         for (const testFile of testFiles) {
             const testdir = testFile.replace(/[^/]*$/, '').replace(BENCH_PATH, '');
@@ -223,6 +238,18 @@ async function benchmark(){
                 reportDir + testFile.replace(BENCH_PATH, '').replace('.bench.ts', '.json'),
                 JSON.stringify(data, undefined, 2)
             );
+
+            // After every benchmark, because a later one can stop the run
+            if (version) {
+                await mkdir(versionDir, { recursive: true });
+                await writeFile(
+                    join(versionDir, `${contextName}.json`),
+                    JSON.stringify({
+                        ...version,
+                        measuredAt: { start, end: new Date().toISOString() }
+                    }, undefined, 2)
+                );
+            }
 
             testCounter++;
         };

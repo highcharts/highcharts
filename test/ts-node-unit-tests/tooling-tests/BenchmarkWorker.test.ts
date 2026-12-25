@@ -1,5 +1,5 @@
-import { deepStrictEqual, strictEqual, match } from 'node:assert';
-import { spawnSync } from 'node:child_process';
+import { deepStrictEqual, ok, strictEqual, match } from 'node:assert';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -108,13 +108,18 @@ describe('benchmark worker', () => {
     });
 });
 
-async function runCLI(name: string, source: string, args: string[] = []) {
+async function runCLI(
+    name: string,
+    source: string,
+    args: string[] = [],
+    env: NodeJS.ProcessEnv = process.env
+) {
     const root = join(fixtureRoot, name);
     const runner = join(root, 'test/ts-node-unit-tests');
     for (const dir of ['code', 'tools/libs', 'test/ts-node-unit-tests/benchmarks']) {
         await mkdir(join(root, dir), { recursive: true });
     }
-    for (const file of ['bench.ts', 'bench-worker.ts']) {
+    for (const file of ['bench.ts', 'bench-version.ts', 'bench-worker.ts']) {
         await copyFile(resolve(__dirname, '..', file), join(runner, file));
     }
     for (const file of ['log.js', 'time.js']) {
@@ -128,6 +133,7 @@ async function runCLI(name: string, source: string, args: string[] = []) {
         ['--import', 'tsx', join(runner, 'bench.ts'), ...args], {
             cwd: root,
             encoding: 'utf8',
+            env,
             timeout: 10000
         });
     strictEqual(result.error, undefined, result.error?.message);
@@ -207,4 +213,131 @@ describe('benchmark CLI', () => {
             strictEqual(existsSync(report), false);
         });
     }
+});
+
+describe('benchmark version record', () => {
+    const passing = 'export default () => 0;';
+    const committedAt = '2026-12-01T12:00:00+01:00';
+    // Commit hooks run these tests with GIT_* variables, which would point the
+    // git commands below at the repository of the commit.
+    const env: NodeJS.ProcessEnv = {
+        ...Object.fromEntries(Object.entries(process.env)
+            .filter(([key]) => !key.startsWith('GIT_'))),
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+        GIT_COMMITTER_DATE: committedAt
+    };
+    let root = '';
+    let master = '';
+    let head = '';
+    let merge = '';
+
+    function git(...args: string[]): string {
+        return execFileSync('git', args, { cwd: root, encoding: 'utf8', env }).trim();
+    }
+
+    function readVersion(context: string) {
+        return JSON.parse(readFileSync(
+            join(root, `tmp/benchmarks/versions/${context}.json`), 'utf8'
+        ));
+    }
+
+    async function measure(context: string, ...checkout: string[]) {
+        git('checkout', '-q', ...checkout);
+        const { result } = await runCLI(
+            'versions', passing, ['--context', context], env
+        );
+        strictEqual(result.status, 0, result.stderr);
+        return readVersion(context);
+    }
+
+    before(async () => {
+        root = join(fixtureRoot, 'versions');
+        await mkdir(root);
+        git('init', '-q');
+        const tree = git('write-tree');
+        master = git('commit-tree', tree, '-m', 'master');
+        head = git('commit-tree', tree, '-m', 'head', '-p', master);
+        merge = git('commit-tree', tree, '-m', 'merge', '-p', master, '-p', head);
+        // CI fetches a single commit. This file makes git hide its parents.
+        await writeFile(join(root, '.git/shallow'), `${master}\n${merge}\n`);
+        env.GITHUB_REF = 'refs/pull/7/merge';
+        env.GITHUB_SHA = merge;
+    });
+
+    it('has the commit, the times and the definition of the reference', async () => {
+        const before = new Date().toISOString();
+        const { measuredAt: { start, end }, ...version } =
+            await measure('base', '-B', 'master', master);
+        const after = new Date().toISOString();
+
+        ok(before <= start && start < end && end <= after,
+            `${before} <= ${start} < ${end} <= ${after}`);
+        deepStrictEqual(version, {
+            ref: 'master',
+            sha: master,
+            committedAt,
+            context: {
+                harness: 'node-jsdom-bench',
+                definitionVersion: 1,
+                harnessRevision: master,
+                tools: { node: process.versions.node }
+            }
+        });
+    });
+
+    it('has the ref and the parents of the merge commit of a pull request', async () => {
+        const { ref, sha, parents } = await measure('actual', '--detach', merge);
+
+        deepStrictEqual({ ref, sha, parents }, {
+            ref: 'refs/pull/7/merge',
+            sha: merge,
+            parents: [master, head]
+        });
+    });
+
+    it('does not give another commit the ref of the pull request', async () => {
+        const { ref, sha, parents } = await measure('actual', '--detach', head);
+
+        deepStrictEqual({ ref, sha, parents }, {
+            ref: 'HEAD',
+            sha: head,
+            parents: undefined
+        });
+    });
+
+    it('covers the benchmarks that finished before one failed', async () => {
+        git('checkout', '-q', '-B', 'master', master);
+        await mkdir(join(root, 'test/ts-node-unit-tests/benchmarks'), { recursive: true });
+        await writeFile(
+            join(root, 'test/ts-node-unit-tests/benchmarks/a.bench.ts'),
+            'export const config = { sizes: [1] };\n' + passing
+        );
+        const { result } = await runCLI(
+            'versions',
+            'export default () => { throw new Error("benchmark failed"); };',
+            ['--context', 'partial'],
+            env
+        );
+
+        strictEqual(result.status, 1, result.stderr);
+        ok(existsSync(join(root, 'tmp/benchmarks/partial/a.json')));
+        strictEqual(readVersion('partial').sha, master);
+    });
+
+    it('is left out when git fails, without stopping the benchmarks', async () => {
+        const { result, report } = await runCLI(
+            'no-git', passing, [], { ...env, GIT_DIR: 'missing' }
+        );
+
+        strictEqual(result.status, 0, result.stderr);
+        match(result.stdout, /measured version is not recorded/);
+        ok(existsSync(report));
+        strictEqual(
+            existsSync(join(fixtureRoot, 'no-git/tmp/benchmarks/versions')),
+            false
+        );
+    });
 });
