@@ -219,6 +219,7 @@ async function benchmark(){
 
         const version = describeVersion(DEFINITION);
         const start = new Date().toISOString();
+        const benchmarks: string[] = [];
 
         for (const testFile of testFiles) {
             const testdir = testFile.replace(/[^/]*$/, '').replace(BENCH_PATH, '');
@@ -238,6 +239,7 @@ async function benchmark(){
                 reportDir + testFile.replace(BENCH_PATH, '').replace('.bench.ts', '.json'),
                 JSON.stringify(data, undefined, 2)
             );
+            benchmarks.push(testFile.slice(BENCH_PATH.length + 1));
 
             // After every benchmark, because a later one can stop the run
             if (version) {
@@ -246,7 +248,9 @@ async function benchmark(){
                     join(versionDir, `${contextName}.json`),
                     JSON.stringify({
                         ...version,
-                        measuredAt: { start, end: new Date().toISOString() }
+                        measuredAt: { start, end: new Date().toISOString() },
+                        // The report folder can also hold earlier runs
+                        benchmarks
                     }, undefined, 2)
                 );
             }

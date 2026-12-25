@@ -119,7 +119,9 @@ async function runCLI(
     for (const dir of ['code', 'tools/libs', 'test/ts-node-unit-tests/benchmarks']) {
         await mkdir(join(root, dir), { recursive: true });
     }
-    for (const file of ['bench.ts', 'bench-version.ts', 'bench-worker.ts']) {
+    for (const file of [
+        'bench.ts', 'bench-version.ts', 'bench-worker.ts', 'benchmark-publish.ts'
+    ]) {
         await copyFile(resolve(__dirname, '..', file), join(runner, file));
     }
     for (const file of ['log.js', 'time.js']) {
@@ -284,7 +286,8 @@ describe('benchmark version record', () => {
                 definitionVersion: 1,
                 harnessRevision: master,
                 tools: { node: process.versions.node }
-            }
+            },
+            benchmarks: ['fixture #%.bench.ts']
         });
     });
 
@@ -296,6 +299,27 @@ describe('benchmark version record', () => {
             sha: merge,
             parents: [master, head]
         });
+    });
+
+    it('is published with the results that it describes', async () => {
+        await measure('actual', '--detach', merge);
+        const { stdout } = spawnSync(process.execPath,
+            ['--import', 'tsx', 'test/ts-node-unit-tests/benchmark-publish.ts'],
+            { cwd: root, encoding: 'utf8', env });
+        const payloadFile = join(root, 'tmp/benchmarks/payload.json');
+        ok(existsSync(payloadFile), stdout);
+        const { versions, results } = JSON.parse(readFileSync(payloadFile, 'utf8'));
+
+        strictEqual(versions.find(({ role }) => role === 'candidate').sha, merge);
+        deepStrictEqual(
+            results.filter(({ role }) => role === 'candidate')
+                .map(({ test, params, samples }) => ({ test, params, samples })),
+            [{
+                test: 'test/ts-node-unit-tests/benchmarks/fixture #%.bench.ts',
+                params: { size: 1 },
+                samples: Array(15).fill(0)
+            }]
+        );
     });
 
     it('does not give another commit the ref of the pull request', async () => {
@@ -324,7 +348,8 @@ describe('benchmark version record', () => {
 
         strictEqual(result.status, 1, result.stderr);
         ok(existsSync(join(root, 'tmp/benchmarks/partial/a.json')));
-        strictEqual(readVersion('partial').sha, master);
+        const { sha, benchmarks } = readVersion('partial');
+        deepStrictEqual({ sha, benchmarks }, { sha: master, benchmarks: ['a.bench.ts'] });
     });
 
     it('is left out when git fails, without stopping the benchmarks', async () => {

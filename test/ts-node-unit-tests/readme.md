@@ -37,9 +37,13 @@ Optional arguments:
 
 Reports for each test will be output to `tmp/benchmarks/actual/` (or `tmp/benchmarks/base/` depending on the context).
 
-`tmp/benchmarks/versions/` describes what each context measured: the commit, the
-times and the measurement definition. If you change how the benchmarks are
-measured, raise the version in `DEFINITION` in `bench.ts`.
+`tmp/benchmarks/versions/` describes the last run of each context: the commit,
+the benchmarks, the times and the measurement definition. If you change how the
+benchmarks are measured, raise the version in `DEFINITION` in `bench.ts`.
+
+`npx tsx test/ts-node-unit-tests/benchmark-publish.ts` collects the last run of
+both contexts in `tmp/benchmarks/payload.json`, in the format of perf-monitor,
+the internal service for the performance history.
 
 ### Benchmark files
 Goes in `/ts-node-unit-tests/test/benchmarks/`. Tests files should generally
