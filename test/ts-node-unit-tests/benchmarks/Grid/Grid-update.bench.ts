@@ -1,6 +1,7 @@
 import type { BenchmarkContext, BenchmarkResult } from '../../benchmark';
 import { performance } from 'node:perf_hooks';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { setupDOM, mockObservers } from '../../test-utils';
 import { generateGridData } from '../../data-generators';
 
@@ -32,7 +33,9 @@ export default async function benchmarkTest(
     global.MutationObserver = win.MutationObserver;
     
     // Load Grid module
-    let Grid = await import(join(CODE_PATH, '/grid/grid-lite.src.js'));
+    let Grid = await import(
+        pathToFileURL(join(CODE_PATH, '/grid/grid-lite.src.js')).href
+    );
     Grid = Grid.default ?? Grid; // grid factory lives on the default export
 
     if (typeof Grid === 'function') {
