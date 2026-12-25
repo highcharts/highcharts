@@ -560,6 +560,15 @@ function test_tooltip() {
             borderWidth: 10 // #18977
         }
     });
+    Highcharts.chart('container', {
+        tooltip: {
+            split: true,
+            // `false` hides the header label of a split tooltip, #22599
+            formatter: function () {
+                return [false, 'Value: ' + this.y];
+            }
+        }
+    });
 }
 
 /**

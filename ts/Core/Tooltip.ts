@@ -2006,7 +2006,7 @@ namespace Tooltip {
             this: Point,
             tooltip: Tooltip,
             ctx?: Point
-        ): (false|string|Array<string>);
+        ): (false|string|Array<(false|string)>);
     }
 
     export interface PositionerCallbackFunction {
@@ -2103,7 +2103,7 @@ export default Tooltip;
  * Since v12.6.0, the point context passed as an extra argument for arrow
  * functions.
  *
- * @return {false|string|Array<(string|null|undefined)>|null|undefined}
+ * @return {false|string|Array<(false|string|null|undefined)>|null|undefined}
  * Formatted text or false
  */
 
