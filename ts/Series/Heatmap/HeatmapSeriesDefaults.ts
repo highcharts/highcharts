@@ -321,7 +321,10 @@ const HeatmapSeriesDefaults: HeatmapSeriesOptions = {
     pointRange: null, // Dynamically set to colsize by default
 
     tooltip: {
-        pointFormat: '{point.x}, {point.y}: {point.value}<br/>'
+        pointFormat: '{point.category}, ' +
+            '{#if series.yAxis.categories.(point.y)}' +
+            '{series.yAxis.categories.(point.y)}' +
+            '{else}{point.y}{/if}: {point.value}<br/>'
     },
 
     states: {

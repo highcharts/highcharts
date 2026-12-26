@@ -311,7 +311,7 @@ export interface HeatmapSeriesOptions extends ScatterSeriesOptions {
 export interface HeatmapSeriesTooltipOptions
     extends ScatterSeriesTooltipOptions {
     /**
-     * @default '{point.x}, {point.y}: {point.value}<br/>'
+     * @default '{point.category}, {#if series.yAxis.categories.(point.y)}{series.yAxis.categories.(point.y)}{else}{point.y}{/if}: {point.value}<br/>'
      */
     pointFormat?: ScatterSeriesTooltipOptions['pointFormat'];
 }

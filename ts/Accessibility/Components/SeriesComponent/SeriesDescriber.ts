@@ -402,7 +402,12 @@ function getPointArrayMapValueDescription(
 ): string {
     const pre = prefix || '',
         suf = suffix || '',
+        yCategory = point.series.yAxis?.categories?.[point.y ?? -1],
         keyToValStr = function (key: string): string|undefined {
+            if (key === 'y' && yCategory) {
+                return key + ': ' + ('' + yCategory).replace('<br/>', ' ');
+            }
+
             const num = pointNumberToString(
                 point,
                 ((point as any)[key] ?? (point.options as any)[key]
