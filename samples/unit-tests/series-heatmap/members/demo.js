@@ -437,3 +437,45 @@ QUnit.test(
         );
     }
 );
+
+QUnit.test('Tooltip with categories, #25733', assert => {
+    const chart = Highcharts.chart('container', {
+            chart: {
+                type: 'heatmap'
+            },
+            xAxis: {
+                categories: ['Mon', 'Tue']
+            },
+            yAxis: {
+                categories: ['Morning', 'Evening']
+            },
+            series: [{
+                data: [[0, 0, 120], [1, 1, 72], [1, 2, 95]]
+            }]
+        }),
+        series = chart.series[0],
+        getTooltipText = index => series.points[index].tooltipFormatter(
+            series.tooltipOptions.pointFormat
+        );
+
+    assert.strictEqual(
+        getTooltipText(0),
+        'Mon, Morning: 120<br/>',
+        'The tooltip should name the category on both axes'
+    );
+
+    assert.strictEqual(
+        getTooltipText(2),
+        'Tue, 2: 95<br/>',
+        'The tooltip should give the y value when it has no category'
+    );
+
+    chart.xAxis[0].update({ categories: null }, false);
+    chart.yAxis[0].update({ categories: null });
+
+    assert.strictEqual(
+        getTooltipText(1),
+        '1, 1: 72<br/>',
+        'The tooltip should give the values on axes without categories'
+    );
+});

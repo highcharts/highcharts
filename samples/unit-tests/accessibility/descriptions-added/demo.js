@@ -176,3 +176,46 @@ QUnit.test('Describing series which is grouped', function (assert) {
         'Group element has ariaLabel.'
     );
 });
+
+QUnit.test('Point description with y-axis categories, #25733', assert => {
+    const chart = Highcharts.chart('container', {
+            chart: {
+                type: 'heatmap'
+            },
+            tooltip: {
+                valueSuffix: ' units'
+            },
+            xAxis: {
+                categories: ['Mon', 'Tue']
+            },
+            yAxis: {
+                categories: ['Morning', 'Late<br/>evening']
+            },
+            series: [{
+                name: 'Rentals',
+                data: [[0, 0, 120], [1, 1, 72]]
+            }]
+        }),
+        getDescription = index => chart.series[0].points[index].graphic.element
+            .getAttribute('aria-label');
+
+    assert.strictEqual(
+        getDescription(0),
+        'Mon, y: Morning, value: 120 units. Rentals.',
+        'The y category should be described by name, without suffix'
+    );
+
+    assert.strictEqual(
+        getDescription(1),
+        'Tue, y: Late evening, value: 72 units. Rentals.',
+        'Line breaks should be removed from the y category'
+    );
+
+    chart.yAxis[0].update({ categories: null });
+
+    assert.strictEqual(
+        getDescription(0),
+        'Mon, y: 0 units, value: 120 units. Rentals.',
+        'The y value should be described on an axis without categories'
+    );
+});
