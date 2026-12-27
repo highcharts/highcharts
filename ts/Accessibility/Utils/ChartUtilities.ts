@@ -77,8 +77,12 @@ function fireEventOnWrappedOrUnwrappedElement(
 
 /** @internal */
 function getChartTitle(chart: Accessibility.ChartComposition): string {
+    const titleText = chart.options.title.useHTML && chart.title?.element ?
+        chart.title.element.textContent :
+        chart.options.title.text;
+
     return stripHTMLTags(
-        chart.options.title.text ||
+        titleText ||
         chart.langFormat(
             'accessibility.defaultChartTitle', { chart: chart }
         ),
