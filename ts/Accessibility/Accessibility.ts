@@ -60,7 +60,13 @@ import highContrastTheme from './HighContrastTheme.js';
 import defaultOptionsA11Y from './Options/A11yDefaults.js';
 import defaultLangOptions from './Options/LangDefaults.js';
 import copyDeprecatedOptions from './Options/DeprecatedOptions.js';
-import { addEvent, extend, fireEvent, merge } from '../Shared/Utilities.js';
+import {
+    addEvent,
+    extend,
+    fireEvent,
+    merge,
+    wrap
+} from '../Shared/Utilities.js';
 
 /* *
  *
@@ -632,6 +638,46 @@ namespace Accessibility {
                     }
                 );
             });
+
+            wrap(
+                chartProto,
+                'applyDescription',
+                function (
+                    this: ChartComposition,
+                    proceed: Function,
+                    key: Chart.DescriptionKey,
+                    explicitOptions?: Chart.DescriptionOptionsType
+                ): void {
+                    proceed.call(this, key, explicitOptions);
+                    if (this.hasRendered && explicitOptions) {
+                        this.a11yDirty = true;
+                    }
+                }
+            );
+
+            wrap(
+                chartProto,
+                'layOutTitles',
+                function (
+                    this: ChartComposition,
+                    proceed: Function,
+                    redraw?: boolean
+                ): void {
+                    proceed.call(this, redraw);
+                    if (
+                        this.hasRendered &&
+                        redraw !== false &&
+                        this.a11yDirty
+                    ) {
+                        delete this.a11yDirty;
+                        const a11y = this.accessibility;
+                        if (a11y && !a11y.zombie) {
+                            a11y.update();
+                            a11y.components.infoRegions?.onChartRender();
+                        }
+                    }
+                }
+            );
 
             addEvent(
                 PointClass as typeof PointComposition,

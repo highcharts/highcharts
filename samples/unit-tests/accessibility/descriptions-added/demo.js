@@ -176,3 +176,57 @@ QUnit.test('Describing series which is grouped', function (assert) {
         'Group element has ariaLabel.'
     );
 });
+
+QUnit.test('Screen reader title updates on setTitle and respects useHTML filtering', function (assert) {
+    const chart = Highcharts.chart('container', {
+        title: { text: 'Old title' },
+        series: [{ data: [1, 3, 2] }]
+    });
+
+    chart.setTitle({ text: 'New title' });
+
+    const beforeRegion = chart.accessibility.components.infoRegions
+        .screenReaderSections.before.element;
+    assert.strictEqual(
+        beforeRegion.querySelector('h1, h2, h3, h4, h5, h6').textContent,
+        'New title',
+        'Screen reader heading updates after chart.setTitle'
+    );
+    assert.ok(
+        chart.renderTo.getAttribute('aria-label').indexOf('New title') > -1,
+        'Chart container aria-label updates after chart.setTitle'
+    );
+
+    let a11yUpdates = 0;
+    Highcharts.addEvent(chart, 'afterA11yUpdate', function () {
+        a11yUpdates++;
+    });
+    chart.redraw();
+    assert.strictEqual(
+        a11yUpdates,
+        0,
+        'chart.redraw() without title change does not trigger afterA11yUpdate'
+    );
+
+    const htmlChart = Highcharts.chart('container', {
+        title: {
+            text: 'Production <marquee>moving</marquee> <u>under</u> end',
+            useHTML: true
+        },
+        series: [{ data: [1, 3, 2] }]
+    });
+
+    const htmlBeforeRegion = htmlChart.accessibility.components.infoRegions
+        .screenReaderSections.before.element;
+    const expectedText = htmlChart.title.element.textContent;
+    assert.strictEqual(
+        htmlBeforeRegion.querySelector('h1, h2, h3, h4, h5, h6').textContent,
+        expectedText,
+        'Screen reader heading matches sanitized useHTML title'
+    );
+    assert.strictEqual(
+        htmlChart.renderTo.getAttribute('aria-label').indexOf('moving'),
+        -1,
+        'Chart container aria-label omits text from filtered HTML tags'
+    );
+});
