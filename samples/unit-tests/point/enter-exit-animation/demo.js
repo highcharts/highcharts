@@ -262,8 +262,14 @@ QUnit.test('Set extremes with entrance and exit animations', assert => {
                     duration: 100
                 }
             },
+            // The navigator series shouldn't count towards the animation limit
+            // (#25418)
+            navigator: {
+                enabled: true
+            },
             plotOptions: {
                 series: {
+                    animationLimit: 10,
                     minRange: 1
                 }
             }
@@ -316,11 +322,16 @@ QUnit.test('Set extremes with entrance and exit animations', assert => {
 
             const firstPoint = series.points[0],
                 firstPointX = firstPoint.graphic.getBBox().x,
-                firstDataLabelX = firstPoint.dataLabel.x;
+                firstDataLabelX = firstPoint.dataLabel.x,
+                stayingPoint = series.points[4],
+                stayingPointX = stayingPoint.graphic.getBBox().x;
+            let stayingPointMidX;
 
             series.xAxis.setExtremes(2, 6);
 
             setTimeout(() => {
+                stayingPointMidX = stayingPoint.graphic.getBBox().x;
+
                 // Columns don't fade out, the're clipped
                 if (!series.is('column')) {
                     assert.close(
@@ -357,6 +368,13 @@ QUnit.test('Set extremes with entrance and exit animations', assert => {
             }, 50);
 
             setTimeout(() => {
+                const stayingPointEndX = stayingPoint.graphic.getBBox().x;
+                assert.ok(
+                    stayingPointMidX < stayingPointX &&
+                    stayingPointMidX > stayingPointEndX,
+                    `The ${type} remaining point should animate to its new ` +
+                    'position (#25418)'
+                );
 
                 // Next type
                 shiftAndRun();
