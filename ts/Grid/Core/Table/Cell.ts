@@ -35,6 +35,18 @@ import Templating from '../../../Core/Templating.js';
 import { fireEvent } from '../../../Shared/Utilities.js';
 import { applyTrackedStyles, applyUserClassNames } from '../GridUtils.js';
 
+/**
+ * Row and column offsets for keyboard navigation.
+ *
+ * @internal
+ */
+export const changeFocusKeys: Record<string, [number, number]> = {
+    ArrowDown: [1, 0],
+    ArrowUp: [-1, 0],
+    ArrowLeft: [0, -1],
+    ArrowRight: [0, 1]
+};
+
 
 /* *
  *
@@ -238,13 +250,6 @@ abstract class Cell {
             }
 
             return Math.max(level, header.levels) - header.rows.length - 1;
-        };
-
-        const changeFocusKeys: Record<typeof e.key, [number, number]> = {
-            ArrowDown: [1, 0],
-            ArrowUp: [-1, 0],
-            ArrowLeft: [0, -1],
-            ArrowRight: [0, 1]
         };
 
         const dir = changeFocusKeys[e.key];
