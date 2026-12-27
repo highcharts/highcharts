@@ -177,7 +177,7 @@ QUnit.test('Describing series which is grouped', function (assert) {
     );
 });
 
-QUnit.test('Screen reader title updates on setTitle and respects useHTML filtering', function (assert) {
+QUnit.test('Screen reader title updates on setTitle', function (assert) {
     const chart = Highcharts.chart('container', {
         title: { text: 'Old title' },
         series: [{ data: [1, 3, 2] }]
