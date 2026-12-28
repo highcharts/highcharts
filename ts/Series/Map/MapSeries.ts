@@ -435,7 +435,12 @@ class MapSeries extends ScatterSeries {
 
                     if (
                         graphic?.['stroke-width'] &&
-                        (strokeWidth = this.getStrokeWidth(point.options))
+                        (strokeWidth = this.getStrokeWidth(point.options) ?? (
+                            // Dashed points get the series width in
+                            // pointAttribs (#25780)
+                            series.options.dashStyle &&
+                            this.getStrokeWidth(series.options)
+                        ))
                     ) {
                         graphic.attr({
                             'stroke-width': strokeWidth / scale
