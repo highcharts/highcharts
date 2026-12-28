@@ -697,7 +697,9 @@ class MapSeries extends ScatterSeries {
         } else {
             delete attr['stroke-width'];
         }
-        attr['stroke-linecap'] = attr['stroke-linejoin'] = this.options.linecap;
+        attr['stroke-linejoin'] = this.options.linecap;
+        // Round linecaps fill the gaps of a dashed stroke (#25780)
+        attr['stroke-linecap'] = attr.dashstyle ? 'butt' : this.options.linecap;
 
         return attr;
     }
