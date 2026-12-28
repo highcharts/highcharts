@@ -292,7 +292,7 @@
 
     // Scale the pies with the chart width when the chart is resized
     let pieChartWidth = chart.chartWidth;
-    Highcharts.addEvent(chart, 'redraw', function () {
+    Highcharts.addEvent(chart, 'beforeRedraw', function () {
         if (this.chartWidth !== pieChartWidth) {
             pieChartWidth = this.chartWidth;
             this.series.forEach(series => {
@@ -302,9 +302,8 @@
                     }, false);
                 }
             });
-            this.redraw();
         }
-    });
+    }, { order: -1 });
 
     // Only redraw once all pies have been added
     chart.redraw();
