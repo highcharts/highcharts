@@ -164,9 +164,9 @@ const eventsData = [{
     }
 }, {
     x: -6161160920000,
-    name: 'Boring mahcine',
+    name: 'Boring machine',
     custom: {
-        details: 'Invented by John Wilkinson, the boring mahcine is ' +
+        details: 'Invented by John Wilkinson, the boring machine is ' +
             'considered by some to be the first machine tool.'
     }
 }, {
@@ -225,7 +225,7 @@ const eventsData = [{
     }
 }, {
     x: -3699711320000,
-    name: 'Dirigable airship',
+    name: 'Dirigible airship',
     custom: {
         details: 'Henri Giffard becomes the first person to make a manned, ' +
             'controlled and powered flight using a dirigible.'
@@ -333,7 +333,7 @@ const eventsData = [{
     }
 }, {
     x: -1774434730000,
-    name: 'Karplan turbine',
+    name: 'Kaplan turbine',
     custom: {
         details: 'The Kaplan turbine is a propeller-type water turbine which ' +
             'has adjustable blades. It was developed in 1913 by Austrian ' +
@@ -478,7 +478,7 @@ const eventsData = [{
             'itch. Since its launch in 2009, Highcharts has remained the ' +
             'secure choice for cutting-edge charting tools in a highly ' +
             'competitive data visualization market. Later in 2011, the first ' +
-            'version og Highcharts Stock was released.'
+            'version of Highcharts Stock was released.'
     }
 }, {
     x: 1476019670000,
