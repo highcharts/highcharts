@@ -6,7 +6,7 @@
 
     Highcharts.getJSON('https://www.highcharts.com/samples/data/world-population-density.json', function (data) {
 
-        // Prevent logarithmic errors in color calulcation
+        // Prevent logarithmic errors in color calculation
         data.forEach(function (p) {
             p.value = (p.value < 1 ? 1 : p.value);
         });

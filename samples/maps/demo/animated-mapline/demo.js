@@ -89,7 +89,6 @@
         series: [
             {
                 data,
-                keys: ['hc-key', 'color', 'info'],
                 name: 'Coffee'
             },
             {

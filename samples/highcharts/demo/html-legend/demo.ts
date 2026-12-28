@@ -2,6 +2,9 @@ declare namespace Highcharts {
     interface ExtendedSeries {
         keepProps: string[];
     }
+    interface Chart {
+        highlightRow?: () => void;
+    }
     interface Series {
         tr?: HTMLElement;
         trRefresh?: boolean;
@@ -30,7 +33,7 @@ declare namespace Highcharts {
 
         // Function to update the tooltip and legend row styles based on hover
         // state
-        const highlightRow = () => {
+        const highlightRow = this.highlightRow = () => {
             const valueSuffix =
                 this.options.plotOptions.series.custom.valueSuffix,
                 name = this.options.plotOptions.series.custom.name;
@@ -142,10 +145,20 @@ declare namespace Highcharts {
                 delete s.trRefresh;
             }
         });
+    });
 
-        // Also update highlight when hovering over the point and series
-        addEvent(Point, 'mouseOver', highlightRow);
-        addEvent(Series, 'mouseOut', highlightRow);
+    // Also update highlight when hovering over the point and series
+    addEvent(Point, 'mouseOver', function () {
+        this.series.chart.highlightRow?.();
+    });
+
+    addEvent(Series, 'mouseOut', function () {
+        this.chart.highlightRow?.();
+    });
+
+    // Remove the legend rows when the chart is destroyed
+    addEvent(Chart, 'destroy', function () {
+        this.series.forEach(s => s.tr?.remove());
     });
 
     addEvent(Series, 'remove', function () {
