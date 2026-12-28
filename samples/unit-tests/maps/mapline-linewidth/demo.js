@@ -73,5 +73,32 @@ QUnit.test(
             'Line width set on point in mapline should scale down on zoom, ' +
             '#18166.'
         );
+
+        chart.series[1].update({
+            dashStyle: 'ShortDash'
+        });
+
+        assert.strictEqual(
+            chart.series[1].points[0].graphic.attr('stroke-linecap'),
+            'butt',
+            'Dashed mapline should not have round linecaps that fill the ' +
+            'gaps, #25780.'
+        );
+
+        chart.series[1].setData([{
+            path: [
+                ['M', 400, 50],
+                ['L', -200, 50]
+            ]
+        }]);
+        chart.mapView.zoomBy(1);
+
+        assert.close(
+            chart.series[1].points[0].graphic['stroke-width'] *
+                chart.mapView.getSVGTransform().scaleX,
+            1,
+            0.0000000001,
+            'Dashed mapline should keep its line width on zoom, #25780.'
+        );
     }
 );

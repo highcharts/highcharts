@@ -435,7 +435,12 @@ class MapSeries extends ScatterSeries {
 
                     if (
                         graphic?.['stroke-width'] &&
-                        (strokeWidth = this.getStrokeWidth(point.options))
+                        (strokeWidth = this.getStrokeWidth(point.options) ?? (
+                            // Dashed points get the series width in
+                            // pointAttribs (#25780)
+                            series.options.dashStyle &&
+                            this.getStrokeWidth(series.options)
+                        ))
                     ) {
                         graphic.attr({
                             'stroke-width': strokeWidth / scale
@@ -697,7 +702,9 @@ class MapSeries extends ScatterSeries {
         } else {
             delete attr['stroke-width'];
         }
-        attr['stroke-linecap'] = attr['stroke-linejoin'] = this.options.linecap;
+        attr['stroke-linejoin'] = this.options.linecap;
+        // Round linecaps fill the gaps of a dashed stroke (#25780)
+        attr['stroke-linecap'] = attr.dashstyle ? 'butt' : this.options.linecap;
 
         return attr;
     }
