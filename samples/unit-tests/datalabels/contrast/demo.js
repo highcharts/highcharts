@@ -221,6 +221,30 @@ QUnit.test(
             `When chart background is 'transparent', data label color should
             fall back to black (#transparent-contrast).`
         );
+
+        chart.series[0].update({
+            color: 'color-mix(in srgb, #2caffe 30%, transparent)',
+            dataLabels: {
+                inside: true,
+                backgroundColor: 'contrast'
+            }
+        });
+
+        const label = chart.series[0].points[0].dataLabel;
+
+        assert.strictEqual(
+            window.getComputedStyle(label.text.element).fill,
+            'color(srgb 0 0 0)',
+            `Contrast color should be opaque when the point color is
+            semi-transparent and can't be parsed (#25782).`
+        );
+
+        assert.strictEqual(
+            window.getComputedStyle(label.box.element).fill,
+            'color(srgb 1 1 1)',
+            `Contrast background should be opaque when the point color is
+            semi-transparent and can't be parsed (#25782).`
+        );
     }
 );
 
