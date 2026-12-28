@@ -36,8 +36,8 @@ const cars = [{
         to: today + 1 * day
     }, {
         rentedTo: 'Linda Jackson',
-        from: today - 2 * day,
-        to: today + 1 * day
+        from: today + 1 * day,
+        to: today + 2 * day
     }, {
         rentedTo: 'Robert Sailor',
         from: today + 2 * day,
@@ -97,7 +97,6 @@ const cars = [{
 const series = cars.map(function (car, i) {
     const data = car.deals.map(function (deal) {
         return {
-            id: 'deal-' + i,
             rentedTo: deal.rentedTo,
             start: deal.from,
             end: deal.to,
