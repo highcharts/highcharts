@@ -65,6 +65,28 @@ class Line3DSeries extends Scatter3DSeries {
 
     public options!: Line3DSeriesOptions;
 
+    /* *
+     *
+     *  Functions
+     *
+     * */
+
+    /**
+     * The k-d-tree used for hovering searches on `clientX`, which
+     * `Series.translate()` sets from the flat `plotX` before the 3D projection
+     * moves `plotX`. Copy the projected `plotX` back, so the tooltip picks the
+     * point under the mouse in a rotated chart.
+     *
+     * @internal
+     */
+    public translate(): void {
+        super.translate();
+
+        for (const point of this.points) {
+            point.clientX = point.plotX;
+        }
+    }
+
 }
 
 /* *
@@ -76,8 +98,8 @@ class Line3DSeries extends Scatter3DSeries {
 extend(Line3DSeries.prototype, {
 
     // Unlike scatter3d, use the k-d-tree, so the line can be hovered between
-    // points. The tree uses plotX and plotY, which are the projected 3D
-    // positions.
+    // points. The tree uses clientX and plotY, the projected 3D positions (see
+    // translate).
     directTouch: false,
 
     // Scatter tracks its markers only, and line3d hides them. Track the line

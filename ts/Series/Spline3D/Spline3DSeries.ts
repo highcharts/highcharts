@@ -20,10 +20,13 @@
  *
  * */
 
+import type Line3DSeriesOptions from '../Line3D/Line3DSeriesOptions';
+import type Point from '../../Core/Series/Point';
+import type SVGPath from '../../Core/Renderer/SVG/SVGPath';
+
 import Line3DSeries from '../Line3D/Line3DSeries.js';
 import SeriesRegistry from '../../Core/Series/SeriesRegistry.js';
-import SplineSeries from '../Spline/SplineSeries.js';
-import { extend } from '../../Shared/Utilities.js';
+import { isNumber, merge } from '../../Shared/Utilities.js';
 
 /* *
  *
@@ -39,26 +42,74 @@ import { extend } from '../../Shared/Utilities.js';
  *
  * @augments Highcharts.seriesTypes.line3d
  */
-class Spline3DSeries extends Line3DSeries {}
+class Spline3DSeries extends Line3DSeries {
 
-/* *
- *
- *  Class Prototype
- *
- * */
+    /* *
+     *
+     *  Static Properties
+     *
+     * */
 
-interface Spline3DSeries {
+    // An own copy, so plotOptions.spline3d and plotOptions.line3d are separate
+    // objects and setting one doesn't change the other.
     /** @internal */
-    getPointSpline: SplineSeries['getPointSpline'];
+    public static defaultOptions: Line3DSeriesOptions = merge(
+        Line3DSeries.defaultOptions
+    );
+
+    /* *
+     *
+     *  Functions
+     *
+     * */
+
+    /**
+     * The curve from the previous point to this one, a Catmull-Rom spline on
+     * the projected positions. The spline series assumes x grows from point
+     * to point, which a 3D path doesn't: the tangent here follows the path
+     * in any direction, so a line that turns back on itself stays smooth.
+     * Without a valid neighbour (the ends of the line, or a gap) the curve
+     * ends straight towards the next point.
+     *
+     * The line series calls this for each point after the first of a run.
+     *
+     * @internal
+     */
+    public getPointSpline(
+        points: Array<Point>,
+        point: Point,
+        i: number
+    ): SVGPath.CurveTo {
+        const isValid = (p?: Point): p is Point => (
+                !!p &&
+                !p.isNull &&
+                isNumber(p.plotX) &&
+                isNumber(p.plotY)
+            ),
+            p1 = points[i - 1],
+            p0 = isValid(points[i - 2]) ? points[i - 2] : p1,
+            p3 = isValid(points[i + 1]) ? points[i + 1] : point,
+            x0 = p0.plotX || 0,
+            y0 = p0.plotY || 0,
+            x1 = p1.plotX || 0,
+            y1 = p1.plotY || 0,
+            x2 = point.plotX || 0,
+            y2 = point.plotY || 0,
+            x3 = p3.plotX || 0,
+            y3 = p3.plotY || 0;
+
+        return [
+            'C',
+            x1 + (x2 - x0) / 6,
+            y1 + (y2 - y0) / 6,
+            x2 - (x3 - x1) / 6,
+            y2 - (y3 - y1) / 6,
+            x2,
+            y2
+        ];
+    }
+
 }
-
-extend(Spline3DSeries.prototype, {
-
-    // Reuse the curve of the spline series. The line series calls
-    // getPointSpline for each point when the series has it.
-    getPointSpline: SplineSeries.prototype.getPointSpline
-
-});
 
 /* *
  *
