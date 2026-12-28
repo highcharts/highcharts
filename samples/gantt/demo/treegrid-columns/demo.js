@@ -123,8 +123,8 @@ Highcharts.addEvent(Highcharts.Axis, 'foundExtremes', e => {
                     color: axis.options.custom.weekendBackground
                 };
 
-                if (!axis.plotBands.find(
-                    pb => pb.options.from === plotBand.from
+                if (!axis.options.plotBands?.some(
+                    pb => pb.from === plotBand.from
                 )) {
                     axis.addPlotBand(plotBand);
                 }
