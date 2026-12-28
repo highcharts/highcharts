@@ -1,0 +1,10 @@
+---
+name: 3D spline chart
+authors:
+  - Mustapha Mekhatria
+js_wrap: b
+tags:
+  - Highcharts demo
+categories:
+  - 3D charts
+...

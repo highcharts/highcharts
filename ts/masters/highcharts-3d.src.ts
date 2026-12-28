@@ -24,6 +24,8 @@ import ZAxis from '../Core/Axis/ZAxis.js';
 import Column3DComposition from '../Series/Column3D/Column3DComposition.js';
 import Pie3DSeries from '../Series/Pie3D/Pie3DSeries.js';
 import '../Series/Scatter3D/Scatter3DSeries.js';
+import '../Series/Line3D/Line3DSeries.js';
+import '../Series/Spline3D/Spline3DSeries.js';
 const G: AnyRecord = Highcharts;
 // Compositions
 Area3DSeries.compose(G.Series.types.area);
