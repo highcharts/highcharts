@@ -1089,6 +1089,82 @@ QUnit.test(
     }
 );
 
+QUnit.test('Rotated HTML plot line labels (#25767)', assert => {
+    const plotLine = (value, useHTML, allowOverlap = false) => ({
+            value,
+            width: 1,
+            label: { text: 'Event', rotation: 90, useHTML, allowOverlap }
+        }),
+        chart = Highcharts.chart('container', {
+            chart: { animation: false, width: 600 },
+            xAxis: {
+                min: 0,
+                max: 10,
+                plotLines: [
+                    plotLine(2, true),
+                    plotLine(5, true),
+                    plotLine(5, true),
+                    plotLine(8, false)
+                ]
+            },
+            series: [{ data: [[0, 1], [10, 2]] }]
+        }),
+        axis = chart.xAxis[0],
+        opacities = () => axis.plotLines.map(line => line.label.opacity);
+
+    assert.deepEqual(
+        opacities(),
+        [1, 1, 0, 1],
+        'Only the overlapping HTML label is hidden'
+    );
+
+    axis.plotLines[2].update({ value: 6 });
+    chart.redraw();
+    assert.deepEqual(
+        opacities(),
+        [1, 1, 1, 1],
+        'The previously hidden HTML label reappears after moving'
+    );
+
+    axis.addPlotLine(plotLine(5, true, true));
+    chart.redraw();
+    assert.deepEqual(
+        opacities(),
+        [1, 1, 1, 1, 1],
+        'The label with allowOverlap stays visible'
+    );
+
+    axis.addPlotLine(plotLine(2, false));
+    chart.redraw();
+    assert.deepEqual(
+        opacities(),
+        [1, 1, 1, 1, 1, 0],
+        'An overlapping SVG label is hidden behind an HTML label'
+    );
+
+    // Allow the alignment to animate, but use its destination for overlap.
+    chart.update({ chart: { animation: { duration: 100 } } });
+    axis.plotLines[2].update({ value: 5 });
+    chart.redraw();
+    assert.notStrictEqual(
+        axis.plotLines[2].label.x,
+        axis.plotLines[2].label.alignAttr.x,
+        'The HTML label has not reached its destination yet'
+    );
+    assert.strictEqual(
+        axis.plotLines[2].label.newOpacity,
+        0,
+        'A label moving into overlap is hidden'
+    );
+    axis.plotLines[2].update({ value: 7 });
+    chart.redraw();
+    assert.strictEqual(
+        axis.plotLines[2].label.newOpacity,
+        1,
+        'A label moving away from overlap is shown'
+    );
+});
+
 QUnit.test(
     'Soft update',
     assert => {
