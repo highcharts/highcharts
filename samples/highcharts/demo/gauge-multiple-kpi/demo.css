@@ -21,9 +21,13 @@ body {
 
 .highcharts-figure,
 .highcharts-data-table table {
-    min-width: 380px;
+    min-width: 320px;
     max-width: 600px;
     margin: 0 auto;
+}
+
+.highcharts-data-table {
+    overflow-x: auto;
 }
 
 .highcharts-data-table table {
