@@ -67,6 +67,7 @@ export interface Uniforms {
     paint: number;
     symbol: number;
     reach: number;
+    originFrac: [number, number];
 }
 
 /* *
@@ -76,10 +77,10 @@ export interface Uniforms {
  * */
 
 /**
- * A hundred and fifty-two bytes of content, rounded up because a struct
- * in the uniform address space takes an alignment of 16.
+ * A hundred and sixty-eight bytes of content, rounded up because a
+ * struct in the uniform address space takes an alignment of 16.
  */
-export const UNIFORM_BYTES = 160;
+export const UNIFORM_BYTES = 176;
 
 /** Bytes per zone: a vec4f color and a value, at vec4f alignment. */
 const ZONE_BYTES = 32;
@@ -318,6 +319,8 @@ abstract class GPURenderer {
         ints[37] = u.paint;
         ints[38] = u.symbol;
         floats[39] = u.reach;
+        floats[40] = u.originFrac[0];
+        floats[41] = u.originFrac[1];
 
         GPUContext.device!.queue.writeBuffer(target, 0, bytes);
     }
@@ -459,26 +462,40 @@ abstract class GPURenderer {
     }
 
     /**
-     * Upload where each block sits above the lower end of the domain.
+     * Upload where each block sits above the lower end of the domain,
+     * and report what an f32 could not carry of that lower end.
      *
      * The subtraction happens here, in double precision, rather than in
      * the shader: cancelling two large floats there relies on the
      * compiler keeping the order of the additions, which it is free not
      * to do, and a reassociated sum loses every digit the split was
      * meant to save.
+     *
+     * What is taken off here is the domain minimum rounded to a value an
+     * f32 holds exactly, not the minimum itself. Where a column carries
+     * its values whole, as an f32 column does, the origins are zero and
+     * the minimum would be subtracted in full: at nine million the f32
+     * grid is a whole unit wide, so the fraction of the axis minimum
+     * would be lost and the series would sit beside its own axis. The
+     * remainder goes to the shader instead, which takes it off once the
+     * large parts have cancelled.
      * @internal
      */
-    protected placeOrigins(xMin: number, yMin: number): void {
+    protected placeOrigins(xMin: number, yMin: number): [number, number] {
         const data = this.originData,
             originX = this.blockOriginX,
-            originY = this.blockOriginY;
+            originY = this.blockOriginY,
+            baseX = Math.fround(xMin),
+            baseY = Math.fround(yMin);
 
         for (let b = 0; b < originX.length; b++) {
-            data[b * 2] = originX[b] - xMin;
-            data[b * 2 + 1] = originY[b] - yMin;
+            data[b * 2] = originX[b] - baseX;
+            data[b * 2 + 1] = originY[b] - baseY;
         }
 
         GPUContext.device!.queue.writeBuffer(this.originBuffer!, 0, data);
+
+        return [xMin - baseX, yMin - baseY];
     }
 
     /**
@@ -1065,9 +1082,27 @@ abstract class GPURenderer {
         this.originData = new Float32Array(blocks * 2);
         this.blockMin = blockMin;
         this.blockMax = blockMax;
-        // No origins are subtracted, so an offset is the value itself;
-        // the spread says nothing here and is left at zero.
-        this.spread.x = this.spread.y = 0;
+
+        // The origins are zero here, so what the buffer holds is the
+        // value itself and the magnitude the f32 grid is read at is the
+        // largest of them. Reporting zero instead would say the series
+        // is perfectly placed, which is the one thing this measures.
+        // The x column is sorted, so its ends bound it.
+        let widest = 0;
+
+        for (let b = 0; b < blocks; b++) {
+            widest = Math.max(
+                widest,
+                Math.abs(blockMin[b]),
+                Math.abs(blockMax[b])
+            );
+        }
+
+        this.spread.x = Math.max(
+            Math.abs(xData[0]),
+            Math.abs(xData[length - 1])
+        );
+        this.spread.y = widest;
         this.count = length;
         this.sourceX = xData;
         this.sourceY = yData;

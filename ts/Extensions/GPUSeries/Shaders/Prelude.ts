@@ -100,6 +100,10 @@ struct U {
     // A mitered corner carries the outline further out than the radius
     // and the stroke alone, so the host works this out per symbol.
     reach     : f32,
+    // What the origins could not carry of the domain minimum. They hold
+    // its distance from a value an f32 represents exactly, and this is
+    // the remainder, small enough to subtract without loss.
+    originFrac: vec2f,
 };
 
 // A band of the y domain, up to its value. The last one has no bound and
@@ -124,8 +128,14 @@ struct Zone {
 @group(0) @binding(5) var<storage, read> ys : array<f32>;
 
 // Where a point sits above the lower end of the domain, in domain units.
+//
+// The sum cancels two values an f32 holds exactly, so it is itself
+// exact whatever order the compiler settles on, and what it leaves is
+// small. Only then is the remainder of the domain minimum taken off,
+// which keeps a deep zoom accurate where the column carries values too
+// large for an f32 to separate finely.
 fn offsetAt(i : u32) -> vec2f {
-    let d = origins[i >> BLOCK_SHIFT] + vec2f(xs[i], ys[i]);
+    let d = origins[i >> BLOCK_SHIFT] + vec2f(xs[i], ys[i]) - u.originFrac;
 
     if (u.ordSlope != 0.0) {
         return vec2f(u.ordSlope * f32(i) + u.ordOffset, d.y);

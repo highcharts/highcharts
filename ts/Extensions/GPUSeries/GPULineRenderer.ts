@@ -451,7 +451,7 @@ class GPULineRenderer extends GPURenderer {
             height = this.surface.height,
             step = series.stepMode();
 
-        this.placeOrigins(xMin, yMin);
+        const originFrac = this.placeOrigins(xMin, yMin);
 
         // Both ends come from the axis, so a reversed one needs no case
         // of its own: it returns them the other way round and the scale
@@ -491,7 +491,8 @@ class GPULineRenderer extends GPURenderer {
                 paint: (marker.fillColor ? 1 : 0) +
                     (marker.lineColor ? 2 : 0),
                 symbol,
-                reach: reach * ratio
+                reach: reach * ratio,
+                originFrac
             },
             scaleX = (xHigh - xLow) / spanX,
             scaleY = (yHigh - yLow) / spanY;

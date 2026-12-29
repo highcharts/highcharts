@@ -268,4 +268,66 @@ test.describe('GPU series rendering', () => {
         expect(found.y).toBe(50);
     });
 
+    /**
+     * An `f32` column is copied to the card whole, so its block origins
+     * are zero and the whole of the domain minimum is subtracted on the
+     * device. Where the values are large that subtraction is where the
+     * precision goes: at nine million the f32 grid is a unit wide, so
+     * the fraction of a dragged axis minimum rounds away and the series
+     * sits beside its own axis. It was 21 px out before the remainder
+     * was carried separately.
+     */
+    test('places f32 columns against a fractional axis minimum',
+        async ({ page }) => {
+            // Past 2^23 an f32 cannot hold a fraction at all, which is
+            // where the axis minimum loses its own. The magnitude is
+            // what matters, not the row count, so the column starts
+            // high and stays short.
+            const base = 9e6,
+                rows = 5e4,
+                from = base + 100.37,
+                span = 20;
+
+            const chart = await createGPUChart(page, {
+                series: [{ type: 'gpuline' } as any]
+            }, { css: CSS });
+
+            // Flat but for one spike, so the apex is the only ink at
+            // that height: a shifted series leaves the probe empty
+            // rather than landing on some other part of the line.
+            const where = await chart.evaluate((c, [start, n, lo, width]): {
+                x: number;
+                y: number;
+            } => {
+                const x = new Float32Array(n),
+                    y = new Float32Array(n),
+                    apex = Math.ceil(lo - start) + 10;
+
+                for (let i = 0; i < n; i++) {
+                    x[i] = start + i;
+                    y[i] = i === apex ? 90 : 10;
+                }
+
+                const series = c.series[0];
+
+                series.update({
+                    lineWidth: 2,
+                    dataTable: { columns: { x, y } }
+                } as any, true);
+                c.xAxis[0].setExtremes(lo, lo + width);
+
+                return {
+                    x: c.plotLeft + series.xAxis.toPixels(start + apex, true),
+                    y: c.plotTop + series.yAxis.toPixels(90, true)
+                };
+            }, [base, rows, from, span] as const);
+
+            await captureChart(page);
+
+            expect(
+                await inkAt(page, where.x, where.y, TOLERANCE),
+                'the line is drawn where the axis puts the row'
+            ).toBeGreaterThan(0);
+        });
+
 });
