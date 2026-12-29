@@ -96,6 +96,29 @@ General styling for all series. To apply styling to only a specific series type,
 See [cursor demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/series-cursor/), [dashstyle demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/series-dashstyle/), [pie series demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/pie-point/), [polygon series demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/polygon/), [waterfall series demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/waterfall/).
 
 ```
+.highcharts-series-hover
+.highcharts-series-inactive
+```
+
+Use these to change how the series look while one of them is hovered, for example to highlight the hovered series or to show its data labels. When the mouse is over a series or its legend item, that series gets `.highcharts-series-hover` and the other series get `.highcharts-series-inactive`. The class names are also added to the data labels and markers of each series, so these can be styled separately, for example with `.highcharts-data-labels.highcharts-series-hover`. Replaces [plotOptions.series.states.inactive.opacity](https://api.highcharts.com/highcharts/plotOptions.series.states.inactive.opacity).
+
+For example, to show the data labels of a series only while it is hovered, enable [dataLabels](https://api.highcharts.com/highcharts/plotOptions.series.dataLabels.enabled) and add the CSS below. It works with and without styled mode. The `.highcharts-legend-series-active` selector is only needed in styled mode, where _highcharts.css_ would otherwise show the data labels of the other series at 0.2 opacity while a legend item is hovered.
+
+```css
+.highcharts-data-labels,
+.highcharts-legend-series-active .highcharts-data-labels:not(.highcharts-series-hover) {
+    opacity: 0;
+    transition: opacity 200ms;
+}
+
+.highcharts-data-labels.highcharts-series-hover {
+    opacity: 1;
+}
+```
+
+See [data labels on hover demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/series-datalabels-hover/), [stacked and grouped column demo](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/demo/column-stacked-and-grouped/).
+
+```
 .highcharts-graph
 ```
 
@@ -496,6 +519,13 @@ Styles for each individual legend item. Replaces [legend.itemStyle](https://api
 A legend item for a hidden series or point. Replaces [legend.itemHiddenStyle](https://api.highcharts.com/highcharts/legend.itemHiddenStyle).
 
 [Demo of legend styling](https://jsfiddle.net/gh/get/library/pure/highcharts/highcharts/tree/master/samples/highcharts/css/legend/).
+
+```
+.highcharts-legend-series-active
+.highcharts-legend-point-active
+```
+
+Use these to style the chart while a legend item is hovered. The class name is added to the whole chart, on the root _svg_ element. `.highcharts-legend-series-active` is used when the legend lists series, and `.highcharts-legend-point-active` when it lists points, as in a pie chart. _highcharts.css_ uses them to dim the other series or points. Combine them with `.highcharts-series-hover` to style something on legend hover only. For example, `.highcharts-legend-series-active .highcharts-data-labels.highcharts-series-hover` matches the data labels of a series while its legend item is hovered, but not while the series itself is hovered.
 
 ```
 .highcharts-legend-navigation

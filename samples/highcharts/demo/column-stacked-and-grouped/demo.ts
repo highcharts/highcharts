@@ -40,6 +40,10 @@ Highcharts.chart('container', {
             stacking: 'normal',
             dataMapping: {
                 name: 'Medal'
+            },
+            // Shown only on series hover, see demo.css
+            dataLabels: {
+                enabled: true
             }
         }
     },
