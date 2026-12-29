@@ -1155,7 +1155,7 @@ function translatePoints(chart: Chart): boolean {
             Record<string, SeriesDragDropPropsObject>,
         delta: Record<string, number> = {};
 
-    if (data.updateProp || chart.inverted || !series.dragDropTranslate) {
+    if (data.updateProp || chart.inverted || !series.is('xrange')) {
         return false;
     }
 

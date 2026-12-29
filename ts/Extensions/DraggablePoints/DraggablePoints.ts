@@ -89,8 +89,6 @@ declare module '../../Core/Series/SeriesBase' {
         /** @requires modules/draggable-points */
         dragDropProps?: (Record<string, Partial<SeriesDragDropPropsObject>>|null);
         /** @requires modules/draggable-points */
-        dragDropTranslate?: boolean;
-        /** @requires modules/draggable-points */
         getGuideBox(points: Array<Point>): SVGElement;
     }
 }
@@ -448,11 +446,6 @@ function compose(
                 seriesTypes[seriesType].prototype.dragDropProps =
                     (DragDropProps as AnyRecord)[seriesType];
             }
-        }
-
-        // Moving an xrange point only shifts its graphic
-        if (seriesTypes.xrange) {
-            seriesTypes.xrange.prototype.dragDropTranslate = true;
         }
 
         // Don't support certain series types
