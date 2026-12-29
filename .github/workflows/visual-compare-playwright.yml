@@ -28,7 +28,6 @@ on:
       - 'package-lock.json'
       - 'tsconfig.json'
       - 'tests/package.json'
-      - 'tests/package-lock.json'
       - 'tools/docs-preview/package.json'
       - 'tools/gulptasks/update-pr-testresults.js'
       - 'tools/gulptasks/lib/visualReviewApi.js'
@@ -88,7 +87,6 @@ jobs:
             tests/setup-build-utils.mts \
             tests/setup-visual.mts \
             tests/package.json \
-            tests/package-lock.json \
             tests/tsconfig.json \
             tests/utils.ts \
             tools/docs-preview/package.json \
@@ -112,9 +110,7 @@ jobs:
         with:
           node-version: 'lts/*'
           cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            tests/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install reference toolchain
         run: npm ci
@@ -145,7 +141,6 @@ jobs:
             package.json \
             package-lock.json \
             tests/package.json \
-            tests/package-lock.json \
             tools/docs-preview/package.json
 
       # npm ci runs clean, so restore the build only after installation.
