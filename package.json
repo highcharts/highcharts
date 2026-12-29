@@ -160,10 +160,15 @@
     },
     "sanitize-html": "2.18.2",
     "gulp-jsdoc3": {
-      "jsdoc": "^4.0.3"
+      "jsdoc": "^4.0.3",
+      "tmp": "^0.2.6"
     },
     "dateformat": {
       "meow": "9.0.0"
+    },
+    "sockjs": {
+      "uuid": "^11.1.1",
+      "websocket-driver": "^0.8.3"
     }
   },
   "engines": {
