@@ -25,14 +25,13 @@ Highcharts.chart('container', {
             { from: 'CEO', to: 'CTO' },
             { from: 'CEO', to: 'CPO' },
             { from: 'CEO', to: 'CSO' },
-            { from: 'CEO', to: 'HR' },
+            { from: 'CEO', to: 'CFO' },
             { from: 'CTO', to: 'Product' },
             { from: 'CTO', to: 'Web' },
             { from: 'CTO', to: 'Market' },
             { from: 'CSO', to: 'Sales' },
             { from: 'CSO', to: 'Market' },
-            { from: 'HR', to: 'Market' },
-            { from: 'CTO', to: 'Market' }
+            { from: 'CFO', to: 'Market' }
         ],
         levels: [{
             level: 0,
@@ -64,7 +63,7 @@ Highcharts.chart('container', {
             image: 'https://www.highcharts.com/samples/graphics/organization-chart/' +
                 'AI_CEO.jpeg'
         }, {
-            id: 'HR',
+            id: 'CFO',
             title: 'CFO',
             name: 'Sarah Jenkins',
             color: '#007ad0',

@@ -14,11 +14,11 @@ declare namespace Highcharts {
         'afterColumnTranslate',
         function () {
             const options = this.options,
-                topMargin: number = options.custom.topMargin || 0,
-                bottomMargin: number = options.custom.bottomMargin || 0,
+                topMargin: number = options.custom?.topMargin || 0,
+                bottomMargin: number = options.custom?.bottomMargin || 0,
                 idx = this.index;
 
-            if (options.custom.headSize) {
+            if (options.custom?.headSize) {
 
                 this.points.forEach(point => {
                     const shapeArgs = point.shapeArgs,

@@ -5,7 +5,7 @@ body {
 
 #container {
     max-width: 800px;
-    min-width: 360px;
+    min-width: 320px;
     margin: 0 auto;
     height: 600px;
 }
