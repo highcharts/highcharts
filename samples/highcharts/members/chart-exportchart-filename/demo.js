@@ -27,6 +27,7 @@ const chart = Highcharts.chart('container', {
 // the button handler
 document.getElementById('button').addEventListener('click', async () => {
     await chart.exporting.exportChart({
+        local: false, // Create the PDF on the export server
         type: 'application/pdf',
         filename: 'my-pdf'
     });

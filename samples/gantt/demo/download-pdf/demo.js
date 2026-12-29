@@ -68,6 +68,7 @@ Highcharts.ganttChart('container', {
 // Activate the custom button
 document.getElementById('pdf').addEventListener('click', async function () {
     await Highcharts.charts[0].exporting.exportChart({
+        local: false, // Create the PDF on the export server
         type: 'application/pdf'
     });
 });

@@ -63,6 +63,7 @@ QUnit.test('Testing exportChart', async function (assert) {
 
         // Run export
         await chart.exporting.exportChart({
+            fallbackToExportServer: true,
             type: 'application/pdf'
         });
 
@@ -256,4 +257,141 @@ is set in exporting.chartConfig.`
         'Should inline fonts declared chart-wide on the root SVG (#24722).'
     );
 
+});
+
+
+QUnit.test('Export without server fallback', async function (assert) {
+    const originalPost = Highcharts.HttpUtilities.post,
+        { hasPDFLibraries } = Highcharts.Exporting.prototype,
+        image = 'https://www.highcharts.com/samples/graphics/sun.png',
+        errors = [];
+
+    let postCount = 0;
+
+    // Create a chart, open its menu and return the menu item texts
+    const getMenuTexts = (exporting, chartOptions) => {
+        const chart = Highcharts.chart('container', Highcharts.merge({
+            exporting: Highcharts.merge({
+                buttons: {
+                    contextButton: {
+                        menuItems: ['downloadPNG', 'downloadPDF']
+                    }
+                }
+            }, exporting),
+            series: [{ data: [1, 3, 2, 4] }]
+        }, chartOptions));
+
+        Highcharts.fireEvent(chart.exporting.svgElements[0].element, 'click');
+
+        return [].map.call(
+            chart.container.querySelectorAll('.highcharts-menu-item'),
+            item => item.textContent
+        );
+    };
+
+    const PNG = 'Download PNG image',
+        PDF = 'Download PDF document';
+
+    Highcharts.HttpUtilities.post = () => {
+        postCount++;
+    };
+
+    try {
+        // Simulate the offline-exporting module without PDF libraries
+        Highcharts.Exporting.prototype.hasPDFLibraries = () => false;
+
+        assert.deepEqual(
+            getMenuTexts(),
+            [PNG],
+            'PDF should be left out by default when the libraries are missing.'
+        );
+        assert.deepEqual(
+            getMenuTexts({ fallbackToExportServer: undefined }),
+            [PNG],
+            'The server fallback should be strictly opt-in.'
+        );
+        assert.deepEqual(
+            getMenuTexts({ fallbackToExportServer: true }),
+            [PNG, PDF],
+            'PDF should be kept when the server can take over.'
+        );
+        assert.deepEqual(
+            getMenuTexts({ local: false }),
+            [PNG, PDF],
+            'PDF should be kept when exporting on the server.'
+        );
+        assert.deepEqual(
+            getMenuTexts({
+                menuItemDefinitions: {
+                    downloadPDF: { onclick: () => {} }
+                }
+            }),
+            [PNG, PDF],
+            'PDF should be kept when it has a custom handler.'
+        );
+
+        Highcharts.Exporting.prototype.hasPDFLibraries = () => true;
+
+        assert.deepEqual(
+            getMenuTexts(),
+            [PNG, PDF],
+            'PDF should be kept when the libraries are available.'
+        );
+        assert.deepEqual(
+            getMenuTexts({}, {
+                chart: {
+                    events: {
+                        load: function () {
+                            this.renderer.image(image, 0, 0, 9, 9).add();
+                        }
+                    }
+                }
+            }),
+            [PNG],
+            'PDF should be left out for charts with external images.'
+        );
+
+        const chart = Highcharts.charts[Highcharts.charts.length - 1],
+            error = (options, err) => errors.push([options.type, err.message]);
+
+        await chart.exporting.exportChart({ type: 'application/pdf', error });
+
+        assert.deepEqual(
+            errors,
+            [[
+                'application/pdf',
+                'Image type not supported for this chart/browser.'
+            ]],
+            'A failed PDF export should be reported.'
+        );
+        assert.strictEqual(postCount, 0, 'No data should be sent.');
+
+        // Other formats never use the server, so report with fallback enabled
+        errors.length = 0;
+        chart.exporting.downloadSVG = () => {
+            throw new Error('Failed');
+        };
+        chart.exporting.hasExternalImages = () => false;
+        chart.exporting.getSVGForExport = () => '';
+        await chart.exporting.exportChart({
+            type: 'image/png',
+            fallbackToExportServer: true,
+            error
+        });
+
+        assert.deepEqual(
+            errors,
+            [['image/png', 'Failed']],
+            'A failed PNG export should be reported with fallback enabled.'
+        );
+        assert.strictEqual(postCount, 0, 'PNG should not be sent.');
+    } finally {
+        Highcharts.HttpUtilities.post = originalPost;
+
+        if (hasPDFLibraries) {
+            Highcharts.Exporting.prototype.hasPDFLibraries = hasPDFLibraries;
+        } else {
+            delete Highcharts.Exporting.prototype.hasPDFLibraries;
+        }
+    }
 });

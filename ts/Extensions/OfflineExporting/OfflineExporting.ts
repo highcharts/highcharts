@@ -261,8 +261,7 @@ namespace OfflineExporting {
                         const exportError = caughtError as Error;
 
                         if (
-                            exportingOptions?.fallbackToExportServer !==
-                                false &&
+                            exportingOptions?.fallbackToExportServer &&
                             exportError.message.indexOf(
                                 invalidLibURLErrorPrefix
                             ) === 0
@@ -284,6 +283,10 @@ namespace OfflineExporting {
                 }
             }
         );
+
+        ExportingClass.prototype.hasPDFLibraries = function (): boolean {
+            return hasPdfDependencies() || !!this.options.libURL;
+        };
 
         // Check the composition registry for the OfflineExporting
         if (!pushUnique(composed, 'OfflineExporting')) {
