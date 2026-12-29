@@ -51,11 +51,6 @@ class USGS implements ProviderDefinition {
             url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
             minZoom: 0,
             maxZoom: 20
-        },
-        USImageryTopo: {
-            url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',
-            minZoom: 0,
-            maxZoom: 20
         }
     };
 

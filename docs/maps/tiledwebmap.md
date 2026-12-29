@@ -108,7 +108,7 @@ Available providers
     Available properties:
 
     ```js
-    theme: ‘USTopo’, ‘USImagery’, ‘USImageryTopo’
+    theme: ‘USTopo’, ‘USImagery’
     ```
 * `LimaLabs`
 
