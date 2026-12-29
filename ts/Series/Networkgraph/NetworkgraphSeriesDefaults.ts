@@ -354,11 +354,12 @@ const NetworkgraphSeriesDefaults: NetworkgraphSeriesOptions = {
         enableSimulation: false,
         /**
          * Barnes-Hut approximation only.
-         * Determines when distance between cell and node is small enough
-         * to calculate forces. Value of `theta` is compared directly with
-         * quotient `s / d`, where `s` is the size of the cell, and `d` is
-         * distance between center of cell's mass and currently compared
-         * node.
+         * The threshold for a quad tree cell to act as one node in its
+         * center of mass. A cell acts as one node when `s / d` is less
+         * than `theta`, where `s` is the shorter side of the cell and `d`
+         * is the distance between the cell's center of mass and the node
+         * it repulses. A lower value gives more accurate forces and a
+         * slower layout.
          *
          * @see [layoutAlgorithm.approximation](#series.networkgraph.layoutAlgorithm.approximation)
          *
@@ -380,7 +381,7 @@ const NetworkgraphSeriesDefaults: NetworkgraphSeriesOptions = {
          */
         maxSpeed: 10,
         /**
-         * Approximation used to calculate repulsive forces affecting nodes.
+         * The approximation used to calculate repulsive forces affecting nodes.
          * By default, when calculating net force, nodes are compared
          * against each other, which gives O(N^2) complexity. Using
          * Barnes-Hut approximation, we decrease this to O(N log N), but the
