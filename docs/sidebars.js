@@ -412,7 +412,8 @@ module.exports = {
                             'react/components/modules/stocktools',
                         ]
                     },
-                    'react/components/technical-indicators'
+                    'react/components/technical-indicators',
+                    'react/components/controls'
                 ]
             },
             'react/data-handling',
