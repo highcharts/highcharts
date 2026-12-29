@@ -12,11 +12,26 @@ data labels. Axes may be reversed and the chart inverted. `gpuarea` and
 Three rules, with no flag to choose between them:
 
 - An f32 column is copied as it stands. There is no walk over the rows
-  and no origin to subtract: a column that is already f32 has no
+  and the block origins stay zero: a column that is already f32 has no
   precision left for an origin to protect.
 - A wider column is converted here, one pass over the rows, into f32
   offsets from the origin of each block of 1024.
 - Rows appended to a column already resident send only the tail.
+
+The first rule hides a second job the origins do, and reading it
+without that job in mind is what put the f32 path 21 px beside its own
+axis. Protecting the values in the column is one thing; what the
+origins also do is keep `origin - axisMin` small, and that subtraction
+happens on every redraw whatever the column holds. Zero origins mean
+the whole of the axis minimum is taken off on the device, and past
+2^23 an f32 carries no fraction at all, so a dragged minimum of
+9126043.37 arrives as 9126043.
+
+So the origins carry their distance from the minimum rounded to a
+value an f32 holds exactly, and `originFrac` in the uniform carries
+what is left. The sum in the shader then cancels two exact values,
+which no reassociation can spoil, and the small remainder comes off
+after. Removing that as redundant for f32 would bring the drift back.
 
 There was a fourth: a compute pass that converted a double column on
 the device. It is gone, along with its shader, its readback and the
@@ -159,7 +174,12 @@ empty.
         zoom           765 ms    237 ms     14 ms
         one point     1393 ms    304 ms     12 ms
 
-  SVG and boost vary by about 15% between runs; this series does not.
+  SVG and boost vary by about 15% between runs, and so does the first
+  render here: the same build measured 74 ms one day and 93 another.
+  Zoom and the appended point do not move. Read a change in the load
+  row against what SVG and boost did in the same run before believing
+  it; carrying `originFrac` through the vertex shader cost nothing
+  measurable when checked that way, back to back on one machine.
 
   Adding a point costs SVG and boost a full redraw, which is why their
   update rows read like their load rows. Only this series tells the two
