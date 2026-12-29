@@ -79,6 +79,8 @@ Because the slots belong to the column rather than to a series, [slotsPerColumn]
 
 The size of the dots follows from the column width, the axis scale and that shared slot count, so every series in the stack gets the same dot size without configuration.
 
+Stacking applies in the `normal` mode. `percent` stacking is left out on purpose: the whole point of the dot plot series is that every dot is one unit you can count by eye. For percentages, a stacked [column](https://api.highcharts.com/highcharts/plotOptions.column) or [bar](https://api.highcharts.com/highcharts/plotOptions.bar) chart, or a [pie](https://api.highcharts.com/highcharts/plotOptions.pie), tells that story better.
+
 Styled mode
 -----------
 

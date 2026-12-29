@@ -40,6 +40,13 @@ import type { SymbolKey } from '../../Core/Renderer/SVG/SymbolType';
  * without axes, see the
  * [item series](https://api.highcharts.com/highcharts/plotOptions.item).
  *
+ * Stacking applies in the `normal` mode. `percent` stacking is left out
+ * on purpose: every dot is one unit you can count by eye. For
+ * percentages, see the
+ * [column](https://api.highcharts.com/highcharts/plotOptions.column),
+ * [bar](https://api.highcharts.com/highcharts/plotOptions.bar) or
+ * [pie](https://api.highcharts.com/highcharts/plotOptions.pie) series.
+ *
  * A `dotplot` series. If the [type](#series.dotplot.type) option is not
  * specified, it is inherited from [chart.type](#chart.type).
  *
