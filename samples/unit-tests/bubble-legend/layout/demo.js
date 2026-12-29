@@ -196,3 +196,97 @@ QUnit.test('Bubble legend with maps', function (assert) {
         legend map chart (#20948).`
     );
 });
+
+QUnit.test(
+    'No empty legend item or undefined classes (#25794)',
+    function (assert) {
+        const chart = Highcharts.chart('container', {
+            chart: {
+                type: 'bubble'
+            },
+            legend: {
+                bubbleLegend: {
+                    enabled: true
+                }
+            },
+            series: [{
+                name: 'Laptops',
+                data: [
+                    [899, 4.2, 42],
+                    [1299, 4.5, 61],
+                    [649, 3.9, 80],
+                    [1599, 4.7, 38]
+                ]
+            }, {
+                name: 'Tablets',
+                data: [
+                    [329, 4.1, 10],
+                    [499, 4.4, 22],
+                    [799, 4.6, 27]
+                ]
+            }]
+        });
+
+        const getItems = () => Array.from(
+            chart.container.querySelectorAll('.highcharts-legend-item')
+        );
+
+        let items = getItems();
+
+        assert.strictEqual(
+            items.length,
+            3,
+            'Legend should contain one bubble legend item and two series items.'
+        );
+        items.forEach(item => {
+            const cls = item.getAttribute('class') || '';
+            assert.strictEqual(
+                cls.indexOf('undefined'),
+                -1,
+                `Legend item class should not contain "undefined": ${cls}`
+            );
+            assert.ok(
+                item.getBBox().width > 0,
+                'Legend item should not have zero width.'
+            );
+        });
+        assert.ok(
+            chart.legend.bubbleLegend.legendItem.group.element.classList
+                .contains('highcharts-bubble-legend'),
+            'Bubble legend group should carry highcharts-bubble-legend class.'
+        );
+
+        // Hiding a series should not leave an empty legend item or undefined
+        // classes.
+        chart.series[0].hide();
+        items = getItems();
+        assert.strictEqual(
+            items.length,
+            3,
+            'Legend item count remains 3 after hiding a series.'
+        );
+        items.forEach(item => {
+            const cls = item.getAttribute('class') || '';
+            assert.strictEqual(
+                cls.indexOf('undefined'),
+                -1,
+                `Legend item class after hide has no "undefined": ${cls}`
+            );
+        });
+
+        // Bubble series with only null z values should not draw an empty or
+        // broken bubble legend item.
+        chart.update({
+            series: [{
+                data: [[1, 1, null], [2, 2, null]]
+            }, {
+                data: []
+            }]
+        });
+        assert.strictEqual(
+            getItems().length,
+            2,
+            'Only series legend items are rendered when no numeric z exists.'
+        );
+    }
+);

@@ -169,3 +169,130 @@ QUnit.test('Bubble legend ranges sizes', function (assert) {
         'The colorIndex should be set. (#15359)'
     );
 });
+
+QUnit.test('Bubble legend on packedbubble series (#25794)', function (assert) {
+    const chart = Highcharts.chart('container', {
+        chart: {
+            type: 'packedbubble'
+        },
+        legend: {
+            bubbleLegend: {
+                enabled: true
+            }
+        },
+        series: [{
+            name: 'Laptops',
+            data: [42, 61, 80, 38]
+        }, {
+            name: 'Tablets',
+            data: [10, 22, 27]
+        }]
+    });
+
+    const bubbleLegend = chart.legend.bubbleLegend,
+        ranges = bubbleLegend.ranges;
+
+    assert.strictEqual(
+        ranges.length,
+        3,
+        'Packed bubble legend should compute 3 auto ranges.'
+    );
+    assert.deepEqual(
+        ranges.map(r => r.value),
+        [80, 45, 10],
+        'Auto ranges should match packed bubble value extremes.'
+    );
+
+    bubbleLegend.symbols.bubbleItems.forEach(circle => {
+        const r = Number(circle.element.getAttribute('r')),
+            cy = Number(circle.element.getAttribute('cy'));
+        assert.ok(
+            Number.isFinite(r) && r > 0,
+            'Bubble legend circle radius should be a positive finite number.'
+        );
+        assert.ok(
+            Number.isFinite(cy),
+            'Bubble legend circle cy should be a finite number.'
+        );
+    });
+
+    bubbleLegend.symbols.labels.forEach(label => {
+        const y = Number(label.element.getAttribute('y'));
+        assert.ok(
+            Number.isFinite(y),
+            'Bubble legend label y should be a finite number.'
+        );
+    });
+
+    assert.close(
+        ranges[0].radius,
+        chart.series[0].points[2].marker.radius,
+        1,
+        'Largest bubble legend radius matches largest packed bubble.'
+    );
+    assert.close(
+        ranges[2].radius,
+        chart.series[1].points[0].marker.radius,
+        1,
+        'Smallest bubble legend radius matches smallest packed bubble.'
+    );
+
+    const items = chart.container.querySelectorAll('.highcharts-legend-item');
+    assert.strictEqual(
+        items.length,
+        3,
+        'Packed bubble legend renders one key item plus two series items.'
+    );
+    assert.ok(
+        bubbleLegend.legendItem.group.element.classList
+            .contains('highcharts-bubble-legend'),
+        'Packed bubble legend item has highcharts-bubble-legend class.'
+    );
+    assert.strictEqual(
+        chart.container.querySelectorAll('.highcharts-bubble-legend').length,
+        1,
+        'highcharts-bubble-legend class should appear on only one element.'
+    );
+
+    // Hiding a series rescales both packedbubble points and bubbleLegend.
+    chart.series[0].hide();
+    assert.deepEqual(
+        chart.legend.bubbleLegend.ranges.map(r => r.value),
+        [27, 18.5, 10],
+        'Auto ranges update to remaining visible packedbubble series.'
+    );
+    assert.close(
+        chart.legend.bubbleLegend.ranges[0].radius,
+        chart.series[1].points[2].marker.radius,
+        1,
+        'Bubble legend radius matches remaining visible packedbubble max.'
+    );
+
+    // Packed bubble series with only null values should not produce NaN or
+    // draw a broken key.
+    chart.update({
+        series: [{
+            visible: true,
+            data: [null, null]
+        }, {
+            data: []
+        }]
+    });
+    assert.strictEqual(
+        chart.container.querySelectorAll('.highcharts-legend-item').length,
+        2,
+        'No bubble legend item is rendered when packedbubble values are null.'
+    );
+
+    // Switching from empty auto-ranges to manual ranges should render the key.
+    chart.legend.update({
+        bubbleLegend: {
+            ranges: [{ value: 10 }, { value: 50 }]
+        }
+    });
+    assert.strictEqual(
+        chart.legend.bubbleLegend.ranges.length,
+        2,
+        'Manual ranges apply cleanly after an empty auto-range render.'
+    );
+});

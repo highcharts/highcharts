@@ -1001,7 +1001,7 @@ class BubbleSeries extends ScatterSeries {
     public getZExtremes(): BubbleZExtremes|undefined {
 
         const options = this.options,
-            zData = this.getColumn('z').filter(isNumber);
+            zData = this.getColumn(this.zKey || 'z').filter(isNumber);
 
         if (zData.length) {
             const zMin = (options.zMin ?? clamp(
@@ -1087,6 +1087,7 @@ interface BubbleSeries {
     isBubble: true;
     pointClass: typeof BubblePoint;
     specialGroup: 'group'|'markerGroup';
+    zKey?: string;
 }
 
 extend(BubbleSeries.prototype, {

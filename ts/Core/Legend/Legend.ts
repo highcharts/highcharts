@@ -829,11 +829,19 @@ class Legend {
             legendItem.group = renderer
                 .g('legend-item')
                 .addClass(
-                    'highcharts-' + series.type + '-series ' +
-                    'highcharts-color-' + (item as any).colorIndex +
+                    (
+                        series.type ?
+                            'highcharts-' + series.type + '-series' :
+                            ''
+                    ) +
+                    (
+                        defined((item as any).colorIndex) ?
+                            ' highcharts-color-' + (item as any).colorIndex :
+                            ''
+                    ) +
                     (itemClassName ? ' ' + itemClassName : '') +
                     (
-                        isSeries ?
+                        isSeries && defined((item as any).index) ?
                             ' highcharts-series-' + (item as any).index :
                             ''
                     )

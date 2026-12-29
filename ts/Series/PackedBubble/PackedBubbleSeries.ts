@@ -328,16 +328,18 @@ class PackedBubbleSeries extends BubbleSeries {
 
         // It is needed to deal with null and undefined values
         allSeries.forEach((series): void => {
-            series.getColumn('value').forEach((y): void => {
-                if (defined(y)) {
-                    if (y > valMax) {
-                        valMax = y;
+            if (series.is('packedbubble') && series.reserveSpace()) {
+                series.getColumn('value').forEach((y): void => {
+                    if (defined(y)) {
+                        if (y > valMax) {
+                            valMax = y;
+                        }
+                        if (y < valMin) {
+                            valMin = y;
+                        }
                     }
-                    if (y < valMin) {
-                        valMin = y;
-                    }
-                }
-            });
+                });
+            }
         });
 
         zMin = (zMin ?? valMin);
@@ -609,39 +611,64 @@ class PackedBubbleSeries extends BubbleSeries {
     }
 
     /**
+     * Calculate pixel min and max bubble diameters accounting for the total
+     * number of visible packed bubble points.
+     * @internal
+     */
+    public getPxExtremes(): { minPxSize: number; maxPxSize: number } {
+        const chart = this.chart,
+            seriesOptions = this.options,
+            smallestSize = Math.min(chart.plotWidth, chart.plotHeight);
+
+        let pointCount = 0;
+
+        for (const series of chart.series) {
+            if (
+                series.is('packedbubble') &&
+                series.reserveSpace()
+            ) {
+                pointCount += series.getColumn('value').length;
+            }
+        }
+
+        const sqrtCount = Math.sqrt(pointCount || 1),
+            getPxSize = (length: number|string): number => {
+                let isPercent;
+
+                if (typeof length === 'string') {
+                    isPercent = /%$/.test(length);
+                    length = parseInt(length, 10);
+                }
+                return isPercent ?
+                    (smallestSize * length / 100) / sqrtCount :
+                    length;
+            },
+            minPxSize = getPxSize(seriesOptions.minSize ?? '10%'),
+            maxPxSize = Math.max(
+                getPxSize(seriesOptions.maxSize ?? '50%'),
+                minPxSize
+            );
+
+        return { minPxSize, maxPxSize };
+    }
+
+    /**
      * Calculate radius of bubbles in series.
      * @internal
      */
     public getPointRadius(): void {
         const chart = this.chart,
-            plotWidth = chart.plotWidth,
-            plotHeight = chart.plotHeight,
             seriesOptions = this.options,
             useSimulation = seriesOptions.useSimulation,
-            smallestSize = Math.min(plotWidth, plotHeight),
-            extremes = {} as Record<string, number>,
             radii = [] as Array<(number|null)>,
             allDataPoints = chart.allDataPoints || [],
-            allDataPointsLength = allDataPoints.length;
+            { minPxSize: minSize, maxPxSize: maxSize } = this.getPxExtremes();
 
-        let minSize: number,
-            maxSize: number,
-            value: (number|null),
+        let value: (number|null),
             radius: (number|null);
 
-        ['minSize', 'maxSize'].forEach((prop: string): void => {
-            const length = parseInt((seriesOptions as any)[prop], 10),
-                isPercent = /%$/.test((seriesOptions as any)[prop]);
-
-            extremes[prop] = isPercent ?
-                smallestSize * length / 100 :
-                length * Math.sqrt(allDataPointsLength);
-        });
-
-        chart.minRadius = minSize = extremes.minSize /
-            Math.sqrt(allDataPointsLength);
-        chart.maxRadius = maxSize = extremes.maxSize /
-            Math.sqrt(allDataPointsLength);
+        chart.minRadius = minSize;
+        chart.maxRadius = maxSize;
 
         const zExtremes = useSimulation ?
             this.calculateZExtremes() :
@@ -1304,6 +1331,7 @@ extend(PackedBubbleSeries.prototype, {
     noSharedTooltip: true,
     pointArrayMap: ['value'],
     pointValKey: 'value',
+    zKey: 'value',
     requireSorting: false,
     trackerGroups: ['group', 'dataLabelsGroup', 'parentNodesGroup'],
     initDataLabels: initDataLabels,

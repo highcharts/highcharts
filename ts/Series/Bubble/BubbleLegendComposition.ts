@@ -71,6 +71,13 @@ function chartDrawChartBox(
         bubbleSizes = legend.bubbleLegend.predictBubbleSizes();
 
         legend.bubbleLegend.updateRanges(bubbleSizes[0], bubbleSizes[1]);
+        if (!bubbleLegendOptions.ranges?.length) {
+            if (legend.bubbleLegend.legendItem) {
+                legend.render();
+            }
+            proceed.call(chart, options, callback);
+            return;
+        }
         // Disable animation on init
         if (!bubbleLegendOptions.placed) {
             legend.group.placed = false;
@@ -246,9 +253,9 @@ function onLegendAfterGetAllItems(
         bubbleSeriesIndex = getVisibleBubbleSeriesIndex(legend.chart);
 
     // Remove unnecessary element
-    if (bubbleLegend && bubbleLegend.ranges && bubbleLegend.ranges.length) {
+    if (bubbleLegend) {
         // Allow change the way of calculating ranges in update
-        if ((options as any).ranges.length) {
+        if ((options as any).ranges?.length) {
             (options as any).autoRanges =
                 !!(options as any).ranges[0].autoRanges;
         }
@@ -274,7 +281,7 @@ function onLegendAfterGetAllItems(
  */
 function onLegendAfterRender(this: Legend): void {
 
-    if (this.bubbleLegend) {
+    if (this.bubbleLegend?.ranges?.length) {
         const items = this.allItems,
             rtl = this.options.rtl,
             lines = getLinesHeights(this);
@@ -341,9 +348,7 @@ function onLegendItemClick(this: Legend, e: any): void | boolean {
     if (legend && legend.bubbleLegend) {
         // Temporary correct 'visible' property
         series.visible = !visible;
-        // Save future status for getRanges method
-        series.ignoreSeries = visible;
-        // Check if at lest one bubble series is visible
+        // Check if at least one bubble series is visible
         status = getVisibleBubbleSeriesIndex(chart) >= 0;
 
         // Hide bubble legend if all bubble series are disabled

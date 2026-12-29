@@ -41,8 +41,6 @@ const { noop } = H;
 import Legend from '../../Core/Legend/Legend.js';
 import Series from '../../Core/Series/Series.js';
 import {
-    arrayMax,
-    arrayMin,
     isNumber,
     merge,
     stableSort
@@ -71,7 +69,6 @@ declare module '../../Core/Series/PointBase' {
 /** @internal */
 declare module '../../Core/Series/SeriesBase' {
     interface SeriesBase {
-        ignoreSeries?: boolean;
         isBubble?: boolean;
     }
 }
@@ -171,6 +168,15 @@ class BubbleLegendItem {
      *        All legend items
      */
     public addToLegend(items: Array<(Series|Point)>): void {
+        const ranges = this.options.ranges;
+
+        // Do not add bubbleLegend yet if ranges or range values are not
+        // specified or empty; chartDrawChartBox will calculate them first.
+        if (!ranges || !ranges.length || !isNumber(ranges[0].value)) {
+            (this.legend.options.bubbleLegend as any).autoRanges = true;
+            return;
+        }
+
         // Insert bubbleLegend into legend items
         items.splice(this.options.legendIndex as any, 0, this as any);
     }
@@ -193,13 +199,6 @@ class BubbleLegendItem {
             connectorDistance = options.connectorDistance;
 
         let connectorSpace;
-
-        // Do not create bubbleLegend now if ranges or ranges values are not
-        // specified or if are empty array.
-        if (!ranges || !ranges.length || !isNumber(ranges[0].value)) {
-            (legend.options.bubbleLegend as any).autoRanges = true;
-            return;
-        }
 
         // Sort ranges to right render order
         stableSort(ranges, function (
@@ -350,8 +349,10 @@ class BubbleLegendItem {
                 labels: []
             };
         }
+        legendItem.group?.addClass('highcharts-bubble-legend');
+
         // Nesting SVG groups to enable handleOverflow
-        legendItem.symbol = renderer.g('bubble-legend');
+        legendItem.symbol = renderer.g('bubble-legend-symbols');
         legendItem.label = renderer.g('bubble-legend-item')
             .css(this.legend.itemStyle || {});
 
@@ -580,37 +581,33 @@ class BubbleLegendItem {
             series = (bubbleLegend as any).chart.series,
             rangesOptions = (bubbleLegend as any).options.ranges;
         let ranges: Array<BubbleLegendItem.RangesOptions>,
-            zData,
             minZ = Number.MAX_VALUE,
             maxZ = -Number.MAX_VALUE;
 
         series.forEach(function (s: BubbleSeries): void {
             // Find the min and max Z, like in bubble series
-            if (s.isBubble && !s.ignoreSeries) {
-                zData = s.getColumn('z').filter(isNumber);
+            if (s.isBubble && s.reserveSpace()) {
+                const zExtremes = s.getZExtremes();
 
-                if (zData.length) {
-                    minZ = (s.options.zMin ?? Math.min(
-                        minZ,
-                        Math.max(
-                            arrayMin(zData),
-                            s.options.displayNegative === false ?
-                                (s.options.zThreshold as any) :
-                                -Number.MAX_VALUE
-                        )
-                    ));
-                    maxZ = (s.options.zMax ?? Math.max(maxZ, arrayMax(zData)));
+                if (zExtremes) {
+                    minZ = Math.min(minZ, zExtremes.zMin);
+                    maxZ = Math.max(maxZ, zExtremes.zMax);
                 }
             }
         });
 
+        // Return empty ranges if no valid numeric bubble values were found
+        if (minZ > maxZ) {
+            return [];
+        }
+
         // Set values for ranges
         if (minZ === maxZ) {
             // Only one range if min and max values are the same.
-            ranges = [{ value: maxZ }];
+            ranges = [{ value: maxZ, autoRanges: true }];
         } else {
             ranges = [
-                { value: minZ },
+                { value: minZ, autoRanges: true },
                 { value: (minZ + maxZ) / 2 },
                 { value: maxZ, autoRanges: true }
             ];
@@ -655,19 +652,19 @@ class BubbleLegendItem {
             pxSizes = bubbleSeries.getPxExtremes(),
             minSize = Math.ceil(pxSizes.minPxSize),
             maxPxSize = Math.ceil(pxSizes.maxPxSize),
-            plotSize = Math.min(plotSizeY as any, plotSizeX as any);
-        let calculatedSize,
+            plotSize = Math.min(plotSizeY as any, plotSizeX as any),
             maxSize = bubbleSeries.options.maxSize;
+        let calculatedSize;
 
         // Calculate predicted max size of bubble
         if (floating || !(/%$/.test(maxSize as any))) {
             calculatedSize = maxPxSize;
 
         } else {
-            maxSize = parseFloat(maxSize as any);
+            const maxRatio = plotSize ? pxSizes.maxPxSize / plotSize : 0;
 
-            calculatedSize = ((plotSize + lastLineHeight) * maxSize / 100) /
-                (maxSize / 100 + 1);
+            calculatedSize = ((plotSize + lastLineHeight) * maxRatio) /
+                (maxRatio + 1);
 
             // Get maxPxSize from bubble series if calculated bubble legend
             // size will not affect to bubbles series.
@@ -716,7 +713,7 @@ class BubbleLegendItem {
             1
         ) {
             this.updateRanges(
-                this.options.minSize as any,
+                Math.ceil(pxSizes.minPxSize),
                 pxSizes.maxPxSize
             );
             legend.render();
