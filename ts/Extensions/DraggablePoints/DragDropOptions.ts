@@ -235,7 +235,8 @@ export interface DragDropOptions {
 
     /**
      * Update points as they are dragged. If false, a guide box is drawn to
-     * illustrate the new point size.
+     * illustrate the new point size. X-range and Gantt series move the points
+     * while dragging, update them on drop and hide their connectors until then.
      *
      * @sample {gantt} gantt/dragdrop/drag-gantt
      *         liveRedraw disabled
