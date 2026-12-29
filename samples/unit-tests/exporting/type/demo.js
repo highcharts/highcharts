@@ -57,6 +57,7 @@ QUnit.test('Test type option with exportChart', async function (assert) {
 
         // Run export
         await chart.exporting.exportChart({
+            local: false,
             type: 'application/pdf'
         });
         assert.strictEqual(postData.type, 'application/pdf', 'Posting for JPG');

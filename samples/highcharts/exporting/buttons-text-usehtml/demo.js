@@ -38,6 +38,7 @@ Highcharts.chart('container', {
     },
 
     exporting: {
+        fallbackToExportServer: true, // For PDF
         buttons: {
             contextButton: {
                 enabled: false

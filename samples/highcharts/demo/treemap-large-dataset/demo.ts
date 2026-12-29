@@ -171,7 +171,6 @@ const renderChart = (data: Array<Highcharts.PointOptionsObject>): void => {
                     menuItems: [
                         'downloadPNG',
                         'downloadJPEG',
-                        'downloadPDF',
                         'downloadSVG'
                     ],
                     text: '<i class="fa fa-share-alt"></i> Export',

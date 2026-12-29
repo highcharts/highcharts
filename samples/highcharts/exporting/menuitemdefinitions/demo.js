@@ -31,6 +31,7 @@ Highcharts.chart('container', {
     }],
 
     exporting: {
+        fallbackToExportServer: true, // For PDF
         menuItemDefinitions: {
             // Custom definition
             label: {

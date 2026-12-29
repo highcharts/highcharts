@@ -261,8 +261,7 @@ namespace OfflineExporting {
                         const exportError = caughtError as Error;
 
                         if (
-                            exportingOptions?.fallbackToExportServer !==
-                                false &&
+                            exportingOptions?.fallbackToExportServer &&
                             exportError.message.indexOf(
                                 invalidLibURLErrorPrefix
                             ) === 0

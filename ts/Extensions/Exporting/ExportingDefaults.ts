@@ -139,12 +139,13 @@ const exporting: ExportingOptions = {
      * module or its dependencies are missing, and for charts with embedded HTML
      * or images linked by URL. Other formats never fall back to the server.
      *
-     * Set it to `false` to make sure that no chart data is sent to the server,
-     * as long as [exporting.local](#exporting.local) is `true`. The default PDF
-     * menu item is then left out when the menu is created if the dependencies
-     * are missing or the chart has images linked by URL. It is recommended to
-     * define the [exporting.error](#exporting.error) handler, in order to
-     * notify users when an export fails.
+     * Since v14, the fallback is disabled by default, so no chart data is sent
+     * to the server unless this option is enabled or
+     * [exporting.local](#exporting.local) is `false`. When disabled, the
+     * default PDF menu item is left out when the menu is created if the
+     * dependencies are missing or the chart has images linked by URL. It is
+     * recommended to define the [exporting.error](#exporting.error) handler, in
+     * order to notify users when an export fails.
      *
      * Since v13, PDF client-side export dependencies are not auto-loaded unless
      * `exporting.libURL` is defined (or the scripts are already present on
@@ -154,11 +155,12 @@ const exporting: ExportingOptions = {
      * error message when available.
      *
      * @type      {boolean}
-     * @default   true
+     * @default   false
      * @since     4.1.8
      * @requires  modules/offline-exporting
      * @apioption exporting.fallbackToExportServer
      */
+    fallbackToExportServer: false,
 
     /**
      * The filename, without extension, to use for the exported chart.

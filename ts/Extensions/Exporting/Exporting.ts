@@ -1346,7 +1346,7 @@ export class Exporting {
 
             const { fallbackToExportServer, local } = exporting.options,
                 // Without the server, PDF depends on local support
-                hidePDF = local && fallbackToExportServer === false && (
+                hidePDF = local && !fallbackToExportServer && (
                     isMS ||
                     !exporting.hasPDFLibraries?.() ||
                     exporting.hasExternalImages()
@@ -1822,9 +1822,9 @@ export class Exporting {
         exportingOptions: ExportingOptions,
         err: Error
     ): Promise<void> {
-        const noFallback = exportingOptions.fallbackToExportServer === false;
+        const { fallbackToExportServer, type } = exportingOptions;
 
-        if (!noFallback && exportingOptions.type === 'application/pdf') {
+        if (fallbackToExportServer && type === 'application/pdf') {
             // The local must be false to fallback to server for PDF export
             exportingOptions.local = false;
 
@@ -1833,7 +1833,7 @@ export class Exporting {
 
         } else if (exportingOptions.error) {
             exportingOptions.error(exportingOptions, err);
-        } else if (noFallback) {
+        } else if (!fallbackToExportServer) {
             // Fallback disabled
             error(err?.message || 28, true, this.chart);
         } else {

@@ -96,6 +96,7 @@ QUnit.test('Exported SVG characteristics', async function (assert) {
         // Test overrides for min and max (#7873)
         chart.xAxis[0].setExtremes(1, 5);
         await chart.exporting.exportChart({
+            local: false,
             type: 'application/pdf'
         });
         assert.notEqual(

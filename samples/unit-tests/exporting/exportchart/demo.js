@@ -63,6 +63,7 @@ QUnit.test('Testing exportChart', async function (assert) {
 
         // Run export
         await chart.exporting.exportChart({
+            fallbackToExportServer: true,
             type: 'application/pdf'
         });
 
@@ -271,7 +272,6 @@ QUnit.test('Export without server fallback', async function (assert) {
     const getMenuTexts = (exporting, chartOptions) => {
         const chart = Highcharts.chart('container', Highcharts.merge({
             exporting: Highcharts.merge({
-                fallbackToExportServer: false,
                 buttons: {
                     contextButton: {
                         menuItems: ['downloadPNG', 'downloadPDF']
@@ -303,7 +303,12 @@ QUnit.test('Export without server fallback', async function (assert) {
         assert.deepEqual(
             getMenuTexts(),
             [PNG],
-            'PDF should be left out when the libraries are missing.'
+            'PDF should be left out by default when the libraries are missing.'
+        );
+        assert.deepEqual(
+            getMenuTexts({ fallbackToExportServer: undefined }),
+            [PNG],
+            'The server fallback should be strictly opt-in.'
         );
         assert.deepEqual(
             getMenuTexts({ fallbackToExportServer: true }),

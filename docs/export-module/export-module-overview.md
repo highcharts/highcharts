@@ -13,7 +13,9 @@ SVG vector images. It also allows printing the chart directly without
 distracting elements from the web page. The downloads are typically created on the client
 side. PDF exports require the
 [offline-exporting.js](https://highcharts.com/docs/export-module/client-side-export)
-module and third party libraries (opt-in via `exporting.libURL` or preloaded on the page). Otherwise PDFs are generated on Highcharts' featured server or
+module and third party libraries (opt-in via `exporting.libURL` or preloaded on the page). Since v14, PDFs are generated on a server only if you enable
+[exporting.fallbackToExportServer](https://api.highcharts.com/highcharts/exporting.fallbackToExportServer)
+or disable `exporting.local`. This is Highcharts' featured server or
 optionally [your own
 server](https://highcharts.com/docs/export-module/setting-up-the-server).
 

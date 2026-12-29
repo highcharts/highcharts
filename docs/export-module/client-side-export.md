@@ -24,16 +24,15 @@ Setting the [exporting.local](https://api.highcharts.com/highcharts/exporting.lo
 
 ### Data transmission
 
-Chart data is sent to the export server in two cases only:
+Since v14, no chart data is sent to the export server by default, for any format. Data is sent only if you opt in:
 
-*   [exporting.local](https://api.highcharts.com/highcharts/exporting.local) is `false`.
-*   A PDF can't be created in the browser, and [exporting.fallbackToExportServer](https://api.highcharts.com/highcharts/exporting.fallbackToExportServer) is not `false`.
+*   Set [exporting.local](https://api.highcharts.com/highcharts/exporting.local) to `false` to create all exports on the server.
+*   Set [exporting.fallbackToExportServer](https://api.highcharts.com/highcharts/exporting.fallbackToExportServer) to `true` to use the server only for PDFs that can't be created in the browser. This was the default before v14.
 
-To make sure that no chart data is sent to the export server for any format, keep `exporting.local` at its default `true`, disable the fallback and handle failed exports yourself:
+Without the server, handle failed exports yourself:
 
 ```js
 exporting: {
-    fallbackToExportServer: false,
     error: (options, err) => {
         // Notify the user in your own UI
         showMessage(`Export failed: ${err.message}`);
@@ -47,11 +46,11 @@ With the fallback disabled, the default PDF menu item is left out if the PDF lib
 
 The only exception, which requires the [offline-exporting.js](https://code.highcharts.com/modules/offline-exporting.js) module for local export, is the **PDF format**.
 
-The module makes use of modern browser technology to accomplish this, and therefore does not work flawlessly with older browsers. For a detailed table of supported browsers, see below. If a PDF can't be created locally, the module will by default fall back to the export server, but this can be disabled with the [exporting.fallbackToExportServer](https://api.highcharts.com/highcharts/exporting.fallbackToExportServer) option.
+The module makes use of modern browser technology to accomplish this, and therefore does not work flawlessly with older browsers. For a detailed table of supported browsers, see below. If a PDF can't be created locally, the module will report an error, or fall back to the export server if the [exporting.fallbackToExportServer](https://api.highcharts.com/highcharts/exporting.fallbackToExportServer) option is enabled.
 
 Additionally, Internet Explorer requires the [canvg](https://code.google.com/p/canvg/) library in order to export to PNG and to export charts with embedded images. PDF export also requires the [jsPDF](https://github.com/parallax/jsPDF) and [svg2pdf](https://github.com/yWorks/svg2pdf.js) for all browsers. Highcharts will only load these files on demand when [exporting.libURL](https://api.highcharts.com/highcharts/exporting.libURL) is explicitly set. Otherwise, include the scripts on the page yourself. If the scripts have already been loaded by the page, Highcharts will not load them again. Note that even when loading these files, no chart data is sent to our server.
 
-Local PDF export does not support images linked by URL, only images embedded as data URIs. Charts with linked images fall back to the export server, unless the fallback is disabled.
+Local PDF export does not support images linked by URL, only images embedded as data URIs. Charts with linked images can be exported to PDF only by the export server, if the fallback is enabled.
 
 *Note*: PDF export in the client-side export module is an opt-in feature. Enabling local PDF export (for example, by adding `downloadPDF` to `contextButton.menuItems`) requires external third-party libraries. These libraries are not provided, licensed, or warrantied under the Highcharts license and Highcharts cannot take responsibility for their security or maintenance.
 

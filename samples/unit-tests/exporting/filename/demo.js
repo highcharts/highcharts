@@ -103,6 +103,7 @@ QUnit.test('POST filename', async function (assert) {
 
         // Run export width custom file name
         await chart.exporting.exportChart({
+            local: false,
             type: 'application/pdf',
             filename: 'my-pdf'
         });
@@ -116,6 +117,7 @@ QUnit.test('POST filename', async function (assert) {
 
         // Run export width custom file name
         await chart.exporting.exportChart({
+            local: false,
             type: 'application/pdf',
             filename: 'lorem/ipsum'
         });
