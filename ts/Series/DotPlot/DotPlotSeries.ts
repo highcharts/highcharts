@@ -103,7 +103,9 @@ class DotPlotSeries extends ColumnSeries {
      */
     public drawLegendSymbol(legend: Legend, item: Legend.Item): void {
         const options = this.options,
+            legendOptions = legend.options,
             userSymbol = options.legendSymbol,
+            userRadius = legendOptions.symbolRadius,
             markerSymbol = options.marker?.symbol,
             symbols = this.chart.renderer.symbols;
 
@@ -113,9 +115,13 @@ class DotPlotSeries extends ColumnSeries {
                 'rectangle'
         );
 
+        // Without a radius the legend rounds its symbol into a pill
+        legendOptions.symbolRadius = userRadius ?? 0;
+
         super.drawLegendSymbol(legend, item);
 
         options.legendSymbol = userSymbol;
+        legendOptions.symbolRadius = userRadius;
     }
 
     /**
@@ -133,6 +139,8 @@ class DotPlotSeries extends ColumnSeries {
                     other instanceof DotPlotSeries &&
                     other.reserveSpace() &&
                     other.options.stacking &&
+                    // `stackKey` carries the x axis, not the y one
+                    other.yAxis === series.yAxis &&
                     other.stackKey === series.stackKey
                 ) {
                     return other.options.slotsPerColumn;
@@ -144,40 +152,57 @@ class DotPlotSeries extends ColumnSeries {
     }
 
     /**
-     * The number of dots that the stacked series below a point fill in the
-     * same column. Counted from the axis stacks, because `reversedStacks`
-     * lets a series sit below one that renders after it.
+     * Where the dots of a point sit in its column: how many dots fill
+     * the stack below it, and whether its own run down. Both come from
+     * the axis stacks, which the columns follow too.
      * @internal
      */
-    private dotsBelow(point: DotPlotPoint): number {
-        const series = this;
+    private stackPlacement(
+        point: DotPlotPoint
+    ): { dotsBelow: number, growsDown: boolean } {
+        const series = this,
+            options = series.options,
+            placement = { dotsBelow: 0, growsDown: !!point.negative };
 
-        if (!series.options.stacking) {
-            return 0;
+        if (!options.stacking) {
+            return placement;
         }
 
-        const key = (point.negative ? '-' : '') + (series.stackKey || ''),
+        const threshold = options.threshold || 0,
+            // The axis splits stacks by the sign of the value, not by
+            // the threshold, so `point.negative` is the wrong question
+            stackBase = options.startFromThreshold ? threshold : 0,
+            negative = series.negStacks &&
+                (point.y || 0) < (stackBase ? 0 : threshold),
+            key = (negative ? '-' : '') + (series.stackKey || ''),
             stack = series.yAxis.stacking?.stacks[key]?.[point.x],
             span = stack?.points[series.index];
 
-        let dots = 0;
+        if (!stack || !span) {
+            return placement;
+        }
 
-        if (stack && span) {
-            // The stack keeps the entries of series that have stopped
-            // reserving space, so the chart decides what still counts. A
-            // series below this one starts closer to the threshold.
-            for (const other of series.chart.series) {
-                const otherSpan = other.reserveSpace() &&
-                    stack.points[other.index];
+        // The stack keeps entries of series that stopped reserving
+        // space; a series below this one starts closer to the base
+        for (const other of series.chart.series) {
+            const otherSpan = other.reserveSpace() &&
+                stack.points[other.index];
 
-                if (otherSpan && Math.abs(otherSpan[0]) < Math.abs(span[0])) {
-                    // A fractional value still fills a whole dot
-                    dots += Math.ceil(Math.abs(otherSpan[1] - otherSpan[0]));
-                }
+            if (
+                otherSpan &&
+                Math.abs(otherSpan[0] - stackBase) <
+                    Math.abs(span[0] - stackBase)
+            ) {
+                // A fractional value still fills a whole dot
+                placement.dotsBelow += Math.ceil(
+                    Math.abs(otherSpan[1] - otherSpan[0])
+                );
             }
         }
 
-        return dots;
+        placement.growsDown = span[1] < span[0];
+
+        return placement;
     }
 
     /** @internal */
@@ -190,7 +215,12 @@ class DotPlotSeries extends ColumnSeries {
             updateVerb = series.chart.pointCount <
                 (options.animationLimit || 250) ? 'animate' : 'attr',
             columnWidth = this.points[0]?.shapeArgs?.width || 0,
-            base = series.translatedThreshold || 0,
+            // Without `startFromThreshold` the stack starts at zero
+            base = (
+                options.stacking && !options.startFromThreshold ?
+                    series.yAxis.getThreshold(0) :
+                    series.translatedThreshold
+            ) || 0,
             unitHeight = series.yAxis.transA,
             // One dot is one axis unit, so a row of n dots is n units tall.
             // The dots are square, so n of them need n² units of width, and
@@ -226,10 +256,11 @@ class DotPlotSeries extends ColumnSeries {
                     slotsPerColumn * dotWidth
                 ) / 2,
                 positiveYValue = Math.abs(point.y ?? 0),
-                dotsBelow = series.dotsBelow(point),
+                { dotsBelow, growsDown: stackDown } =
+                    series.stackPlacement(point),
                 startSlot = dotsBelow % slotsPerColumn,
                 offset = Math.floor(dotsBelow / slotsPerColumn) * size,
-                growsDown = !!point.negative !== axisReversed;
+                growsDown = stackDown !== axisReversed;
 
             let graphics: Array<SVGElement|undefined>,
                 x = startX + startSlot * dotWidth,

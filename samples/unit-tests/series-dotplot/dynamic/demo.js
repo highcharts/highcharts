@@ -106,6 +106,21 @@ QUnit.test('Dot plot rendering, states and legend', assert => {
         'gets a rectangle'
     );
 
+    assert.strictEqual(
+        series.legendItem.symbol.element.getAttribute('rx'),
+        '0',
+        'The legend should keep the corners of a square symbol, which it ' +
+        'otherwise rounds into a pill'
+    );
+
+    series.update({ marker: { symbol: 'square' } });
+    assert.strictEqual(
+        series.legendItem.symbol.element.getAttribute('d').indexOf('A'),
+        -1,
+        'A square legend symbol should be drawn without arcs, for the ' +
+        'same reason'
+    );
+
     series.update({ marker: { symbol: 'url(graphics/sun.png)' } });
     assert.strictEqual(
         series.legendItem.symbol?.element.tagName,
@@ -469,5 +484,87 @@ QUnit.test('Dot plot grid', assert => {
     assert.ok(
         dot.attr('width') <= chart.series[0].columnMetrics.paddedWidth,
         'A dot should never be wider than the space its column owns'
+    );
+});
+
+QUnit.test('Dot plot stacks', assert => {
+    const chart = Highcharts.chart('container', {
+        chart: {
+            animation: false,
+            height: 400,
+            type: 'dotplot',
+            width: 600
+        },
+        plotOptions: {
+            series: {
+                animation: false,
+                itemPadding: 0,
+                slotsPerColumn: 1,
+                stacking: 'normal',
+                threshold: 5
+            }
+        },
+        // The second axis shares the plot area with the first one, since
+        // the stack key tells the x axes apart but not the y ones
+        yAxis: [{
+            max: 20,
+            min: -5
+        }, {
+            max: 20,
+            min: -5
+        }],
+        series: [{ data: [6] }, { data: [3] }, {
+            data: [4],
+            slotsPerColumn: 4,
+            threshold: 0,
+            yAxis: 1
+        }]
+    });
+
+    const yAxis = chart.yAxis[0],
+        dots = index => chart.series[index].points[0].graphics,
+        top = index => Math.min(...dots(index).map(
+            graphic => graphic.attr('y')
+        )),
+        bottom = index => Math.max(...dots(index).map(
+            graphic => graphic.attr('y') + graphic.attr('height')
+        )),
+        rows = index => new Set(dots(index).map(
+            graphic => Math.round(graphic.attr('y'))
+        )).size;
+
+    // The stacks are reversed by default, so the second series is at the
+    // bottom of the stack, and its value is under the threshold
+    assert.strictEqual(
+        Math.round(bottom(1)),
+        Math.round(yAxis.toPixels(5, true)),
+        'A stack should start where the columns of the series start, ' +
+        'which is the threshold'
+    );
+
+    assert.strictEqual(
+        Math.round(top(1)),
+        Math.round(yAxis.toPixels(8, true)),
+        'Its dots should run up from there, since the axis splits a ' +
+        'stack that starts at the threshold by the sign of the value'
+    );
+
+    assert.strictEqual(
+        Math.round(bottom(0)),
+        Math.round(top(1)),
+        'The series above should sit on the dots below it'
+    );
+
+    assert.strictEqual(
+        Math.round(top(0)),
+        Math.round(yAxis.toPixels(14, true)),
+        'And carry the value of its own point from there'
+    );
+
+    assert.strictEqual(
+        rows(2),
+        1,
+        'A series on another y axis should keep its own slotsPerColumn, ' +
+        'not take it from the series it shares a stack key with'
     );
 });

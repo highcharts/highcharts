@@ -63,6 +63,9 @@ const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
     /**
      * The marker options for the dots. A dot is one axis unit across, so
      * its size follows the axis rather than the marker options.
+     *
+     * @excluding enabled, enabledThreshold, fillColor, height, lineColor,
+     *            lineWidth, radius, states, width
      */
     marker: {
 
@@ -117,6 +120,13 @@ const DotPlotSeriesDefaults: DotPlotSeriesOptions = {
  * @product   highcharts
  * @requires  modules/dotplot
  * @apioption series.dotplot
+ */
+
+/**
+ * @excluding enabled, enabledThreshold, fillColor, height, lineColor,
+ *            lineWidth, radius, states, width
+ * @product   highcharts
+ * @apioption series.dotplot.marker
  */
 
 /**

@@ -18,7 +18,10 @@
 
 import type ColumnSeriesOptions from '../Column/ColumnSeriesOptions';
 import type DotPlotPointOptions from './DotPlotPointOptions';
-import type { PointShortOptions } from '../../Core/Series/PointOptions';
+import type {
+    PointMarkerOptions,
+    PointShortOptions
+} from '../../Core/Series/PointOptions';
 import type { SeriesStatesOptions } from '../../Core/Series/SeriesOptions';
 import type { SymbolKey } from '../../Core/Renderer/SVG/SymbolType';
 
@@ -46,27 +49,106 @@ import type { SymbolKey } from '../../Core/Renderer/SVG/SymbolType';
  * @sample {highcharts} highcharts/css/dotplot/
  *         Dot plot in styled mode
  *
- * @extends plotOptions.column
- *
- * @extends series,plotOptions.dotplot
- *
  * @since next
  *
  * @product highcharts
  *
- * @excluding borderRadius, nullInteraction, shadow
- *
- * @excluding boostBlending, boostThreshold
- *
  * @requires modules/dotplot
  */
+/**
+ * The marker options of a dot plot series. A dot is one axis unit
+ * across, so its size follows the axis rather than the marker options.
+ */
+export interface DotPlotSeriesMarkerOptions extends PointMarkerOptions {
+
+    /**
+     * The symbol of the dots. Every dot is drawn in a square slot,
+     * which `rect` fills completely while the round and pointed
+     * symbols leave its corners empty. The legend symbol follows
+     * this option, unless
+     * [legendSymbol](https://api.highcharts.com/highcharts/plotOptions.series.legendSymbol)
+     * is set.
+     *
+     * @sample {highcharts} highcharts/plotoptions/series-marker-symbol/
+     *         Predefined, graphic and custom symbols
+     *
+     * @default 'circle'
+     */
+    symbol?: SymbolKey;
+
+    /* *
+     *
+     *  Excluded
+     *
+     * */
+
+    enabled?: undefined;
+    enabledThreshold?: undefined;
+    fillColor?: undefined;
+    height?: undefined;
+    lineColor?: undefined;
+    lineWidth?: undefined;
+    radius?: undefined;
+    states?: undefined;
+    width?: undefined;
+}
+
 export interface DotPlotSeriesOptions extends ColumnSeriesOptions {
 
     /**
-     * An array of data points for the series, where every point is drawn
-     * as a column of dots.
+     * An array of data points for the series. For the `dotplot` series
+     * type, points can be given in the following ways:
      *
-     * @extends series.column.data
+     * 1. An array of numerical values. In this case, the numerical values
+     *    will be interpreted as `y` options. The `x` values will be
+     *    automatically calculated, either starting at 0 and incremented by
+     *    1, or from `pointStart` and `pointInterval` given in the series
+     *    options. If the axis has categories, these will be used. Example:
+     *    ```js
+     *    data: [0, 5, 3, 5]
+     *    ```
+     *
+     * 2. An array of arrays with 2 values. In this case, the values
+     *    correspond to `x,y`. If the first value is a string, it is applied
+     *    as the name of the point, and the `x` value is inferred.
+     *    ```js
+     *    data: [
+     *        [0, 6],
+     *        [1, 2],
+     *        [2, 6]
+     *    ]
+     *    ```
+     *
+     * 3. An array of objects with named values. The following snippet shows
+     *    only a few settings, see the complete options set below. If the
+     *    total number of data points exceeds the series'
+     *    [turboThreshold](#series.dotplot.turboThreshold), this option is
+     *    not available.
+     *    ```js
+     *    data: [{
+     *        x: 1,
+     *        y: 9,
+     *        name: "Point2",
+     *        color: "#00FF00"
+     *    }, {
+     *        x: 1,
+     *        y: 6,
+     *        name: "Point1",
+     *        color: "#FF00FF"
+     *    }]
+     *    ```
+     *
+     * @sample {highcharts} highcharts/chart/reflow-true/
+     *         Numerical values
+     *
+     * @sample {highcharts} highcharts/series/data-array-of-arrays/
+     *         Arrays of numeric x and y
+     *
+     * @sample {highcharts} highcharts/series/data-array-of-name-value/
+     *         Arrays of point.name and y
+     *
+     * @sample {highcharts} highcharts/series/data-array-of-objects/
+     *         Config objects
      *
      * @product highcharts
      */
@@ -87,20 +169,7 @@ export interface DotPlotSeriesOptions extends ColumnSeriesOptions {
      * The marker options for the dots. A dot is one axis unit across, so
      * its size follows the axis rather than the marker options.
      */
-    marker?: {
-
-        /**
-         * The symbol of the dots. Every dot is drawn in a square slot,
-         * which `rect` fills completely while the round and pointed
-         * symbols leave its corners empty. The legend symbol follows
-         * this option, unless
-         * [legendSymbol](https://api.highcharts.com/highcharts/plotOptions.series.legendSymbol)
-         * is set.
-         *
-         * @default 'circle'
-         */
-        symbol?: SymbolKey;
-    };
+    marker?: DotPlotSeriesMarkerOptions;
 
     /**
      * The maximum number of slots across the width of one column.
@@ -129,6 +198,18 @@ export interface DotPlotSeriesOptions extends ColumnSeriesOptions {
     slotsPerColumn?: number;
 
     states?: SeriesStatesOptions<DotPlotSeriesOptions>;
+
+    /* *
+     *
+     *  Excluded
+     *
+     * */
+
+    boostBlending?: undefined;
+    boostThreshold?: undefined;
+    borderRadius?: undefined;
+    nullInteraction?: undefined;
+    shadow?: undefined;
 }
 
 /* *
