@@ -1344,6 +1344,14 @@ export class Exporting {
                 })
             );
 
+            const { fallbackToExportServer, local } = exporting.options,
+                // Without the server, PDF depends on local support
+                hidePDF = local && fallbackToExportServer === false && (
+                    isMS ||
+                    !exporting.hasPDFLibraries?.() ||
+                    exporting.hasExternalImages()
+                );
+
             // Create the items
             items.forEach(function (
                 item: (string | Exporting.MenuObject)
@@ -1352,6 +1360,16 @@ export class Exporting {
                     if (exporting.options.menuItemDefinitions?.[item]) {
                         item = exporting.options.menuItemDefinitions[item];
                     }
+                }
+
+                // Compare the handler, as a custom one may not need support
+                if (
+                    hidePDF &&
+                    isObject(item, true) &&
+                    item.onclick === ExportingDefaults.exporting
+                        .menuItemDefinitions?.downloadPDF?.onclick
+                ) {
+                    return;
                 }
 
                 if (isObject(item, true)) {
@@ -1804,20 +1822,20 @@ export class Exporting {
         exportingOptions: ExportingOptions,
         err: Error
     ): Promise<void> {
-        if (exportingOptions.fallbackToExportServer === false) {
-            if (exportingOptions.error) {
-                exportingOptions.error(exportingOptions, err);
-            } else {
-                // Fallback disabled
-                error(err?.message || 28, true, this.chart);
-            }
-        } else if (exportingOptions.type === 'application/pdf') {
+        const noFallback = exportingOptions.fallbackToExportServer === false;
+
+        if (!noFallback && exportingOptions.type === 'application/pdf') {
             // The local must be false to fallback to server for PDF export
             exportingOptions.local = false;
 
             // Allow fallback to server only for PDFs that failed locally
             await this.exportChart(exportingOptions);
 
+        } else if (exportingOptions.error) {
+            exportingOptions.error(exportingOptions, err);
+        } else if (noFallback) {
+            // Fallback disabled
+            error(err?.message || 28, true, this.chart);
         } else {
             error(err.message, false);
         }
@@ -2515,6 +2533,47 @@ export class Exporting {
     }
 
     /**
+     * Whether the libraries for local PDF export are loaded or can be loaded.
+     * Added by the offline-exporting module.
+     *
+     * @internal
+     * @function Highcharts.Exporting#hasPDFLibraries
+     *
+     * @return {boolean}
+     * True if the libraries are available.
+     *
+     * @requires modules/offline-exporting
+     */
+    public hasPDFLibraries?(): boolean;
+
+    /**
+     * Whether the chart contains images with external data. With the boost
+     * module there are `image` elements with encoded PNGs, these are supported
+     * by svg2pdf and should pass (#10243).
+     *
+     * @internal
+     * @function Highcharts.Exporting#hasExternalImages
+     *
+     * @return {boolean}
+     * True if at least one image links to external data.
+     *
+     * @requires modules/exporting
+     */
+    public hasExternalImages(): boolean {
+        return [].some.call(
+            this.chart.container.getElementsByTagName('image'),
+            function (image: HTMLDOMElement): boolean {
+                const href = image.getAttribute('href');
+                return (
+                    href !== '' &&
+                    typeof href === 'string' &&
+                    href.indexOf('data:') !== 0
+                );
+            }
+        );
+    }
+
+    /**
      * Get SVG of chart prepared for client side export. This converts embedded
      * images in the SVG to data URIs. It requires the regular exporting module.
      * The options and chartOptions arguments are passed to the getSVGForExport
@@ -2545,23 +2604,7 @@ export class Exporting {
             sanitize = (svg?: string): string => Exporting.sanitizeSVG(
                 svg || '',
                 chartCopyOptions
-            ),
-            // Return true if the SVG contains images with external data.
-            // With the boost module there are `image` elements with encoded
-            // PNGs, these are supported by svg2pdf and should pass (#10243)
-            hasExternalImages = function (): boolean {
-                return [].some.call(
-                    chart.container.getElementsByTagName('image'),
-                    function (image: HTMLDOMElement): boolean {
-                        const href = image.getAttribute('href');
-                        return (
-                            href !== '' &&
-                            typeof href === 'string' &&
-                            href.indexOf('data:') !== 0
-                        );
-                    }
-                );
-            };
+            );
 
         let chartCopyContainer: (HTMLDOMElement | undefined),
             chartCopyOptions: Options,
@@ -2618,7 +2661,7 @@ export class Exporting {
                 )
             ) || (
                 exportingOptions.type === 'application/pdf' &&
-                hasExternalImages()
+                this.hasExternalImages()
             )
         ) {
             await this.fallbackToServer(
