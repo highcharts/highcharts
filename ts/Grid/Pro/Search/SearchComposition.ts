@@ -153,7 +153,7 @@ export interface SearchOptions {
  * The ids of the columns searched by default, see `search.columns`.
  *
  * @return
- * The filtering rules, or `undefined` to not filter the rows by the search.
+ * The filtering rules, or `undefined` for no search filter.
  */
 export type SearchRulesCallback = (
     this: Grid,
