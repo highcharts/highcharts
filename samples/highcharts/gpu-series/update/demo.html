@@ -1,0 +1,28 @@
+<script src="https://code.highcharts.com/highcharts.js"></script>
+<script src="https://code.highcharts.com/modules/gpu-series.js"></script>
+
+<figure class="highcharts-figure">
+    <div id="container"></div>
+</figure>
+
+<div class="highcharts-controls-wrapper">
+    <button id="one" type="button">Append 1 point</button>
+    <button id="thousand" type="button">Append 1,000 points</button>
+    <button id="stream" type="button">Stream</button>
+    <button id="replace" type="button">Replace every row</button>
+
+    <label for="window">
+        Follow the last
+        <select id="window">
+            <option value="200">200 points</option>
+            <option value="2000" selected>2,000 points</option>
+            <option value="20000">20,000 points</option>
+            <option value="0">everything</option>
+        </select>
+    </label>
+
+    <p id="readout">500,000 rows</p>
+    <p class="hint">The buffer holds every row whichever window is shown.
+        Appending to half a million points is invisible across the whole
+        range: a thousand new points are a fifth of a percent of it.</p>
+</div>

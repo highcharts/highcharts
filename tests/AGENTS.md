@@ -44,6 +44,13 @@ npx playwright test --project=<project-name>
 npx --workspace tests eslint
 ```
 
+The `gpu-series` project is separate from the three `highcharts` ones,
+which ignore `gpu-series/**`. It launches Chromium with
+`--enable-unsafe-webgpu --use-angle=swiftshader` and serves the page from
+an https origin, both of which WebGPU needs. Without SwiftShader the
+device is lost shortly after the first chart and the series quietly stops
+using it, so timings taken that way say nothing.
+
 ## File Organization
 
 ### Directory Structure Guidelines
