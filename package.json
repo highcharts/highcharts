@@ -135,7 +135,7 @@
     "proj4": "2.3.6",
     "qunit": "3.0.0",
     "requirejs": "^2.3.7",
-    "semver": "^7.6.2",
+    "semver": "^7.8.6",
     "stylelint": "^14.16.1",
     "stylelint-config-standard": "^29.0.0",
     "svg2pdf.js": "2.7.0",
