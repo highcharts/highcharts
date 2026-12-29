@@ -419,8 +419,8 @@ declare module '../../Core/Accessibility/A11yOptions' {
 declare module '../../Core/Querying/QueryingController' {
     export default interface QueryingController {
         /**
-         * The search text sent to the remote server, trimmed, or empty when
-         * shorter than `search.minLength`.
+         * The trimmed search text of the current query. Empty when the
+         * search value is shorter than `search.minLength`.
          */
         search?: string;
     }
