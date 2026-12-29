@@ -8,7 +8,7 @@ description: >-
 Item chart
 ===
 
-An item chart in Highcharts is a series type where the values are represented as individual dots or symbols, so that for example a quantity of ten is represented by ten dots. This is similar to a dot chart, except that in the dot chart, the items are rendered on X and Y axis, while in the item chart, they are laid out sequentially.
+An item chart in Highcharts is a series type where the values are represented as individual dots or symbols, so that for example a quantity of ten is represented by ten dots. This is similar to a [dot plot](https://www.highcharts.com/docs/chart-and-series-types/dot-plot), except that in the dot plot, the items are rendered on X and Y axis, while in the item chart, they are laid out sequentially.
 
 The item chart is used for infographics, typically for a low number of individual items within a low number of groups. The most common use case is a parliament, and other use cases may be the distribution of a feature within a group of persons, or percentages represented by a count rather than a scalar value.
 

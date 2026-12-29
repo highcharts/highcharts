@@ -1,0 +1,18 @@
+@import url("https://code.highcharts.com/css/highcharts.css");
+
+:root {
+    --highcharts-color-0: #00897b;
+    --highcharts-color-1: #f4a259;
+}
+
+#container {
+    height: 400px;
+    min-width: 300px;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.highcharts-dotplot-series .highcharts-point {
+    stroke: var(--highcharts-background-color);
+    stroke-width: 2px;
+}

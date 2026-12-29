@@ -17,6 +17,7 @@
  * */
 
 import type ColumnPointOptions from '../Column/ColumnPointOptions';
+import type { SymbolKey } from '../../Core/Renderer/SVG/SymbolType';
 
 /* *
  *
@@ -25,7 +26,9 @@ import type ColumnPointOptions from '../Column/ColumnPointOptions';
  * */
 
 export interface DotPlotPointOptions extends ColumnPointOptions {
-    // Nothing to add yet
+    marker?: {
+        symbol?: SymbolKey;
+    };
 }
 
 /* *

@@ -223,6 +223,7 @@ module.exports = {
             'chart-and-series-types/column-chart',
             'chart-and-series-types/column-pyramid',
             'chart-and-series-types/dependency-wheel',
+            'chart-and-series-types/dot-plot',
             'chart-and-series-types/dumbbell-series',
             'chart-and-series-types/error-bar-series',
             'chart-and-series-types/funnel-series',
