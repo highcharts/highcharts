@@ -285,6 +285,10 @@ namespace OfflineExporting {
             }
         );
 
+        ExportingClass.prototype.hasPDFLibraries = function (): boolean {
+            return hasPdfDependencies() || !!this.options.libURL;
+        };
+
         // Check the composition registry for the OfflineExporting
         if (!pushUnique(composed, 'OfflineExporting')) {
             return;
