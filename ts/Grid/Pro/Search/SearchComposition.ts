@@ -238,24 +238,20 @@ function onGetFilterConditions(
             columnDefaults?.dataType
     ) !== 'datetime');
 
-    const condition = mapGroup(this, table, (
-        search.getRules ?
-            search.getRules.call(this, text, columnIds) :
-            {
-                rules: text.split(/\s+/).map(
-                    (value): AdvancedFilteringGroup => ({
-                        logic: 'or',
-                        rules: columnIds.map(
-                            (columnId): AdvancedFilteringRule => ({
-                                columnId,
-                                operator: 'contains',
-                                value
-                            })
-                        )
-                    })
-                )
-            }
-    ) || {});
+ const group = search.getRules ?
+        search.getRules.call(this, text, columnIds) :
+        {
+            // Each term in at least one of the columns
+            rules: text.split(/\s+/).map((value): AdvancedFilteringGroup => ({
+                logic: 'or',
+                rules: columnIds.map((columnId): AdvancedFilteringRule => ({
+                    columnId,
+                    operator: 'contains',
+                    value
+                }))
+            }))
+        };
+    const condition = group && mapGroup(this, table, group);
 
     if (condition) {
         e.conditions.push(condition);
