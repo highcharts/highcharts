@@ -105,9 +105,7 @@ Highcharts.ajax({
 Preprocess data using JSON
 --------------------------
 
-JSON has the advantage of already being JavaScript, meaning that in many cases no preprocessing is needed.
-
-Here is a basic example with a JSON file containing the data shown and using the Highcharts.ajax function to load it.
+Load the Data module (`modules/data.js`) after Highcharts to use `Highcharts.getJSON`. The callback receives the parsed JSON. If the file contains an array of `[x, y]` pairs, you can pass that array directly to the series.
 
 *   The JSON file
 
@@ -125,36 +123,24 @@ Here is a basic example with a JSON file containing the data shown and using the
 [10,22]
 ]
 ```
-    
 
-*   Using getJSON to preprocess the options and then create the chart.
+*   Load `data.json` from the same origin and create the chart once the points are ready.
 
 ```js
+// JSON loading edits by LiMiT under the MIT license.
 document.addEventListener('DOMContentLoaded', function () {
-
-    var options = {
-        chart: {
-            type: 'spline'
-        },
-        series: [{}]
-    };
-
-    Highcharts.ajax({  
-        url: 'data.json',  
-        success: function(data) {
-            options.series[0].data = data;
-            Highcharts.Chart('container', options);
-        }  
+    Highcharts.getJSON('data.json', function (response) {
+        Highcharts.chart('container', {
+            chart: { type: 'spline' },
+            series: [{ data: response }]
+        });
     });
-
 });
 ```
-    
 
-There are two things to note here:
+If the response contains nested objects, extract the points in the callback. For example, [Bitpont’s hourly Ostium candles](https://www.bitpont.com/api/v1/read/ostium.candles?pairId=1) are in `response.data.rows`. Set `xAxis.type` to `'datetime'` and replace `data: response` with `data: response.data.rows.map(row => [row.time * 1000, row.close])`. The multiplication converts the Unix timestamps from seconds to milliseconds.
 
-1.  The data from the external JSON file should be loaded into the chart options before the chart is created. This is a best practice suggestion, since creating the chart and then loading the data into it requires means drawing the chart twice.
-2.  The data.json file in the example is on the same domain as the chart itself. When loading data across domains, use either [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS) or [JSONP](https://en.wikipedia.org/wiki/JSONP).
+When loading data from another origin, the server must allow the request through [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS).
 
 Preprocess data using XML
 -------------------------
