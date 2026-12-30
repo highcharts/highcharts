@@ -28,4 +28,33 @@ QUnit.test('Defaults', assert => {
         chart.yAxis[0].max > 42,
         'When no axis extremes are given, max should be greater than data (2pt)'
     );
+
+    const axis = chart.yAxis[0];
+    axis.update({
+        min: 0,
+        max: 100,
+        tickPositions: [23, 40, 60, 78, 90]
+    });
+
+    assert.deepEqual(
+        [axis.min, axis.max],
+        [0, 100],
+        'Explicit ticks should preserve the gauge extremes (#24971)'
+    );
+
+    axis.update({ max: null });
+
+    assert.deepEqual(
+        [axis.min, axis.max],
+        [0, 90],
+        'Only the automatic extreme should snap to a tick'
+    );
+
+    axis.update({ max: 100, startOnTick: true, endOnTick: true });
+
+    assert.deepEqual(
+        [axis.min, axis.max],
+        [23, 90],
+        'The gauge should still honor startOnTick and endOnTick'
+    );
 });
