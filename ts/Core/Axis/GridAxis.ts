@@ -1537,31 +1537,17 @@ dateFormats.E = function (this: Time, timestamp: number): string {
     return this.dateFormat('%a', timestamp, true).charAt(0);
 };
 
-// Adds week date format
+// Adds week date format, the ISO 8601 week number
 dateFormats.W = function (this: Time, timestamp: number): string {
     const d = this.toParts(timestamp),
-        firstDay = (d[7] + 6) % 7,
-        thursday = d.slice(0);
-
-    thursday[2] = d[2] - firstDay + 3;
-
-    const firstThursday = this.toParts(this.makeTime(thursday[0], 0, 1));
-
-    if (firstThursday[7] !== 4) {
-        d[1] = 0; // Set month to January
-        d[2] = 1 + (11 - firstThursday[7]) % 7;
-    }
-
-    const thursdayTS = this.makeTime(thursday[0], thursday[1], thursday[2]),
-        firstThursdayTS = this.makeTime(
-            firstThursday[0],
-            firstThursday[1],
-            firstThursday[2]
-        );
+        // A week belongs to the year of its Thursday. Count in UTC, where all
+        // days have 24 hours (#23586).
+        thursday = Date.UTC(d[0], d[1], d[2] - (d[7] + 6) % 7 + 3),
+        newYear = Date.UTC(new Date(thursday).getUTCFullYear(), 0);
 
     return (
         1 +
-        Math.floor((thursdayTS - firstThursdayTS) / 604800000)
+        Math.floor((thursday - newYear) / 604800000)
     ).toString();
 };
 
