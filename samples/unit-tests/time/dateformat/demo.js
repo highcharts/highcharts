@@ -154,8 +154,8 @@ QUnit[TestUtilities.isCET ? 'test' : 'skip'](
 
         assert.strictEqual(
             t.dateFormat('%W', new Date('2015-04-12T01:00:00').getTime()),
-            '14',
-            'Week dateFormat for local timezone should return 14.'
+            '15',
+            'Week dateFormat for local timezone should return 15.'
         );
     }
 );
@@ -193,6 +193,39 @@ QUnit.test(
             7 * 24,
             3
         ], 'Week should be correct for every hour in local time zone');
+    }
+);
+
+QUnit.test(
+    'Week numbers across DST changes and new year, #23586',
+    function (assert) {
+        ['UTC', 'Europe/Paris', 'America/New_York'].forEach(timezone => {
+            const time = new Highcharts.Time({ timezone }),
+                week = (...date) => time.dateFormat(
+                    '%W',
+                    time.makeTime(...date)
+                );
+
+            assert.deepEqual(
+                // All Mondays from 29 December 2025 to 28 December 2026
+                new Array(53).fill(0).map((_, i) => week(2025, 11, 29 + i * 7)),
+                new Array(53).fill(0).map((_, i) => `${i + 1}`),
+                `The weeks of 2026 should be 1 through 53 in ${timezone}`
+            );
+
+            assert.deepEqual(
+                [
+                    week(2021, 0, 3), // Sunday
+                    week(2021, 0, 4), // Monday
+                    week(2024, 11, 29), // Sunday
+                    week(2024, 11, 30), // Monday
+                    week(2027, 0, 3), // Sunday
+                    week(2027, 0, 4) // Monday
+                ],
+                ['53', '1', '52', '1', '53', '1'],
+                `The week should follow its Thursday's year in ${timezone}`
+            );
+        });
     }
 );
 
