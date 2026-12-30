@@ -170,7 +170,7 @@ class FilteringController {
             return;
         }
 
-        if (operator === 'oneOf') {
+        if (operator === 'oneOf' || operator === 'noneOf') {
             // An empty list matches no row. A blank entry matches the empty
             // cells, which `in` does not cover.
             if (!isArray(value)) {
@@ -180,18 +180,38 @@ class FilteringController {
             const values = value.filter(
                     (item): boolean => defined(item) && item !== ''
                 ),
+                hasBlanks = values.length < value.length,
                 inCondition: FilterCondition = {
                     columnId,
                     operator: 'in',
                     value: values
+                },
+                emptyCondition: FilterCondition = {
+                    columnId,
+                    operator: 'empty',
+                    value: null
                 };
 
-            return values.length < value.length ? {
+            if (operator === 'noneOf') {
+                // Each part is negated on its own, which remote data sources
+                // map to their `noneOf` and `notEmpty` conditions.
+                const notIn: FilterCondition = {
+                    operator: 'not',
+                    condition: inCondition
+                };
+
+                return hasBlanks ? {
+                    operator: 'and',
+                    conditions: [
+                        notIn,
+                        { operator: 'not', condition: emptyCondition }
+                    ]
+                } : notIn;
+            }
+
+            return hasBlanks ? {
                 operator: 'or',
-                conditions: [
-                    inCondition,
-                    { columnId, operator: 'empty', value: null }
-                ]
+                conditions: [inCondition, emptyCondition]
             } : inCondition;
         }
 

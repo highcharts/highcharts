@@ -16,6 +16,30 @@
     overflow-y: auto;
 }
 
+.hcg-column-filter-modes {
+    display: flex;
+}
+
+.hcg-column-filter-modes > button {
+    flex: 1;
+    padding: 4px 8px;
+    cursor: pointer;
+}
+
+.hcg-column-filter-modes > .hcg-button-selected {
+    font-weight: bold;
+}
+
+/* The same width in both modes, so that the popup does not resize when
+   switching. */
+.hcg-popup .hcg-column-filter-wrapper:has(> .hcg-column-filter-modes) {
+    width: var(--hcg-filter-popup-width, 14rem);
+
+    > select {
+        max-width: 100%;
+    }
+}
+
 .hcg-value-list-item {
     display: flex;
     align-items: center;
@@ -23,6 +47,12 @@
     padding-block: 2px;
     cursor: pointer;
     white-space: nowrap;
+}
+
+.hcg-value-list-item > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .hcg-value-list-toggle {
