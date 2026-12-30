@@ -178,17 +178,19 @@
 
         assert.ok(isDiamond, 'Milestone path is a diamond');
 
+        chart.series[0].update({ animationLimit: 1 }, false);
         chart.yAxis[0].setExtremes(2, 6);
 
         assert.notOk(
-            milestonePoint.graphic,
-            'A milestone out of the y axis range should not be drawn'
+            chart.series[0].points[1].graphic,
+            'A milestone out of the y axis range should not be drawn above ' +
+            '`animationLimit`'
         );
 
         chart.yAxis[0].setExtremes();
 
         assert.ok(
-            milestonePoint.graphic,
+            chart.series[0].points[1].graphic,
             'A milestone back in the y axis range should be drawn'
         );
     });

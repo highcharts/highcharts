@@ -496,22 +496,21 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
-     * Label only the rows in the y axis range, and remove the labels of the
-     * other rows.
+     * Label only the drawn rows, and remove the labels of the other rows.
      *
      * @internal
      */
     public drawDataLabels(): void {
-        const inView: Array<XRangePoint> = [];
+        const drawn: Array<XRangePoint> = [];
 
         for (const point of this.points) {
-            if (this.isRowInView(point)) {
-                inView.push(point);
+            if (this.isRowDrawn(point)) {
+                drawn.push(point);
             } else {
                 point.destroyElements({ dataLabel: 1 });
             }
         }
-        super.drawDataLabels(inView);
+        super.drawDataLabels(drawn);
     }
 
     /**
@@ -554,7 +553,7 @@ class XRangeSeries extends ColumnSeries {
         if (
             !point.isNull &&
             point.visible !== false &&
-            this.isRowInView(point)
+            this.isRowDrawn(point)
         ) {
             const className = point.getClassName();
 
@@ -704,15 +703,16 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
-     * Whether the point's shape overlaps the y axis. Points outside it get no
-     * graphic or data label.
+     * Whether the point gets a graphic and a data label. When the points don't
+     * animate, only the rows overlapping the y axis are drawn.
      *
      * @internal
      */
-    public isRowInView(point: XRangePoint): boolean {
+    public isRowDrawn(point: XRangePoint): boolean {
         const { y = 0, height = 0 } = point.shapeArgs || {};
 
-        return y + height > 0 && y < this.yAxis.len;
+        return this.getAnimationVerb() === 'animate' ||
+            (y + height > 0 && y < this.yAxis.len);
     }
 
     /*

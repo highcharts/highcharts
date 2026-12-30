@@ -309,6 +309,7 @@ QUnit.test('Rows out of the y axis range', assert => {
             },
             series: [{
                 type: 'xrange',
+                animationLimit: 1,
                 dataLabels: {
                     enabled: true,
                     format: '{y}'
@@ -338,6 +339,15 @@ QUnit.test('Rows out of the y axis range', assert => {
         rendered(),
         [[false, false], [false, false], [true, true], [true, true]],
         'The bars and labels should follow the y axis range'
+    );
+
+    chart.series[0].update({ animationLimit: 250 });
+
+    assert.deepEqual(
+        rendered(),
+        [[true, true], [true, true], [true, true], [true, true]],
+        'All rows should be drawn below `animationLimit`, so they can ' +
+        'animate in and out of the y axis range'
     );
 });
 
@@ -529,7 +539,7 @@ QUnit.test('X-range data labels', function (assert) {
 
     assert.deepEqual(
         chart.series[0].points.map(function (p) {
-            return p.dataLabel ? p.dataLabel.attr('visibility') : hidden;
+            return p.dataLabel.attr('visibility');
         }),
         [hidden, hidden, hidden, hidden, visible],
         'Shown and hidden labels'
