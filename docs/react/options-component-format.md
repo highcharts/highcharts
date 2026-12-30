@@ -115,7 +115,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 ## Caveats
 
-As the components within the chart are parsed statically into Highcharts options, state changes within custom components will not be reflected.
+In Highcharts React v5, use hook-free custom components inside chart option components. Highcharts evaluates them while converting children to chart options, outside React’s normal component rendering. Keep hooks in a parent React component and pass the resulting values as props.
 
 Not all option components supports child components. See [Appendix A](https://www.highcharts.com/docs/react/component-children) for an overview.
 
