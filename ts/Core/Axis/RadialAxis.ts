@@ -1757,6 +1757,19 @@ namespace RadialAxis {
             userOptions
         );
 
+        // Explicit ticks can lie inside the gauge range. Keep each specified
+        // extreme unless the user opted into snapping it to a tick (#24971).
+        if (angular && !this.isXAxis && options.tickPositions) {
+            const { radialGauge } = RadialAxis.radialDefaultOptions;
+
+            if (defined(options.min) && !('startOnTick' in userOptions)) {
+                options.startOnTick = radialGauge.startOnTick ?? false;
+            }
+            if (defined(options.max) && !('endOnTick' in userOptions)) {
+                options.endOnTick = radialGauge.endOnTick ?? false;
+            }
+        }
+
         // Make sure the plotBands array is instantiated for each Axis
         // (#2649)
         if (!options.plotBands) {
