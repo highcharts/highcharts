@@ -155,6 +155,7 @@ const defaultTemplateVariables: Record<
 
         return JSON.stringify({ columns: filterColumns });
     },
+    search: (state: QueryState): string => state.query.search || '',
     sortBy: (state: QueryState): string => {
         const sortings = getActiveSortings(state);
         if (!sortings.length) {
@@ -347,6 +348,7 @@ export interface DataSourceOptions {
      * - `offset` - The current offset ((page - 1) * pageSize).
      * - `limit` - Alias to `pageSize`.
      * - `filter` - The filter conditions.
+     * - `search` - The search text, see `search.value`.
      * - `sortBy` - The sort by conditions.
      * - `sortOrder` - The sort order.
      *
@@ -360,8 +362,9 @@ export interface DataSourceOptions {
     /**
      * Custom template variables to be replaced in the `urlTemplate`, extending
      * or overriding the built-in set (`page`, `pageSize`, `offset`, `limit`,
-     * `filter`, `sortBy`, `sortOrder`). Each entry is a function that receives
-     * the current `QueryState` and returns the string value to substitute.
+     * `filter`, `search`, `sortBy`, `sortOrder`). Each entry is a function
+     * that receives the current `QueryState` and returns the string value to
+     * substitute.
      */
     templateVariables?: Record<string, (state: QueryState) => string>;
 

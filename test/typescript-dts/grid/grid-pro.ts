@@ -64,7 +64,9 @@ function test_grid() {
     const grid = Grid.grid('container', {
         data: {
             providerType: 'remote',
-            fetchCallback: async () => {
+            fetchCallback: async (query) => {
+                query.search?.toLowerCase();
+
                 return {
                     columns: {
                         x: ['A', 'B', 'C'],
@@ -104,7 +106,19 @@ function test_grid() {
             value: 'a b',
             columns: ['x'],
             debounce: 500,
-            minLength: 3
+            minLength: 3,
+            getRules: function (text, columnIds) {
+                this.getOptions().search?.value?.trim();
+
+                return {
+                    logic: 'or',
+                    rules: columnIds.map((columnId) => ({
+                        columnId,
+                        operator: 'beginsWith',
+                        value: text
+                    }))
+                };
+            }
         },
         lang: {
             search: 'Find',
