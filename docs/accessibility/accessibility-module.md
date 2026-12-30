@@ -147,7 +147,7 @@ This behavior can be configured with the [`accessibility.linkedDescription`](htt
 
 ### Caption:
 
-It is possible to add the text description directly on the chart SVG as well, using the [`caption`](https://api.highcharts.com/highcharts/caption) option. If this option is used, the caption will automatically be made available to screen reader users. The caption renders at the bottom of the chart, and is included if the chart is exported.
+It is possible to add the text description directly on the chart SVG as well, using the [`caption`](https://api.highcharts.com/highcharts/caption) option. Screen readers use the caption as the chart description when neither `accessibility.description` nor a linked description is available. The caption renders at the bottom of the chart, and is included if the chart is exported.
 
 ```js
 Highcharts.chart('container', {

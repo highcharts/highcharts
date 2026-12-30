@@ -30,8 +30,11 @@ Highcharts.chart('container', {
                 color: 'rgba(247, 163, 92, 0.5)',
                 borderColor: 'rgb(247, 163, 92)',
                 connectorColor: 'rgb(247, 163, 92)'
+            }, {
+                value: 15.4
             }],
             connectorDistance: 40,
+            minSize: 8,
             maxSize: 70
         }
     },
@@ -39,6 +42,7 @@ Highcharts.chart('container', {
     plotOptions: {
         series: {
             sizeBy: 'width',
+            minSize: 8,
             maxSize: 70,
             marker: {
                 lineWidth: 3

@@ -8,7 +8,7 @@ description: >-
 Labels and string formatting
 ============================
 
-Anywhere in Highcharts where text strings occur, they allow modification by _formatters_ or _format_ options. All format string options have matching formatter callbacks. While formatter callbacks have greater flexibility, format strings are typically more compact, and they are JSON compatible.
+Options such as data labels and tooltips support _formatters_ or _format_ strings. The `text` options for titles, subtitles, captions and credits are displayed as supplied. All format string options have matching formatter callbacks. While formatter callbacks have greater flexibility, format strings are typically more compact, and they are JSON compatible.
 
 ### HTML in Highcharts
 

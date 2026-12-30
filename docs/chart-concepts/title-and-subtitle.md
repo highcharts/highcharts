@@ -31,6 +31,6 @@ By default, since version 12, the title and subtitle have adaptive alignment to 
 
 All of these rules can be overridden by explicitly setting the title or subtitle `align` property, or setting the `title.minScale`, for example to 1 to disallow scaling down.
 
-The title and subtitle can also be moved around by the default attributes of the title and subtitle options (`align`, `float`, `margin`, `verticalAlign`, `x`, `y`). For all available options, see [options.title](https://api.highcharts.com/highcharts/title) and [options.subtitle](https://api.highcharts.com/highcharts/subtitle).
+The title and subtitle can also be moved around by the default attributes of the title and subtitle options (`align`, `floating`, `margin`, `verticalAlign`, `x`, `y`). For all available options, see [options.title](https://api.highcharts.com/highcharts/title) and [options.subtitle](https://api.highcharts.com/highcharts/subtitle).
 
 Titles can be modified dynamically after render time by the [Chart.setTitle](https://api.highcharts.com/class-reference/Highcharts.Chart#setTitle) method.
