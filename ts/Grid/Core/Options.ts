@@ -1104,7 +1104,7 @@ export type FilteringRuleItem = string | number | boolean | null;
 
 /**
  * Value a filtering rule compares the column against: a single value, or the
- * list of selected values for the `oneOf` operator.
+ * list of selected values for the `oneOf` and `noneOf` operators.
  */
 export type FilteringRuleValue = FilteringRuleItem | FilteringRuleItem[];
 
@@ -1119,8 +1119,8 @@ export interface FilteringRule {
 
     /**
      * The value that is used with the operator to filter the column. The
-     * `oneOf` operator takes an array of the selected values, where `null`
-     * stands for the empty cells.
+     * `oneOf` and `noneOf` operators take an array of the selected values,
+     * where `null` stands for the empty cells.
      */
     value?: FilteringRuleValue;
 }
@@ -1169,8 +1169,10 @@ export interface ColumnFilteringOptions {
      * If set, the UI will only display the provided operators that are valid
      * for the column's `dataType`. Invalid operators are ignored.
      *
-     * Listing `oneOf` replaces the other operators with a list of the column
-     * values, each with a checkbox. See
+     * Listing `oneOf` adds a list of the column values, each with a checkbox,
+     * and radio buttons including (`oneOf`) or excluding (`noneOf`) the
+     * checked values. Next to other operators, buttons switch between
+     * filtering by value and by condition. See
      * {@link ColumnFilteringOptions.values}.
      *
      * @example

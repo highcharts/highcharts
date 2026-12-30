@@ -1,5 +1,5 @@
 import { test, expect } from '~/fixtures.ts';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const inputProductFilter = '.hcg-header-cell[data-column-id="product"] input';
 const selectProductFilter = '.hcg-header-cell[data-column-id="product"] select';
@@ -531,7 +531,7 @@ test.describe('Grid filtering operators allowlist', () => {
     });
 });
 
-test.describe('Grid value list filtering (oneOf)', () => {
+test.describe('Grid value list filtering (oneOf, noneOf)', () => {
     const countryCell = '.hcg-header-cell[data-column-id="country"]';
 
     test.beforeEach(async ({ page }) => {
@@ -558,9 +558,20 @@ test.describe('Grid value list filtering (oneOf)', () => {
         });
     });
 
-    const setValues = (page: Page, value: unknown): Promise<void> =>
-        page.evaluate((value) => (window as any).grid.viewport
-            .getColumn('country').filtering.set(value, 'oneOf'), value);
+    const setValues = (
+        page: Page,
+        value: unknown,
+        operator = 'oneOf'
+    ): Promise<void> =>
+        page.evaluate(([value, operator]) => (window as any).grid.viewport
+            .getColumn('country').filtering.set(value, operator), [
+            value, operator
+        ]);
+
+    const modeButton = (page: Page, text: string): Locator =>
+        page.locator(`${countryCell} .hcg-column-filter-modes button`, {
+            hasText: text
+        });
 
     test('Maps the selected values to the filter', async ({ page }) => {
         await setValues(page, ['Poland', 'Norway']);
@@ -582,6 +593,73 @@ test.describe('Grid value list filtering (oneOf)', () => {
 
         await setValues(page, [null, 'Germany']);
         await verifyRowCount(page, 4);
+    });
+
+    test('Maps noneOf to the other values', async ({ page }) => {
+        await setValues(page, ['Poland', 'Norway'], 'noneOf');
+        await verifyRowCount(page, 4);
+
+        await setValues(page, [null], 'noneOf');
+        await verifyRowCount(page, 6);
+    });
+
+    test('Includes or excludes the checked values', async ({ page }) => {
+        const item = (text: string): Locator => page.locator(
+            '.hcg-popup .hcg-value-list-item',
+            { hasText: text }
+        );
+
+        await page.locator(`${countryCell} .hcg-value-list-toggle`).click();
+
+        // Excluding starts with nothing checked.
+        await item('Exclude selected').click();
+        await expect(item('Germany').locator('input')).not.toBeChecked();
+        await verifyRowCount(page, 8);
+
+        await item('Germany').click();
+        await verifyRowCount(page, 6);
+
+        // Switching keeps the checked values.
+        await item('Include selected').click();
+        await expect(item('Germany').locator('input')).toBeChecked();
+        await verifyRowCount(page, 2);
+    });
+
+    test('Switches between filtering by value and by condition', async ({
+        page
+    }) => {
+        await expect(modeButton(page, 'By value'))
+            .toHaveAttribute('aria-selected', 'true');
+
+        await modeButton(page, 'By condition').click();
+        await page.locator(`${countryCell} input`).pressSequentially('land');
+        await verifyRowCount(page, 2);
+
+        await modeButton(page, 'By value').click();
+        await expect(page.locator(`${countryCell} input`)).toHaveCount(0);
+        await verifyRowCount(page, 8);
+    });
+
+    test('Follows the operator set outside of the filter UI', async ({
+        page
+    }) => {
+        await setValues(page, 'Pol', 'contains');
+        await expect(page.locator(`${countryCell} input`)).toHaveValue('Pol');
+        await expect(modeButton(page, 'By condition'))
+            .toHaveAttribute('aria-selected', 'true');
+
+        await setValues(page, ['Germany']);
+        await expect(page.locator(`${countryCell} input`)).toHaveCount(0);
+        await verifyRowCount(page, 2);
+
+        await page.evaluate(() => (window as any).grid.update({
+            columns: [{
+                id: 'country',
+                filtering: { rule: { operator: 'contains', value: 'Nor' } }
+            }]
+        }));
+        await expect(page.locator(`${countryCell} input`)).toHaveValue('Nor');
+        await verifyRowCount(page, 2);
     });
 
     test('Shows the value list first next to the other operators', async ({

@@ -245,6 +245,7 @@ class ColumnFiltering {
             value,
             condition: normalizedOperator ?? conditions[0]
         });
+        this.refreshMode();
     }
 
     /**
@@ -253,6 +254,10 @@ class ColumnFiltering {
      * @internal
      */
     public refreshState(): void {
+        if (this.refreshMode()) {
+            return;
+        }
+
         const colFilteringOptions = this.column.options.filtering;
         const operator =
             colFilteringOptions?.rule?.operator ??
@@ -309,7 +314,7 @@ class ColumnFiltering {
 
         delete this.filterSelect;
         const byValue = this.getActiveCondition() === 'oneOf';
-        this.renderModeSwitch(container, inputWrapper, byValue);
+        this.renderModeSwitch(inputWrapper, byValue);
 
         if (
             !column.viewport.grid.columnPolicy
@@ -344,9 +349,6 @@ class ColumnFiltering {
      * value list, and by condition, with the other operators, when the column
      * offers both.
      *
-     * @param container
-     * The element the filtering content is rendered in.
-     *
      * @param inputWrapper
      * The element holding the filter controls.
      *
@@ -354,7 +356,6 @@ class ColumnFiltering {
      * Whether the column is filtered by value.
      */
     private renderModeSwitch(
-        container: HTMLElement,
         inputWrapper: HTMLElement,
         byValue: boolean
     ): void {
@@ -387,18 +388,47 @@ class ColumnFiltering {
                 pressed
             );
 
-            // Switching clears the filter and renders the content again.
+            // Switching clears the filter, which renders the content again.
             if (!pressed) {
                 button.addEventListener('click', (): void => {
-                    void this.set(void 0, operator);
-                    this.renderFilteringContent(container);
-                    inputWrapper.remove();
-                    void this.focusFirstControl();
+                    void this.set(void 0, operator)
+                        .then((): Promise<void> => this.focusFirstControl());
                 });
             }
 
             this.modeButtons.push(button);
         }
+    }
+
+    /**
+     * Renders the content again when the applied operator switches between
+     * filtering by value and by condition, like after `set` or an options
+     * update. The list is rendered instead of the input.
+     *
+     * @returns
+     * Whether the content was rendered again.
+     */
+    private refreshMode(): boolean {
+        // With the switch, the value list is the default operator.
+        const operator =
+            this.column.options.filtering?.rule?.operator ?? 'oneOf';
+        const wrapper = this.clearButton?.parentElement;
+        const container = wrapper?.parentElement;
+
+        if (
+            !wrapper ||
+            !container ||
+            !this.modeButtons.length ||
+            (operator === 'oneOf' || operator === 'noneOf') ===
+                !this.filterInput
+        ) {
+            return false;
+        }
+
+        this.renderFilteringContent(container);
+        wrapper.remove();
+
+        return true;
     }
 
     /**

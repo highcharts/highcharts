@@ -180,24 +180,39 @@ class FilteringController {
             const values = value.filter(
                     (item): boolean => defined(item) && item !== ''
                 ),
+                hasBlanks = values.length < value.length,
                 inCondition: FilterCondition = {
                     columnId,
                     operator: 'in',
                     value: values
+                },
+                emptyCondition: FilterCondition = {
+                    columnId,
+                    operator: 'empty',
+                    value: null
                 };
 
-            const condition: FilterCondition = values.length < value.length ? {
-                operator: 'or',
-                conditions: [
-                    inCondition,
-                    { columnId, operator: 'empty', value: null }
-                ]
-            } : inCondition;
+            if (operator === 'noneOf') {
+                // Each part is negated on its own, which remote data sources
+                // map to their `noneOf` and `notEmpty` conditions.
+                const notIn: FilterCondition = {
+                    operator: 'not',
+                    condition: inCondition
+                };
 
-            // `noneOf` matches the rows `oneOf` does not.
-            return operator === 'noneOf' ?
-                { operator: 'not', condition } :
-                condition;
+                return hasBlanks ? {
+                    operator: 'and',
+                    conditions: [
+                        notIn,
+                        { operator: 'not', condition: emptyCondition }
+                    ]
+                } : notIn;
+            }
+
+            return hasBlanks ? {
+                operator: 'or',
+                conditions: [inCondition, emptyCondition]
+            } : inCondition;
         }
 
         // The other operators compare the cell with a single value.

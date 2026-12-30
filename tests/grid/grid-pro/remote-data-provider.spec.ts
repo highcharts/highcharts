@@ -698,6 +698,46 @@ test.describe('RemoteDataProvider unique values', () => {
         });
     });
 
+    test('sends noneOf with blanks as noneOf and notEmpty', async ({
+        page
+    }) => {
+        const filters: unknown[] = [];
+
+        await page.route('https://api.example.com/**', (route) => {
+            const url = new URL(route.request().url());
+            filters.push(JSON.parse(url.searchParams.get('filter') || '0'));
+
+            return route.fulfill({
+                headers: { 'access-control-allow-origin': '*' },
+                json: { data: { city: ['Bergen'] }, meta: { totalRowCount: 1 } }
+            });
+        });
+        await openRemoteProviderFixture(page);
+        await page.evaluate(async () => {
+            const grid = await (window as any).Grid.grid('container', {
+                data: {
+                    providerType: 'remote',
+                    dataSource: {
+                        urlTemplate: 'https://api.example.com/data?' +
+                            'page={page}&filter={filter}'
+                    }
+                },
+                columnDefaults: { filtering: { enabled: true } },
+                columns: [{ id: 'city', filtering: { operators: ['oneOf'] } }]
+            }, true);
+
+            await grid.viewport.getColumn('city').filtering
+                .set(['Oslo', null], 'noneOf');
+        });
+
+        await expect.poll(() => filters.at(-1)).toEqual({
+            columns: [
+                { id: 'city', condition: 'noneOf', value: ['Oslo'] },
+                { id: 'city', condition: 'notEmpty', value: null }
+            ]
+        });
+    });
+
     test('fits the value list popup in the viewport once it loads', async ({
         page
     }) => {
