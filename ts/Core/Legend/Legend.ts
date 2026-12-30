@@ -400,6 +400,17 @@ class Legend {
                 this.positionItems();
             }
         });
+
+        // The legend is rendered before the margins are known, so it is
+        // aligned again when the plot box changes. This runs before the range
+        // selector moves the legend on redraw. The checkboxes are HTML, so
+        // they are moved separately.
+        addEvent(this.chart, 'afterSetChartSize', (): void => {
+            if (this.display && this.options.relativeTo === 'plotBox') {
+                this.align();
+                this.positionCheckboxes();
+            }
+        });
     }
 
     /**
@@ -1395,27 +1406,29 @@ class Legend {
      */
     public align(alignTo: BBoxObject = this.chart.spacingBox): void {
         const chart = this.chart,
-            options = this.options;
-        // If aligning to the top and the layout is horizontal, adjust for
-        // the title (#7428)
-        let y = alignTo.y;
+            { legendHeight, legendWidth, options } = this,
+            alignment = this.getAlignment(),
+            onTop = /(lth|ct|rth)/.test(alignment),
+            onBottom = /(lbh|cb|rbh)/.test(alignment),
+            plotBox = options.relativeTo === 'plotBox' && !this.proximate &&
+                chart.plotBox,
+            // A non-floating legend is aligned to the plot box only along the
+            // side of the chart that it reserves, and only if it fits
+            xBox = plotBox && (onTop || onBottom || !alignment) &&
+                legendWidth <= plotBox.width ? plotBox : alignTo,
+            yBox = plotBox && !onTop && !onBottom &&
+                legendHeight <= plotBox.height ? plotBox : alignTo;
 
-        if (
-            /(lth|ct|rth)/.test(this.getAlignment()) &&
-            chart.titleOffset[0] > 0
-        ) {
-            y += chart.titleOffset[0];
-
-        } else if (
-            /(lbh|cb|rbh)/.test(this.getAlignment()) &&
-            chart.titleOffset[2] > 0
-        ) {
-            y -= chart.titleOffset[2];
-        }
-
-        if (y !== alignTo.y) {
-            alignTo = merge(alignTo, { y });
-        }
+        alignTo = {
+            x: xBox.x,
+            width: xBox.width,
+            // Keep top and bottom horizontal legends clear of the title (#7428)
+            y: yBox.y + (
+                onTop ? chart.titleOffset[0] :
+                    onBottom ? -chart.titleOffset[2] : 0
+            ),
+            height: yBox.height
+        };
 
         if (!chart.hasRendered) {
             // Avoid animation when adjusting alignment for responsiveness and
@@ -1424,8 +1437,8 @@ class Legend {
         }
 
         this.group.align(merge(options, {
-            width: this.legendWidth,
-            height: this.legendHeight,
+            width: legendWidth,
+            height: legendHeight,
             verticalAlign: this.proximate ? 'top' : options.verticalAlign
         }), true, alignTo);
     }

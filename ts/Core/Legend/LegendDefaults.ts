@@ -517,6 +517,29 @@ const legendDefaults: LegendOptions = {
      */
 
     /**
+     * The box that the legend is aligned to. Can be `spacingBox`, the chart
+     * area inside the spacing, or `plotBox`, the plot area.
+     *
+     * With `plotBox`, a floating legend is aligned to the plot area in both
+     * directions. A non-floating legend reserves one side of the chart and is
+     * aligned to the plot area only along that side: horizontally when it is
+     * placed above or below the plot area, and vertically when it is placed to
+     * the left or right of it. If the legend is wider or taller than the plot
+     * area, it is aligned to `spacingBox` in that direction instead, so that it
+     * stays inside the chart. The option does not apply to the `proximate`
+     * layout.
+     *
+     * @sample {highcharts} highcharts/legend/relativeto/
+     *         Legend aligned to the plot area
+     *
+     * @type       {string}
+     * @default    'spacingBox'
+     * @validvalue ["plotBox", "spacingBox"]
+     * @since      next
+     * @apioption  legend.relativeTo
+     */
+
+    /**
      * Whether to reverse the order of the legend items compared to the
      * order of the series or points as defined in the configuration object.
      *
