@@ -238,7 +238,7 @@ function onGetFilterConditions(
             columnDefaults?.dataType
     ) !== 'datetime');
 
- const group = search.getRules ?
+    const group = search.getRules ?
         search.getRules.call(this, text, columnIds) :
         {
             // Each term in at least one of the columns
@@ -419,8 +419,8 @@ declare module '../../Core/Accessibility/A11yOptions' {
 declare module '../../Core/Querying/QueryingController' {
     export default interface QueryingController {
         /**
-         * The trimmed search text of the current query. Empty when the
-         * search value is shorter than `search.minLength`.
+         * The trimmed search text of the current query. Empty when the search
+         * value is shorter than `search.minLength`.
          */
         search?: string;
     }
