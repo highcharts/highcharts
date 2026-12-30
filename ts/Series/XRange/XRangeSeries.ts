@@ -496,6 +496,24 @@ class XRangeSeries extends ColumnSeries {
     }
 
     /**
+     * Label only the drawn rows, and remove the labels of the other rows.
+     *
+     * @internal
+     */
+    public drawDataLabels(): void {
+        const drawn: Array<XRangePoint> = [];
+
+        for (const point of this.points) {
+            if (this.isRowDrawn(point)) {
+                drawn.push(point);
+            } else {
+                point.destroyElements({ dataLabel: 1 });
+            }
+        }
+        super.drawDataLabels(drawn);
+    }
+
+    /**
      * Draws a single point in the series. Needed for partial fill.
      *
      * This override turns point.graphic into a group containing the
@@ -532,7 +550,11 @@ class XRangeSeries extends ColumnSeries {
         let graphic = point.graphic,
             pfOptions = point.partialFill;
 
-        if (!point.isNull && point.visible !== false) {
+        if (
+            !point.isNull &&
+            point.visible !== false &&
+            this.isRowDrawn(point)
+        ) {
             const className = point.getClassName();
 
             // Original graphic
@@ -678,6 +700,19 @@ class XRangeSeries extends ColumnSeries {
             plotX <= this.xAxis.len;
 
         return isInside;
+    }
+
+    /**
+     * Whether the point gets a graphic and a data label. When the points don't
+     * animate, only the rows overlapping the y axis are drawn.
+     *
+     * @internal
+     */
+    public isRowDrawn(point: XRangePoint): boolean {
+        const { y = 0, height = 0 } = point.shapeArgs || {};
+
+        return this.getAnimationVerb() === 'animate' ||
+            (y + height > 0 && y < this.yAxis.len);
     }
 
     /*

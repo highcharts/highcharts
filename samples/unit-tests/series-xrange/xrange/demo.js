@@ -299,6 +299,58 @@ QUnit.test('X-Range', function (assert) {
     );
 });
 
+QUnit.test('Rows out of the y axis range', assert => {
+    const chart = Highcharts.chart('container', {
+            yAxis: {
+                min: 0,
+                max: 1.9,
+                startOnTick: false,
+                endOnTick: false
+            },
+            series: [{
+                type: 'xrange',
+                animationLimit: 1,
+                dataLabels: {
+                    enabled: true,
+                    format: '{y}'
+                },
+                data: [
+                    { x: 0, x2: 1, y: 0 },
+                    { x: 0, x2: 1, y: 1 },
+                    { x: 0, x2: 1, y: 2 },
+                    { x: 0, x2: 1, y: 3 }
+                ]
+            }]
+        }),
+        rendered = () => chart.series[0].points.map(point =>
+            [!!point.graphic, !!point.dataLabel]
+        );
+
+    assert.deepEqual(
+        rendered(),
+        [[true, true], [true, true], [true, true], [false, false]],
+        'Only the rows in the y axis range should have a bar and a label, ' +
+        'including the row cut by the axis edge'
+    );
+
+    chart.yAxis[0].setExtremes(2, 3);
+
+    assert.deepEqual(
+        rendered(),
+        [[false, false], [false, false], [true, true], [true, true]],
+        'The bars and labels should follow the y axis range'
+    );
+
+    chart.series[0].update({ animationLimit: 250 });
+
+    assert.deepEqual(
+        rendered(),
+        [[true, true], [true, true], [true, true], [true, true]],
+        'All rows should be drawn below `animationLimit`, so they can ' +
+        'animate in and out of the y axis range'
+    );
+});
+
 QUnit.test('Partial fill reversed', assert => {
     const chart = Highcharts.chart('container', {
         chart: {
