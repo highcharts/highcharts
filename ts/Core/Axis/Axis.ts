@@ -2324,8 +2324,11 @@ class Axis {
          */
 
         if (tickPositionsOption) {
-            // Find the tick positions. Work on a copy (#1565)
-            tickPositions = tickPositionsOption.slice();
+            // Find the tick positions. Work on a copy (#1565) and sort it
+            // ascending to support unsorted input (#23120).
+            tickPositions = tickPositionsOption.slice().sort(
+                (a, b): number => a - b
+            );
 
         } else if (isNumber(this.min) && isNumber(this.max)) {
 
